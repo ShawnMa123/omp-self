@@ -1,0 +1,49 @@
+name: Build & Publish kcode (Windows x64 npm)
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish packages to npm"
+        type: boolean
+        default: false
+
+jobs:
+  build-win-x64:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "latest"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      - uses: dtolnay/rust-toolchain@master
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile
+      - name: Build lite native addon (win32-x64)
+        env:
+          OMP_NATIVE_CARGO_PROFILE: lite-release
+        run: bun packages/natives/scripts/build-bindings.ts --no-default-features --features lite
+      - name: Build standalone kcode.exe
+        env:
+          CROSS_TARGET: win32-x64
+        run: bun packages/coding-agent/scripts/build-binary.ts
+      - name: Assemble npm wrapper & leaf tarballs
+        run: bun scripts/build-npm-dist.ts
+      - name: Upload npm tarballs
+        uses: actions/upload-artifact@v4
+        with:
+          name: kcode-npm-win32-x64
+          path: dist-npm/*.tgz
+      - name: Publish to npm (optional)
+        if: inputs.publish == true
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: bun scripts/build-npm-dist.ts --publish --access public
