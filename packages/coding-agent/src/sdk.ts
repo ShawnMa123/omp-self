@@ -207,7 +207,6 @@ import { MCP_CONNECTION_STATUS_EVENT_CHANNEL, type McpConnectionStatusEvent } fr
 import { resolveMCPToolAlias } from "./mcp/tool-bridge";
 import { createSessionMemoryRuntimeContext, resolveMemoryBackend } from "./memory-backend";
 import { cfgMemoryBackend } from "./memory-backend/settings";
-import { MEMORY_BACKEND_TOOL_NAMES } from "./memory-backend/tool-names";
 import type { MnemopiSessionStateApi } from "./mnemopi/state";
 import autolearnCaptureRefused from "./prompts/system/autolearn-capture-refused.md" with { type: "text" };
 import mcpToolCommandGuidanceTemplate from "./prompts/system/mcp-tool-command-guidance.md" with { type: "text" };
@@ -1249,7 +1248,7 @@ export interface CreateAgentSessionOptions {
 	 * cost estimator, agent identity).
 	 *
 	 * Safe to enable without an OTEL SDK registered in the host: the
-	 * `@opentelemetry/api` package returns a no-op tracer in that case.
+	 * A no-op tracer is used in offline builds.
 	 */
 	telemetry?: AgentTelemetryConfig;
 
@@ -6177,25 +6176,10 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 			memoryEnabled: !restrictToolNames,
 			memoryAgentDir: agentDir,
 			memoryTaskDepth: taskDepth,
-			createMemoryTools: restrictToolNames
-				? undefined
-				: async () => {
-						const tools = await Promise.all(
-							MEMORY_BACKEND_TOOL_NAMES.map(name => BUILTIN_TOOLS[name](toolSession)),
-						);
-						return tools.filter((tool): tool is AgentTool => tool !== null);
-					},
+			createMemoryTools: undefined,
 			createThinkTool: async () => (await HIDDEN_TOOLS.think(toolSession)) ?? null,
-			createVideoReadTool: restrictToolNames
-				? undefined
-				: async () => (await HIDDEN_TOOLS.video_read(toolSession)) ?? null,
-			createVibeTools:
-				(options.taskDepth ?? 0) === 0 && !options.parentTaskPrefix
-					? () => {
-							const { createVibeTools } = require("./tools/vibe") as typeof import("./tools/vibe");
-							return createVibeTools(toolSession);
-						}
-					: undefined,
+			createVideoReadTool: undefined,
+			createVibeTools: undefined,
 			builtInToolNames: builtInRegistryToolNames,
 			hasNativeTool: name => extensionRunner.hasNativeTool(name),
 			mcpManagerToolNames: initialMcpManagerToolNames,

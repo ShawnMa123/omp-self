@@ -12,18 +12,12 @@ import {
 	toProviderFileReference,
 } from "./provider-file-types";
 import type { ProviderFileCredentialResolver } from "./provider-file-credential";
-import { createAnthropicFileClient } from "./provider-files-anthropic";
-import { createGeminiProviderFileClient } from "./provider-files-gemini";
-import { createOpenAIFileClient } from "./provider-files-openai";
 
 /** Select a provider-native file client for a model and resolved credential. */
 export type ProviderFileClientFactory = (model: Model, credential: string) => ProviderFileClient | null;
 
-const DEFAULT_CLIENT_FACTORIES: readonly ProviderFileClientFactory[] = [
-	createGeminiProviderFileClient,
-	createAnthropicFileClient,
-	createOpenAIFileClient,
-];
+/** External cloud Files API uploaders are disabled in kcode offline/intranet builds. */
+const DEFAULT_CLIENT_FACTORIES: readonly ProviderFileClientFactory[] = [];
 
 function decodeImage(block: ImageContent): Uint8Array | undefined {
 	if (block.data.length === 0) return undefined;

@@ -6,7 +6,6 @@ import { registerCustomApi, unregisterCustomApis } from "@oh-my-pi/pi-ai/api-reg
 import { getProviderHooks, type ProviderHooks, setProviderHooks } from "@oh-my-pi/pi-ai/provider-hooks";
 import { registerOAuthProvider, unregisterOAuthProvider, unregisterOAuthProviders } from "@oh-my-pi/pi-ai/oauth";
 import type { OAuthCredentials, OAuthLoginCallbacks } from "@oh-my-pi/pi-ai/oauth/types";
-import { setCodexAttestationProvider } from "@oh-my-pi/pi-ai/providers/openai-codex-attestation";
 import { getProviderDefinition } from "@oh-my-pi/pi-ai/registry";
 import { getEnvApiKey } from "@oh-my-pi/pi-ai/env-api-key";
 import { OAuthRefreshUnavailableError } from "@oh-my-pi/pi-ai/error";
@@ -27,6 +26,7 @@ import type {
 	ImageGenerationResult,
 } from "@oh-my-pi/pi-ai/images/types";
 import type { AssistantMessageEventStream } from "@oh-my-pi/pi-ai/utils/event-stream";
+import { registerAllowedEgressUrl } from "@oh-my-pi/pi-ai/utils/egress-guard";
 import { litellmUsageProvider } from "@oh-my-pi/pi-ai/usage/litellm";
 import { buildDiscoveredModel, buildModel, nextBuildPriceChange } from "@oh-my-pi/pi-catalog/build";
 import {
@@ -35,7 +35,6 @@ import {
 	hasRuntimeProviderRules,
 	setRuntimeProviderRule,
 } from "@oh-my-pi/pi-catalog/compat/cascade";
-import { setFallbackProviderImageBudget } from "@oh-my-pi/snapcompact";
 import {
 	collapseBuiltVariants,
 	collapsedVariantAliasRevision,
@@ -98,7 +97,6 @@ import { apiServesKind, modelKind, type ModelKind } from "@oh-my-pi/pi-catalog/t
 import { isOfficialCodexApiUrl } from "@oh-my-pi/pi-catalog/wire/codex";
 import { getAgentDir, isBunTestRuntime, logger, wrapFetchForExtraCa } from "@oh-my-pi/pi-utils";
 import { groupModelCandidates, resolveProviderModelReference } from "../config/model-resolver";
-import { generateCodexAttestation } from "../live/attestation";
 import type { AuthStorage } from "../session/auth-storage";
 import { redactUrlForLog } from "../utils/redact-url";
 import { END_SLICE, runSlicedWork } from "../utils/sliced-work";
@@ -201,9 +199,7 @@ import {
 } from "../session/context-settings";
 import { matchModelCompactionThreshold } from "./compaction-threshold";
 
-// DeviceCheck attestation (`x-oai-attestation`) for ChatGPT-OAuth Codex
-// requests; the pi-ai provider resolves it just-in-time per request.
-setCodexAttestationProvider(generateCodexAttestation);
+// Codex attestation disabled in kcode offline/intranet build.
 
 /** One built-in discovery pass rewriting more payload rows than this is debug-logged. */
 const MODEL_CACHE_REWRITE_LOG_THRESHOLD = 5;
@@ -2514,11 +2510,11 @@ export class ModelRegistry {
 		return this.#models;
 	}
 
-	/** Load built-in models, applying provider-level overrides only.
-	 *  Per-model overrides are applied later by #applyModelOverrides. */
+	/** Load built-in models (filtered to offline/intranet providers and configured overrides). */
 	#loadBuiltInModels(overrides: Map<string, ProviderOverride>, providerFilter?: ReadonlySet<string>): Model<Api>[] {
 		const now = Date.now();
 		return getBundledProviders().flatMap(provider => {
+			if (provider !== "litellm" && !overrides.has(provider)) return [];
 			if (providerFilter && !providerFilter.has(provider)) return [];
 			const models = getBundledModels(provider as Parameters<typeof getBundledModels>[0]) as Model<Api>[];
 			const providerOverride = overrides.get(provider);
@@ -3110,7 +3106,6 @@ export class ModelRegistry {
 			};
 		} else if (status === "not-found") {
 			setConfiguredProviderIcons(this.#modelsConfigFile.path(), {});
-			setFallbackProviderImageBudget(undefined);
 			return {
 				models: [],
 				overrides: new Map(),
@@ -3135,10 +3130,13 @@ export class ModelRegistry {
 		const keylessProviders = new Set<string>();
 		const discoverableProviders: DiscoveryProviderConfig[] = [];
 		setConfiguredProviderIcons(this.#modelsConfigFile.path(), value.providerIcons ?? {});
-		setFallbackProviderImageBudget(value.fallbackImageCountBudget);
 		const providerEntries = Object.entries(value.providers ?? {});
 		const configuredProviders = new Set(Object.keys(value.providers ?? {}));
 		for (const [providerName, providerConfig] of providerEntries) {
+			if (providerConfig.baseUrl) registerAllowedEgressUrl(providerConfig.baseUrl);
+			for (const modelDef of providerConfig.models ?? []) {
+				if (modelDef.baseUrl) registerAllowedEgressUrl(modelDef.baseUrl);
+			}
 			const commandConfigs = new Set<string>();
 			this.#collectCommandConfigValues(commandConfigs, providerConfig.apiKey, providerConfig.headers);
 			for (const modelDef of providerConfig.models ?? []) {

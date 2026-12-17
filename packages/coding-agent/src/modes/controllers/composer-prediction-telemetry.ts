@@ -14,15 +14,16 @@
  * paints it. Every shown prediction later resolves exactly once, so
  * `resolved{accepted}` over `shown` is the acceptance rate.
  */
-import type * as OtelApi from "@opentelemetry/api";
-import type { Attributes, Counter, Histogram, MeterProvider } from "@opentelemetry/api";
+import {
+	type Attributes,
+	type Counter,
+	type Histogram,
+	type MeterProvider,
+	noopOtelApi,
+} from "@oh-my-pi/pi-agent-core";
 
-// Lazy accessor: keeps @opentelemetry/api off interactive-mode startup until a
-// prediction metric is actually recorded without an explicit provider.
-let otelApiCache: typeof OtelApi | undefined;
 function defaultMeterProvider(): MeterProvider {
-	if (!otelApiCache) otelApiCache = require("@opentelemetry/api") as typeof OtelApi;
-	return otelApiCache.metrics.getMeterProvider();
+	return noopOtelApi.metrics.getMeterProvider();
 }
 
 /**

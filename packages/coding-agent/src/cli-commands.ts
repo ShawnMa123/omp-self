@@ -43,46 +43,9 @@ export const commands: CommandEntry[] = [
 		help: commandHelp.authHelp,
 	},
 	{
-		name: "auth-broker",
-		load: () => import("./commands/auth-broker").then(m => m.default),
-		help: commandHelp.authBrokerHelp,
-	},
-	{
-		name: "auth-gateway",
-		load: () => import("./commands/auth-gateway").then(m => m.default),
-		help: commandHelp.authGatewayHelp,
-	},
-	{
 		name: "agents",
 		load: () => import("./commands/agents").then(m => m.default),
 		help: commandHelp.agentsHelp,
-	},
-	{
-		name: "anonymize",
-		load: () => import("./commands/anonymize").then(m => m.default),
-		help: commandHelp.anonymizeHelp,
-	},
-	{
-		name: "bench",
-		load: () => import("./commands/bench").then(m => m.default),
-		help: commandHelp.benchHelp,
-	},
-	{
-		name: "browser-relay",
-		load: () => import("./commands/browser-relay").then(m => m.default),
-		help: commandHelp.browserRelayHelp,
-	},
-	{
-		name: "cleanse",
-		load: () => import("./commands/cleanse").then(m => m.default),
-		help: commandHelp.cleanseHelp,
-	},
-	{
-		name: "collab",
-		// Keep implementation imports behind the command boundary: this table is
-		// also imported before profile bootstrap and by native-free worker entries.
-		load: () => import("./commands/collab").then(m => m.default),
-		help: commandHelp.collabHelp,
 	},
 	{
 		name: "commit",
@@ -100,24 +63,9 @@ export const commands: CommandEntry[] = [
 		help: commandHelp.completeHelp,
 	},
 	{
-		name: "compress",
-		load: () => import("./commands/compress").then(m => m.default),
-		help: commandHelp.compressHelp,
-	},
-	{
 		name: "config",
 		load: () => import("./commands/config").then(m => m.default),
 		help: commandHelp.configHelp,
-	},
-	{
-		name: "debug",
-		load: () => import("./commands/debug").then(m => m.default),
-		help: commandHelp.debugHelp,
-	},
-	{
-		name: "dry-balance",
-		load: () => import("./commands/dry-balance").then(m => m.default),
-		help: commandHelp.dryBalanceHelp,
 	},
 	{
 		name: "find",
@@ -135,55 +83,9 @@ export const commands: CommandEntry[] = [
 		help: commandHelp.grepHelp,
 	},
 	{
-		name: "gallery",
-		load: () => import("./commands/gallery").then(m => m.default),
-		help: commandHelp.galleryHelp,
-	},
-	{
 		name: "git",
 		load: () => import("./commands/git").then(m => m.default),
 		help: commandHelp.gitHelp,
-	},
-	{
-		name: "grievances",
-		load: () => import("./commands/grievances").then(m => m.default),
-		help: commandHelp.grievancesHelp,
-	},
-	{
-		name: "images",
-		load: () => import("./commands/images").then(m => m.default),
-		aliases: ["img"],
-		help: commandHelp.imagesHelp,
-	},
-	{
-		name: "if-bench",
-		load: () => import("./commands/if-bench").then(m => m.default),
-		help: commandHelp.ifBenchHelp,
-	},
-	{
-		name: "wm-bench",
-		load: () => import("./commands/wm-bench").then(m => m.default),
-		help: commandHelp.wmBenchHelp,
-	},
-	{
-		name: "size-bench",
-		load: () => import("./commands/size-bench").then(m => m.default),
-		help: commandHelp.sizeBenchHelp,
-	},
-	{
-		name: "install",
-		load: () => import("./commands/install").then(m => m.default),
-		help: commandHelp.installHelp,
-	},
-	{
-		name: "join",
-		load: () => import("./commands/join").then(m => m.default),
-		help: commandHelp.joinHelp,
-	},
-	{
-		name: "login",
-		load: () => import("./commands/login").then(m => m.default),
-		help: commandHelp.loginHelp,
 	},
 	{
 		name: "models",
@@ -191,45 +93,9 @@ export const commands: CommandEntry[] = [
 		help: commandHelp.modelsHelp,
 	},
 	{
-		name: "mv",
-		load: () => import("./commands/mv").then(m => m.default),
-		help: commandHelp.mvHelp,
-	},
-	{
-		name: "plugin",
-		load: () => import("./commands/plugin").then(m => m.default),
-		aliases: ["plugins"],
-		help: commandHelp.pluginHelp,
-	},
-	{
-		name: "predict",
-		load: () => import("./commands/predict").then(m => m.default),
-		help: commandHelp.predictHelp,
-	},
-	{
 		name: "ps",
 		load: () => import("./commands/ps").then(m => m.default),
 		help: commandHelp.psHelp,
-	},
-	{
-		name: "say",
-		load: () => import("./commands/say").then(m => m.default),
-		help: commandHelp.sayHelp,
-	},
-	{
-		name: "clip",
-		load: () => import("./commands/clip").then(m => m.default),
-		help: commandHelp.clipHelp,
-	},
-	{
-		name: "play",
-		load: () => import("./commands/play").then(m => m.default),
-		help: commandHelp.playHelp,
-	},
-	{
-		name: "share",
-		load: () => import("./commands/share").then(m => m.default),
-		help: commandHelp.shareHelp,
 	},
 	{
 		name: "secrets",
@@ -242,17 +108,12 @@ export const commands: CommandEntry[] = [
 		help: commandHelp.sessionHelp,
 	},
 	{
-		name: "setup",
-		load: () => import("./commands/setup").then(m => m.default),
-		help: commandHelp.setupHelp,
-	},
-	{
 		name: "shell",
 		load: () => import("./commands/shell").then(m => m.default),
 		help: commandHelp.shellHelp,
 	},
 	// `cli.ts` runs these before the command framework (raw argv passthrough);
-	// the entries list them in `omp --help` and the completions.
+	// the entries list them in `--help` and the completions.
 	{
 		name: "zsh",
 		load: () => import("./commands/native-shell").then(m => m.Zsh),
@@ -274,83 +135,16 @@ export const commands: CommandEntry[] = [
 		help: commandHelp.readHelp,
 	},
 	{
-		name: "render",
-		load: () => import("./commands/render").then(m => m.default),
-		help: commandHelp.renderHelp,
-	},
-	{
-		name: "render-system",
-		load: () => import("./commands/render-system").then(m => m.default),
-		help: commandHelp.renderSystemHelp,
-	},
-	{
 		name: "skill",
 		load: () => import("./commands/skill").then(m => m.default),
 		aliases: ["skills"],
 		help: commandHelp.skillHelp,
 	},
 	{
-		name: "spot",
-		load: () => import("./commands/spot").then(m => m.default),
-		aliases: ["spotlight"],
-		help: commandHelp.spotHelp,
-	},
-	{
-		name: "ssh",
-		load: () => import("./commands/ssh").then(m => m.default),
-		help: commandHelp.sshHelp,
-	},
-	{
-		name: "stats",
-		load: () => import("./commands/stats").then(m => m.default),
-		help: commandHelp.statsHelp,
-	},
-	{
-		name: "stream",
-		load: () => import("./commands/stream").then(m => m.default),
-		help: commandHelp.streamHelp,
-	},
-	{
-		name: "update",
-		load: () => import("./commands/update").then(m => m.default),
-		help: commandHelp.updateHelp,
-	},
-	{
-		name: "usage",
-		load: () => import("./commands/usage").then(m => m.default),
-		help: commandHelp.usageHelp,
-	},
-	{
-		name: "tiny-models",
-		load: () => import("./commands/tiny-models").then(m => m.default),
-		help: commandHelp.tinyModelsHelp,
-	},
-	{
-		name: "token",
-		load: () => import("./commands/token").then(m => m.default),
-		help: commandHelp.tokenHelp,
-	},
-	{
-		name: "toks",
-		load: () => import("./commands/toks").then(m => m.default),
-		help: commandHelp.toksHelp,
-	},
-	{
-		name: "ttsr",
-		load: () => import("./commands/ttsr").then(m => m.default),
-		help: commandHelp.ttsrHelp,
-	},
-	{
 		name: "worktree",
 		load: () => import("./commands/worktree").then(m => m.default),
 		aliases: ["wt"],
 		help: commandHelp.worktreeHelp,
-	},
-	{
-		name: "search",
-		load: () => import("./commands/web-search").then(m => m.default),
-		aliases: ["q", "web-search"],
-		help: commandHelp.searchHelp,
 	},
 ];
 
@@ -379,56 +173,7 @@ export function isSubcommand(first: string | undefined): boolean {
 // The real commands live under `omp plugin <action>`; each entry maps a verb to
 // a hint pointing there. See {@link reservedTopLevelWordMessage} for when a hint
 // fires vs. when the argv still falls through to `launch`.
-const RESERVED_TOP_LEVEL_WORDS: Record<string, string> = {
-	extensions:
-		'`omp extensions` is not a management command. Use `omp plugin list` / `omp plugin install`, or run `omp launch extensions` if you meant to send "extensions" as a prompt.',
-	list: '`omp list` is not a top-level command. Use `omp plugin list` to list installed plugins, or run `omp launch list` if you meant to send "list" as a prompt.',
-	remove:
-		'`omp remove` is not a top-level command. Use `omp plugin uninstall <name>` to remove a plugin, or run `omp launch remove` if you meant to send "remove" as a prompt.',
-	uninstall:
-		'`omp uninstall` is not a top-level command. Use `omp plugin uninstall <name@marketplace>` to remove a plugin, or run `omp launch uninstall` if you meant to send "uninstall" as a prompt.',
-	marketplace:
-		'`omp marketplace` is not a top-level command. Use `omp plugin marketplace <add|remove|update|list>` to manage marketplaces, or run `omp launch marketplace` if you meant to send "marketplace" as a prompt.',
-	discover:
-		'`omp discover` is not a top-level command. Use `omp plugin discover [marketplace]` to browse available plugins, or run `omp launch discover` if you meant to send "discover" as a prompt.',
-	upgrade:
-		'`omp upgrade` is not a top-level command. Use `omp plugin upgrade [name]` to upgrade plugins, or run `omp launch upgrade` if you meant to send "upgrade" as a prompt.',
-	enable:
-		'`omp enable` is not a top-level command. Use `omp plugin enable <name@marketplace>` to enable a plugin, or run `omp launch enable` if you meant to send "enable" as a prompt.',
-	disable:
-		'`omp disable` is not a top-level command. Use `omp plugin disable <name@marketplace>` to disable a plugin, or run `omp launch disable` if you meant to send "disable" as a prompt.',
-};
-
-// Sub-actions that make `omp marketplace <sub>` unambiguously a management
-// command even when multi-word (the reporter's `omp marketplace add xyz`,
-// #4845). Mirrors the switch in `handleMarketplace` (cli/plugin-cli.ts).
-const MARKETPLACE_SUBCOMMANDS: Record<string, true> = { add: true, remove: true, rm: true, update: true, list: true };
-
-/**
- * Hint for a reserved plugin/marketplace verb used as a top-level command, or
- * `undefined` when the argv should fall through to `launch`.
- *
- * A bare verb (`omp marketplace`) always hints. A multi-word invocation only
- * hints when the arguments follow the documented plugin grammar — a marketplace
- * sub-action (`omp marketplace add …`) or a `name@marketplace` plugin id
- * (`omp uninstall foo@bar`) — so genuine prompts that merely begin with one of
- * these words (`omp list all my files`, `omp upgrade the deps`) still launch.
- *
- * Flags (`-…`) and `@file` arguments in the verb slot are never management
- * commands; those fall through to the default `launch` command.
- */
-export function reservedTopLevelWordMessage(argv: readonly string[]): string | undefined {
-	const first = argv[0];
-	if (!first || first.startsWith("-") || first.startsWith("@")) return undefined;
-	const hint = RESERVED_TOP_LEVEL_WORDS[first];
-	if (!hint) return undefined;
-	const second = argv[1];
-	if (second === undefined) return hint;
-	if (first === "marketplace" && MARKETPLACE_SUBCOMMANDS[second]) return hint;
-	for (let index = 1; index < argv.length; index += 1) {
-		const arg = argv[index];
-		if (!arg.startsWith("-") && arg.includes("@")) return hint;
-	}
+export function reservedTopLevelWordMessage(_argv: readonly string[]): string | undefined {
 	return undefined;
 }
 

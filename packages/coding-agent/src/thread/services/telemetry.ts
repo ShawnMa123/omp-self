@@ -36,17 +36,18 @@ import {
 	type AgentTelemetryWarning,
 	type ChatUsageEvent,
 	DEFAULT_TRACER_NAME,
+	noopOtelApi,
+	type OtelContext as Context,
+	type Span,
+	type SpanOptions,
+	type SpanStatusCode,
 	type TelemetryContentSerializer,
+	type Tracer,
 } from "@oh-my-pi/pi-agent-core";
 import { logger } from "@oh-my-pi/pi-utils";
-import type * as OtelApi from "@opentelemetry/api";
-import type { Context, Span, SpanOptions, SpanStatusCode, Tracer } from "@opentelemetry/api";
 
-// Lazy loader: keeps @opentelemetry/api off startup unless subagent telemetry bridging runs.
-let otelApiCache: typeof OtelApi | undefined;
-function otelApi(): typeof OtelApi {
-	if (!otelApiCache) otelApiCache = require("@opentelemetry/api") as typeof OtelApi;
-	return otelApiCache;
+function otelApi() {
+	return noopOtelApi;
 }
 
 const SPAN_STATUS_ERROR = 2 as SpanStatusCode;

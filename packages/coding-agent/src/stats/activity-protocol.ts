@@ -1,17 +1,15 @@
 /**
- * Wire types between the `/usage` dashboard and the one-shot stats activity
- * worker thread. `bun:sqlite` is synchronous, so the daily-activity aggregate
- * (a scan over every `messages` row in the heatmap window) and the session
- * sync that precedes its refresh run on a Bun `Worker` — on a multi-GB stats
- * database each query stalls the event loop for seconds, which froze the TUI
- * for the whole load when it ran inline. See `activity-client.ts` for the
- * spawn/terminate glue.
+ * Local type for daily activity points (stats dashboard is disabled in kcode lite builds).
  */
-import type { DailyActivityPoint } from "@oh-my-pi/omp-stats/shared-types";
+export interface DailyActivityPoint {
+	day: string;
+	cost: number;
+	requests: number;
+	totalTokens: number;
+}
 
 export { STATS_ACTIVITY_WORKER_ARG } from "../cli/worker-selectors";
 
-/** Push cached activity, run an incremental session sync, push again, then `done`. */
 export type StatsActivityWorkerInbound = { type: "load"; id: string };
 
 export type StatsActivityWorkerLog = {

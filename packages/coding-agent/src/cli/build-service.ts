@@ -17,33 +17,16 @@
  * signed manifest ({@link verifyBuildManifest}), fetched from the same origin.
  */
 import * as fs from "node:fs";
-import { Transform } from "node:stream";
-import { pipeline } from "node:stream/promises";
-import { $env, APP_NAME, isEnoent, isRecord, VERSION } from "@oh-my-pi/pi-utils";
+import { $env, APP_NAME, isRecord } from "@oh-my-pi/pi-utils";
 import { $ } from "bun";
-import {
-	isTimeoutError,
-	isUnsupportedProxyError,
-	unsupportedProxyMessage,
-	withTimeoutSignal,
-} from "../utils/fetch-timeout";
-import {
-	type BuildManifest,
-	buildManifestFileNames,
-	MAX_BUILD_MANIFEST_BYTES,
-	MAX_BUILD_MANIFEST_SIGNATURE_BYTES,
-	STENCIL_RELEASE_KEYS,
-	verifyBuildManifest,
-} from "./build-manifest";
+import { type BuildManifest, STENCIL_RELEASE_KEYS } from "./build-manifest";
 
 export type UpdateChannel = "stable" | "canary";
 
 export type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
-/** Build service origin used when `PI_BUILD_URL` is unset. */
-export const DEFAULT_BUILD_URL = "https://build.stencil.so";
-
-const BUILD_CHECK_TIMEOUT_MS = 30_000;
+/** Build service origin (disabled in kcode offline/intranet build). */
+export const DEFAULT_BUILD_URL = "";
 
 /** Ceiling of one build file download ({@link downloadBuildFile}); a temp file older than this is abandoned. */
 export const BUILD_DOWNLOAD_TIMEOUT_MS = 15 * 60_000;
@@ -249,97 +232,9 @@ export interface FetchBuildOptions {
 	host?: BuildHost;
 }
 
-/** Translate fetch timeouts and unsupported-proxy failures into user-facing errors. */
-function mapFetchError(err: unknown, timeoutMessage: string): unknown {
-	if (isTimeoutError(err)) return new Error(timeoutMessage, { cause: err });
-	if (isUnsupportedProxyError(err)) return new Error(unsupportedProxyMessage(), { cause: err });
-	return err;
-}
-
-/** Ask the build service for a build of this host's target ({@link BuildSelector}). */
-export async function fetchBuild(selector: BuildSelector, options: FetchBuildOptions = {}): Promise<BuildAnswer> {
-	const product = options.product ?? OMP_BUILD;
-	const host = options.host ?? (await currentBuildHost());
-	const origin = buildServiceUrl();
-	const timeoutMs = options.timeoutMs ?? BUILD_CHECK_TIMEOUT_MS;
-	const channel = "channel" in selector ? selector.channel : undefined;
-	const route =
-		"channel" in selector
-			? `latest/${host.target}`
-			: `versions/${encodeURIComponent(selector.version)}/${host.target}`;
-	const url = new URL(`${origin}/api/products/${product.id}/${route}`);
-	if (channel !== undefined) url.searchParams.set("channel", channel);
-	if (options.fromVersion) url.searchParams.set("from_version", options.fromVersion);
-	const what = `${product.id} ${"channel" in selector ? `${selector.channel} build` : `build ${selector.version}`} for ${host.target}`;
-
-	let response: Response;
-	let body: unknown;
-	try {
-		response = await (options.fetchImpl ?? fetch)(url, {
-			headers: { Accept: "application/json", "User-Agent": `${APP_NAME}/${VERSION}` },
-			signal: withTimeoutSignal(timeoutMs),
-		});
-		try {
-			body = await response.json();
-		} catch (err) {
-			// A malformed body is reported below; body-read timeouts and resets surface.
-			if (!(err instanceof SyntaxError)) throw err;
-		}
-	} catch (err) {
-		throw mapFetchError(err, `Timed out asking ${origin} for the ${what} after ${Math.round(timeoutMs / 1000)}s`);
-	}
-
-	if (response.status === 404 && isRecord(body) && body.error === "no_build") {
-		const hint = product === OMP_BUILD && channel === "canary" ? ` Try \`${APP_NAME} update --stable\`.` : "";
-		throw new Error(`No ${what} is published on ${origin} yet.${hint}`);
-	}
-	if (!response.ok) throw new Error(`${origin} answered ${response.status} ${response.statusText} for the ${what}`);
-	let answer: BuildAnswer;
-	try {
-		answer = parseBuildAnswer(body, product, host, options.fromVersion);
-	} catch (err) {
-		throw new Error(`Invalid answer from ${origin} for the ${what}: ${err instanceof Error ? err.message : err}`);
-	}
-	if (!product.trustedKeys) return answer;
-
-	const names = buildManifestFileNames(product.id);
-	const base = `${origin}/web/${product.id}/${encodeURIComponent(answer.version)}/`;
-	const fetchSigned = (name: string, maxBytes: number) =>
-		fetchSmallFile(`${base}${name}`, maxBytes, options.fetchImpl ?? fetch, timeoutMs).catch((err: unknown) => {
-			throw mapFetchError(
-				err,
-				`Timed out fetching the signed manifest of ${product.id} ${answer.version} after ${Math.round(timeoutMs / 1000)}s`,
-			);
-		});
-	const [manifestBytes, signature] = await Promise.all([
-		fetchSigned(names.manifest, MAX_BUILD_MANIFEST_BYTES),
-		fetchSigned(names.signature, MAX_BUILD_MANIFEST_SIGNATURE_BYTES),
-	]);
-	try {
-		const manifest = verifyBuildManifest(manifestBytes, signature, product.trustedKeys);
-		return applyBuildManifest(answer, manifest, product, host, selector);
-	} catch (err) {
-		throw new Error(
-			`Refusing ${product.id} ${answer.version} from ${origin}: ${err instanceof Error ? err.message : err}`,
-		);
-	}
-}
-
-/** GET `url` into memory, refusing a missing file or a body over `maxBytes`. */
-async function fetchSmallFile(url: string, maxBytes: number, fetchImpl: Fetch, timeoutMs: number): Promise<Uint8Array> {
-	const response = await fetchImpl(url, { redirect: "follow", signal: withTimeoutSignal(timeoutMs) });
-	if (!response.ok || !response.body) {
-		await response.body?.cancel();
-		throw new Error(`${url} answered ${response.status} ${response.statusText}; the build has no signed manifest`);
-	}
-	const chunks: Uint8Array[] = [];
-	let size = 0;
-	for await (const chunk of response.body) {
-		size += chunk.byteLength;
-		if (size > maxBytes) throw new Error(`${url} is larger than ${maxBytes} bytes`);
-		chunks.push(chunk);
-	}
-	return Buffer.concat(chunks, size);
+/** Disabled in kcode offline/intranet build. */
+export async function fetchBuild(_selector: BuildSelector, _options: FetchBuildOptions = {}): Promise<BuildAnswer> {
+	throw new Error("Online update checks are disabled in kcode offline/intranet build.");
 }
 
 /**
@@ -386,61 +281,7 @@ export interface BuildFileDownloadOptions {
 	onProgress?: (received: number) => void;
 }
 
-async function unlinkIfExists(filePath: string): Promise<void> {
-	try {
-		await fs.promises.unlink(filePath);
-	} catch (err) {
-		if (!isEnoent(err)) throw err;
-	}
-}
-
-/**
- * Download a build service file (a build, or a patch to one) to `targetPath`,
- * checked against its answered size and SHA-256 while it streams. Throws on an
- * HTTP error, an oversized body (cancelled at once), a final size or digest
- * mismatch, or a timeout; nothing is left at `targetPath` then.
- */
-export async function downloadBuildFile(options: BuildFileDownloadOptions): Promise<void> {
-	await unlinkIfExists(options.targetPath);
-	const timeoutMessage = `Timed out downloading ${options.url} after ${BUILD_DOWNLOAD_TIMEOUT_MS / 60_000} minutes`;
-
-	let response: Response;
-	try {
-		response = await (options.fetchImpl ?? fetch)(options.url, {
-			redirect: "follow",
-			signal: withTimeoutSignal(BUILD_DOWNLOAD_TIMEOUT_MS),
-		});
-	} catch (err) {
-		throw mapFetchError(err, timeoutMessage);
-	}
-	if (!response.ok || !response.body) throw new Error(`Download failed: ${response.status} ${response.statusText}`);
-
-	const hash = new Bun.SHA256();
-	let size = 0;
-	const verifier = new Transform({
-		transform(chunk, _encoding, callback) {
-			size += chunk.byteLength;
-			if (size > options.size) {
-				callback(new Error(`Download size mismatch: expected ${options.size} bytes, received at least ${size}`));
-				return;
-			}
-			hash.update(chunk);
-			options.onProgress?.(size);
-			callback(null, chunk);
-		},
-	});
-
-	try {
-		await pipeline(response.body, verifier, fs.createWriteStream(options.targetPath, { mode: 0o600 }));
-		if (size !== options.size) {
-			throw new Error(`Download size mismatch: expected ${options.size} bytes, received ${size}`);
-		}
-		const digest = hash.digest("hex");
-		if (digest !== options.sha256) {
-			throw new Error(`Download digest mismatch: expected sha256:${options.sha256}, received sha256:${digest}`);
-		}
-	} catch (err) {
-		await unlinkIfExists(options.targetPath);
-		throw mapFetchError(err, timeoutMessage);
-	}
+/** Disabled in kcode offline/intranet build. */
+export async function downloadBuildFile(_options: BuildFileDownloadOptions): Promise<void> {
+	throw new Error("Online update downloads are disabled in kcode offline/intranet build.");
 }

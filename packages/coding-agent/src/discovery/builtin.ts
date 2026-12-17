@@ -422,12 +422,10 @@ async function loadRules(ctx: LoadContext): Promise<LoadResult<Rule>> {
 		if (result.warnings) warnings.push(...result.warnings);
 	}
 
-	// Top-level RULES.md is a sticky always-apply rule. Documented in
-	// https://omp.sh/docs/context-files: its full body is carried on every
-	// request (system-prompt text, or image frames under snapcompact
-	// system-prompt imaging) so it keeps its hold across long sessions.
-	// User scope:    <agentDir>/RULES.md (~/.omp/agent/RULES.md by default)
-	// Project scope: nearest .omp/RULES.md walking up from cwd to repoRoot
+	// Top-level RULES.md is a sticky always-apply rule: its full body is carried on every
+	// request so it keeps its hold across long sessions.
+	// User scope:    <agentDir>/RULES.md (~/.kcode/agent/RULES.md by default)
+	// Project scope: nearest .kcode/RULES.md walking up from cwd to repoRoot
 	const userRulesFile = path.join(ctx.agentDir ?? getAgentDir(), "RULES.md");
 	const userRule = await loadStickyRulesFile(userRulesFile, "user");
 	if (userRule) items.push(userRule);

@@ -52,13 +52,8 @@ import { cfgMnemopiInjectionTokenLimit } from "./settings";
 
 // `/diagnose` is the only user of this subpath; load it lazily alongside the
 // loaders in ./module to keep mnemopi off the CLI startup module graph.
-let mnemopiDiagnoseMod: typeof MnemopiDiagnoseNs | undefined;
-
 async function loadMnemopiDiagnose(): Promise<typeof MnemopiDiagnoseNs> {
-	if (!mnemopiDiagnoseMod) {
-		mnemopiDiagnoseMod = await import("@oh-my-pi/pi-mnemopi/diagnose");
-	}
-	return mnemopiDiagnoseMod;
+	throw new Error("Mnemopi diagnostics are disabled in kcode offline/intranet builds.");
 }
 
 /** Prompt turns for one Mnemopi completion. */

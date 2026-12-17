@@ -1,5 +1,7 @@
 // Core Agent
 export * from "./agent";
+// Zero-dependency telemetry shim
+export * from "./otel-shim";
 // Loop functions
 export * from "./agent-loop";
 // Committed tool head requests send

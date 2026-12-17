@@ -2,37 +2,24 @@
  * Worker half of the telemetry bridge (see `./telemetry`): a `Tracer` whose
  * spans are started, mutated, and ended on the main thread's real tracer.
  */
+import {
+	type Exception,
+	type Link,
+	noopOtelApi,
+	type OtelContext as Context,
+	type Span,
+	type SpanAttributes,
+	type SpanAttributeValue,
+	type SpanContext,
+	type SpanOptions,
+	type SpanStatus,
+	type TimeInput,
+	type Tracer,
+} from "@oh-my-pi/pi-agent-core";
 import { logger } from "@oh-my-pi/pi-utils";
-import type * as OtelApi from "@opentelemetry/api";
-import type {
-	Context,
-	Exception,
-	Link,
-	Span,
-	SpanAttributes,
-	SpanAttributeValue,
-	SpanContext,
-	SpanOptions,
-	SpanStatus,
-	TimeInput,
-	Tracer,
-} from "@opentelemetry/api";
-import type * as OtelContextAsyncHooks from "@opentelemetry/context-async-hooks";
 
-// Lazy loaders: this module is reachable from main-thread startup via thread
-// services, but only workers bridging telemetry actually need OTEL at runtime.
-let otelApiCache: typeof OtelApi | undefined;
-function otelApi(): typeof OtelApi {
-	if (!otelApiCache) otelApiCache = require("@opentelemetry/api") as typeof OtelApi;
-	return otelApiCache;
-}
-
-let otelAsyncHooksCache: typeof OtelContextAsyncHooks | undefined;
-function otelAsyncHooks(): typeof OtelContextAsyncHooks {
-	if (!otelAsyncHooksCache) {
-		otelAsyncHooksCache = require("@opentelemetry/context-async-hooks") as typeof OtelContextAsyncHooks;
-	}
-	return otelAsyncHooksCache;
+function otelApi() {
+	return noopOtelApi;
 }
 import type { RemoteObject } from "../rpc";
 import {
@@ -44,19 +31,10 @@ import {
 	type WireSpanParent,
 } from "./telemetry-protocol";
 
-let contextManagerChecked = false;
-
 /**
- * Give this thread an async-local OTEL context manager unless one is already
- * registered, so `context.with(span)` nests the worker's spans. Idempotent.
+ * No-op in kcode offline/intranet builds (external OTel async hooks disabled).
  */
-export function ensureWorkerContextManager(): void {
-	if (contextManagerChecked) return;
-	contextManagerChecked = true;
-	const { AsyncLocalStorageContextManager } = otelAsyncHooks();
-	const manager = new AsyncLocalStorageContextManager().enable();
-	if (!otelApi().context.setGlobalContextManager(manager)) manager.disable();
-}
+export function ensureWorkerContextManager(): void {}
 
 /**
  * Epoch milliseconds for `time`, stamped now when absent. Worker-relative

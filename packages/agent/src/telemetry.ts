@@ -18,9 +18,8 @@
  *
  * Activation is opt-in: callers pass an {@link AgentTelemetryConfig} on
  * `AgentLoopConfig.telemetry`. When unset, every helper short-circuits and
- * the loop performs zero tracer lookups. When set but no OTEL SDK is
- * registered, `@opentelemetry/api` returns a no-op tracer and all calls are
- * cheap pass-throughs.
+ * the loop performs zero tracer lookups. In kcode lite builds, the built-in
+ * no-op telemetry shim returns a no-op tracer and all calls are cheap pass-throughs.
  */
 
 import {
@@ -40,27 +39,23 @@ import {
 	type Usage,
 } from "@oh-my-pi/pi-ai";
 import { $otelEnv } from "@oh-my-pi/pi-utils";
-import type * as OtelApi from "@opentelemetry/api";
-import type {
-	Attributes,
-	AttributeValue,
-	Context as OtelContext,
-	Span,
-	SpanContext,
-	SpanKind,
-	SpanStatusCode,
-	Tracer,
-} from "@opentelemetry/api";
+import {
+	type Attributes,
+	type AttributeValue,
+	noopOtelApi,
+	type OtelContext,
+	type Span,
+	type SpanContext,
+	type SpanKind,
+	type SpanStatusCode,
+	type Tracer,
+} from "./otel-shim";
 
-// Cached lazy loader: keeps @opentelemetry/api (~190ms of CJS require chains)
-// off CLI startup until telemetry is actually enabled or a consumer touches it.
-let otelApiCache: typeof OtelApi | undefined;
-function otelApi(): typeof OtelApi {
-	if (!otelApiCache) otelApiCache = require("@opentelemetry/api") as typeof OtelApi;
-	return otelApiCache;
+function otelApi() {
+	return noopOtelApi;
 }
 
-// Numeric constants matching @opentelemetry/api's SpanKind and SpanStatusCode enums.
+// Numeric constants matching SpanKind and SpanStatusCode enums.
 const SPAN_KIND_INTERNAL = 0 as SpanKind;
 const SPAN_KIND_CLIENT = 2 as SpanKind;
 const SPAN_STATUS_ERROR = 2 as SpanStatusCode;
@@ -2272,7 +2267,7 @@ export function setSpanAttribute(span: Span | undefined, key: string, value: Att
 	span.setAttribute(key, value);
 }
 
-/** Re-exports so consumers can write hooks without depending on @opentelemetry/api directly. */
+/** Re-exports telemetry types so consumers can write hooks without external OTel packages. */
 export type { Attributes, Span, SpanKind, SpanStatusCode, Tracer };
 
 function safeJson(value: unknown): string {

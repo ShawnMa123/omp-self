@@ -22,7 +22,7 @@
 			"@oh-my-pi/pi-catalog": "19.7.0",
 			"@oh-my-pi/pi-coding-agent": "19.7.0",
 			"@oh-my-pi/pi-mnemopi": "19.7.0",
-			"@oh-my-pi/pi-natives": "19.7.0",
+			"@oh-my-pi/pi-natives": "0.1.0",
 			"@oh-my-pi/pi-tui": "19.7.0",
 			"@oh-my-pi/pi-utils": "19.7.0",
 			"@oh-my-pi/pi-wire": "19.7.0",
@@ -83,7 +83,7 @@
 		"test:tern": "OMP_REQUIRE_TERN=1 bun test packages/coding-agent/test/tern-interactions.test.ts",
 		"test:rs": "bun scripts/run-rs-task.ts test:rs",
 		"check": "bun run --parallel check:ts check:rs",
-		"check:ts": "bun run check:tools && bun run gen:prompts && bun run --filter './packages/*' --sequential --if-present check:types",
+		"check:ts": "bun run check:tools && bun run gen:prompts && bun run --filter './packages/*' --filter '!@oh-my-pi/browser-relay' --sequential --if-present check:types",
 		"check:tools": "oxlint . && oxfmt --check 'packages/*/src/**/*.{ts,tsx}' 'packages/*/{test,bench,examples,scripts}/**/*.ts' 'packages/*/*.ts' 'scripts/**/*.ts'",
 		"check:rs": "bun scripts/run-rs-task.ts check:rs",
 		"lint": "bun run --parallel lint:ts lint:rs",
@@ -143,7 +143,7 @@
 		"lint:py": "ruff check python sdk/python && ruff format --check python sdk/python",
 		"fix:py": "ruff check --fix python sdk/python && ruff format python sdk/python",
 		"prepublishOnly": "bun run check",
-		"prepare": "bun run gen:export-viewer && bun run gen:relay-extension",
+		"prepare": "bun run gen:prompts",
 		"publish": "bun run prepublishOnly && npm publish -ws --access public",
 		"publish:dry": "bun run prepublishOnly && npm publish -ws --access public --dry-run",
 		"release": "bun scripts/release.ts",
@@ -192,7 +192,6 @@
 	},
 	"packageManager": "bun@>=1.4.4",
 	"patchedDependencies": {
-		"pe-library@2.0.3": "patches/pe-library@2.0.3.patch",
-		"puppeteer-core@25.18.1": "patches/puppeteer-core@25.18.1.patch"
+		"pe-library@2.0.3": "patches/pe-library@2.0.3.patch"
 	}
 }
