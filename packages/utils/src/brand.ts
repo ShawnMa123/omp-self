@@ -1,7 +1,7 @@
 export const BRAND = {
 	appName: "kcode",
 	configDirName: ".kcode",
-	npmPackageName: "@shawnma123/kcode",
+	npmPackageName: "@shawnma/kcode",
 	userAgentPrefix: "kcode",
 	appUrl: "",
 	publisher: "ShawnMa123",

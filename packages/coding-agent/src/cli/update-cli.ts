@@ -2185,7 +2185,7 @@ export async function updateViaShimTakeover(
  * a user recovering from a binary-only release straight back through bun.
  */
 function installerHint(): string {
-	return "npm install -g @shawnma123/kcode --ignore-scripts";
+	return "npm install -g @shawnma/kcode --ignore-scripts";
 }
 
 /** Persisted channel, or undefined when settings are unavailable (SDK/test embedding without `Settings.init()`). */

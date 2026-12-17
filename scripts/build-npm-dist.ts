@@ -33,7 +33,7 @@ interface LeafSpec {
 const LEAF_SPECS: readonly LeafSpec[] = [
 	{
 		id: "win32-x64",
-		pkgName: "@shawnma123/kcode-win32-x64",
+		pkgName: "@shawnma/kcode-win32-x64",
 		dirName: "kcode-win32-x64",
 		os: ["win32"],
 		cpu: ["x64"],
@@ -43,7 +43,7 @@ const LEAF_SPECS: readonly LeafSpec[] = [
 	},
 	{
 		id: "linux-x64",
-		pkgName: "@shawnma123/kcode-linux-x64",
+		pkgName: "@shawnma/kcode-linux-x64",
 		dirName: "kcode-linux-x64",
 		os: ["linux"],
 		cpu: ["x64"],
@@ -88,8 +88,8 @@ const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 
 const PLATFORMS = {
-	"win32-x64": { pkg: "@shawnma123/kcode-win32-x64", bin: "bin/kcode.exe" },
-	"linux-x64": { pkg: "@shawnma123/kcode-linux-x64", bin: "bin/kcode" },
+	"win32-x64": { pkg: "@shawnma/kcode-win32-x64", bin: "bin/kcode.exe" },
+	"linux-x64": { pkg: "@shawnma/kcode-linux-x64", bin: "bin/kcode" },
 };
 
 const key = \`\${process.platform}-\${process.arch}\`;
@@ -106,7 +106,7 @@ try {
 } catch {
 	console.error(
 		\`Platform binary package "\${target.pkg}" is not installed.\\n\` +
-			\`Try reinstalling: npm install -g @shawnma123/kcode\`,
+			\`Try reinstalling: npm install -g @shawnma/kcode\`,
 	);
 	process.exit(1);
 }
@@ -123,14 +123,14 @@ if (result.error) {
 process.exit(result.status ?? 1);
 `;
 
-const WRAPPER_README = `# @shawnma123/kcode
+const WRAPPER_README = `# @shawnma/kcode
 
 Lightweight, offline-first enterprise intranet coding agent CLI with native LiteLLM (\`/v1/chat/completions\` + \`/v1/responses\`) support and a built-in egress firewall.
 
 ## Installation (Windows 11 / Linux — Zero \`postinstall\`)
 
 \`\`\`powershell
-npm install -g @shawnma123/kcode --ignore-scripts
+npm install -g @shawnma/kcode --ignore-scripts
 kcode --version
 kcode --help
 \`\`\`
@@ -254,7 +254,7 @@ async function main(): Promise<void> {
 		const leafPkg = {
 			name: spec.pkgName,
 			version: opts.version,
-			description: `Platform binary (${spec.id}) for @shawnma123/kcode`,
+			description: `Platform binary (${spec.id}) for @shawnma/kcode`,
 			license: "MIT",
 			author: "ShawnMa123",
 			os: spec.os,
@@ -272,7 +272,7 @@ async function main(): Promise<void> {
 		throw new Error(`No compiled kcode binaries found in ${codingAgentDistDir}`);
 	}
 
-	// Build main wrapper package (@shawnma123/kcode) with zero postinstall scripts
+	// Build main wrapper package (@shawnma/kcode) with zero postinstall scripts
 	const wrapperDir = path.join(outRoot, "kcode");
 	await fs.mkdir(path.join(wrapperDir, "bin"), { recursive: true });
 	const wrapperBin = path.join(wrapperDir, "bin", "cli.cjs");
@@ -286,7 +286,7 @@ async function main(): Promise<void> {
 		optionalDependencies[spec.pkgName] = opts.version;
 	}
 	const wrapperPkg = {
-		name: "@shawnma123/kcode",
+		name: "@shawnma/kcode",
 		version: opts.version,
 		description: "kcode offline/intranet coding agent CLI with native LiteLLM support",
 		license: "MIT",
@@ -313,7 +313,7 @@ async function main(): Promise<void> {
 		console.log(`  executable  : ${formatSize(leaf.binSize)} (${path.basename(leaf.spec.srcBinary)})`);
 		console.log(`  npm tarball : ${formatSize(leaf.tgzSize)} (${path.basename(leaf.tgz)})`);
 	}
-	console.log(`Main wrapper  : @shawnma123/kcode@${opts.version}`);
+	console.log(`Main wrapper  : @shawnma/kcode@${opts.version}`);
 	console.log(`  npm tarball : ${formatSize(wrapperTgzSize)} (${path.basename(wrapperTgz)})`);
 
 	if (opts.publish) {
@@ -328,7 +328,7 @@ async function main(): Promise<void> {
 		console.log(`Publishing main package ${path.basename(wrapperTgz)} to ${opts.registry}…`);
 		const res = await $`npm publish ${wrapperTgz} --registry ${opts.registry} --access ${opts.access}`.nothrow();
 		if (res.exitCode !== 0) {
-			throw new Error(`Failed to publish @shawnma123/kcode (exit ${res.exitCode})`);
+			throw new Error(`Failed to publish @shawnma/kcode (exit ${res.exitCode})`);
 		}
 		console.log("All packages published successfully.");
 	}

@@ -33,7 +33,7 @@ describe("egress-guard", () => {
 			"https://github.com/can1357/oh-my-pi/releases",
 			"https://models.dev/api.json",
 			"https://huggingface.co/models",
-			"https://registry.npmjs.org/@shawnma123/kcode",
+			"https://registry.npmjs.org/@shawnma/kcode",
 		];
 		for (const url of blockedUrls) {
 			expect(isEgressAllowed(new URL(url))).toBe(false);

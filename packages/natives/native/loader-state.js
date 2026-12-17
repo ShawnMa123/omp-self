@@ -590,7 +590,7 @@ export function validateLoadedBindings(ctx, bindings, candidate) {
 	throw new Error(
 		`Loaded ${candidate} but it reports ${residentVersion ? `native addon@${residentVersion}` : "no release version"}, ` +
 			`not the @${ctx.packageVersion} this loader expects. The .node file on disk is from a different ` +
-			"release than this loader — reinstall via `npm install -g @shawnma123/kcode` to re-sync.",
+			"release than this loader — reinstall via `npm install -g @shawnma/kcode` to re-sync.",
 	);
 }
 
@@ -764,11 +764,11 @@ function buildHelpMessage(ctx) {
 		return (
 			`The compiled binary should extract:\n  ${targetPath}\n\n` +
 			`If missing, delete ${ctx.versionedDir} and re-run, or reinstall:\n` +
-			`  npm install -g @shawnma123/kcode`
+			`  npm install -g @shawnma/kcode`
 		);
 	}
 	return (
-		"If installed via npm, try reinstalling: npm install -g @shawnma123/kcode\n" +
+		"If installed via npm, try reinstalling: npm install -g @shawnma/kcode\n" +
 		"If developing locally, build with: bun packages/natives/scripts/build-bindings.ts"
 	);
 }
