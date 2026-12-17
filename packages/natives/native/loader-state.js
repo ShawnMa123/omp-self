@@ -64,10 +64,10 @@ function getNativesDir() {
 		if (path.isAbsolute(dir)) return path.normalize(dir);
 	}
 	const xdgDataHome = process.env.XDG_DATA_HOME;
-	if (xdgDataHome && fs.existsSync(path.join(xdgDataHome, "omp"))) {
-		return path.join(xdgDataHome, "omp", "natives");
+	if (xdgDataHome && fs.existsSync(path.join(xdgDataHome, "kcode"))) {
+		return path.join(xdgDataHome, "kcode", "natives");
 	}
-	return path.join(os.homedir(), ".omp", "natives");
+	return path.join(os.homedir(), ".kcode", "natives");
 }
 
 /**
@@ -127,7 +127,7 @@ export function detectCompiledBinary({ embeddedAddon, env, importMetaUrl }) {
 }
 /**
  * Decide whether the loader should mirror the package's `native/<filename>.node`
- * into the per-version cache directory (`~/.omp/natives/<version>/`) before loading.
+ * into the per-version cache directory (`~/.kcode/natives/<version>/`) before loading.
  *
  * Windows-only safety net for `bun install -g` updates: when a previous `omp`
  * process is running, bun cannot overwrite the locked `.node` inside
@@ -581,16 +581,16 @@ export function validateLoadedBindings(ctx, bindings, candidate) {
 	if (isCompatiblePreSentinelNativeAddon(bindings, diskHasExpectedStamp)) return;
 	if (residentVersion && diskHasExpectedStamp) {
 		throw new Error(
-			`Loaded ${candidate}, which reports @oh-my-pi/pi-natives@${residentVersion}, but this loader is ` +
-				`@${ctx.packageVersion}. omp was upgraded to ${ctx.packageVersion} while this session was running; ` +
+			`Loaded ${candidate}, which reports native addon@${residentVersion}, but this loader expects ` +
+				`@${ctx.packageVersion}. kcode was upgraded to ${ctx.packageVersion} while this session was running; ` +
 				`the ${residentVersion} addon is still resident in this process. Disk is already consistent — ` +
-				`restart omp to pick up ${ctx.packageVersion} (reinstalling changes nothing).`,
+				`restart kcode to pick up ${ctx.packageVersion} (reinstalling changes nothing).`,
 		);
 	}
 	throw new Error(
-		`Loaded ${candidate} but it reports ${residentVersion ? `@oh-my-pi/pi-natives@${residentVersion}` : "no release version"}, ` +
+		`Loaded ${candidate} but it reports ${residentVersion ? `native addon@${residentVersion}` : "no release version"}, ` +
 			`not the @${ctx.packageVersion} this loader expects. The .node file on disk is from a different ` +
-			"release than this loader — reinstall to re-sync.",
+			"release than this loader — reinstall via `npm install -g @shawnma123/kcode` to re-sync.",
 	);
 }
 
@@ -761,17 +761,15 @@ function compiledAddonPath(ctx) {
 function buildHelpMessage(ctx) {
 	if (ctx.isCompiledBinary) {
 		const targetPath = compiledAddonPath(ctx);
-		const downloadUrl = `https://github.com/can1357/oh-my-pi/releases/latest/download/${ctx.addonFilename}`;
 		return (
 			`The compiled binary should extract:\n  ${targetPath}\n\n` +
-			`If missing, delete ${ctx.versionedDir} and re-run, or download manually:\n` +
-			`  curl -fsSL "${downloadUrl}" -o "${targetPath}"`
+			`If missing, delete ${ctx.versionedDir} and re-run, or reinstall:\n` +
+			`  npm install -g @shawnma123/kcode`
 		);
 	}
 	return (
-		"If installed via npm/bun, try reinstalling: bun install @oh-my-pi/pi-natives\n" +
-		"If developing locally, build with: bun --cwd=packages/natives run build\n" +
-		"Explicit targets: bun scripts/bazel-natives.ts <target> --dest packages/natives/native"
+		"If installed via npm, try reinstalling: npm install -g @shawnma123/kcode\n" +
+		"If developing locally, build with: bun packages/natives/scripts/build-bindings.ts"
 	);
 }
 
@@ -794,7 +792,7 @@ export function initLoaderContext(overrides = {}) {
 	const versionedDir = path.join(nativesDir, packageVersion);
 	const userDataDir =
 		platform === "win32"
-			? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"), "omp")
+			? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"), "kcode")
 			: path.join(os.homedir(), ".local", "bin");
 
 	const isCompiledBinary =

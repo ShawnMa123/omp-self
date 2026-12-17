@@ -131,7 +131,9 @@ export function applyInferenceHeaders(headers: Record<string, string>, options: 
 	const backend = options.providerType ?? options.provider;
 	if (backend === "vercel-ai-gateway") {
 		// Vercel AI Gateway app attribution; caller/config headers take precedence.
-		setHeaderIfAbsent(headers, "http-referer", APP_URL);
+		if (APP_URL.length > 0) {
+			setHeaderIfAbsent(headers, "http-referer", APP_URL);
+		}
 		setHeaderIfAbsent(headers, "x-title", APP_NAME);
 	}
 

@@ -90,7 +90,6 @@ function outdatedAddonMessage(missing, addon) {
 		? ` Loaded ${addon.path} (${addon.version ? `@oh-my-pi/pi-natives@${addon.version}` : "no release stamp"}; this host is @${addon.packageVersion}).`
 		: "";
 	return (
-		`Unsupported: the desktop native addon is older than this host (missing ${missing.join(", ")}).${loaded} ` +
-		"Rebuild it with `bun run build:native` from the repository root, or reinstall omp; computer use stays unavailable until then."
+		`Unsupported: desktop automation is disabled in this kcode lite build (missing ${missing.join(", ")}).${loaded}`
 	);
 }

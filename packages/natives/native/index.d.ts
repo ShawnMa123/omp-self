@@ -6773,7 +6773,7 @@ export declare function wasmGrammarFor(query: WasmGrammarQuery): WasmGrammarInfo
 export interface WasmGrammarInfo {
   /** Canonical language name, e.g. `verilog`, `csharp`. */
   language: string
-  /** stencil-hq/wasm-grammars release tag hosting the grammar, e.g. `v1`. */
+  /** Release tag hosting the grammar, e.g. `v1` (unused in kcode offline builds). */
   release: string
   /**
    * File name inside the grammar directory; the release asset is
