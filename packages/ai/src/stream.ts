@@ -1,13 +1,6 @@
 import * as crypto from "node:crypto";
 import { Effort, type StandardEffort } from "@oh-my-pi/pi-catalog/effort";
-import {
-	hasVertexUrlTemplate,
-	isVertexAnthropicRawPredictUrl,
-	isVertexExpressOpenAIUrl,
-	isVertexRawPredictUrl,
-	resolveVertexEndpointHost,
-	vertexUrlTemplateValues,
-} from "@oh-my-pi/pi-catalog/hosts";
+import { isVertexExpressOpenAIUrl, isVertexRawPredictUrl } from "@oh-my-pi/pi-catalog/hosts";
 import {
 	defaultSupportedEffort,
 	GOOGLE_THINKING_BUDGETS,
@@ -48,19 +41,12 @@ import type { AntigravityCliOptions } from "./providers/antigravity-cli";
 import type { AppleFoundationModelsOptions } from "./providers/apple-foundation-models";
 import type { CursorOptions } from "./providers/cursor";
 import type { DevinOptions } from "./providers/devin";
-import { type FactoryDroidOptions, streamFactoryDroid } from "./providers/factory-droid";
-import { streamGitLabDuo } from "./providers/gitlab-duo";
-import { type GitLabDuoWorkflowOptions, streamGitLabDuoWorkflow } from "./providers/gitlab-duo-workflow";
 import type { GoogleOptions } from "./providers/google";
-import { getVertexAccessToken } from "./providers/google-auth";
 import type { GoogleInteractionsOptions } from "./providers/google-interactions";
 import type { GoogleVertexOptions } from "./providers/google-vertex";
-import { streamKimi } from "./providers/kimi";
 import type { KiroOptions } from "./providers/kiro/stream";
 import type { OllamaChatOptions } from "./providers/ollama";
 import type { OpenAICompletionsOptions } from "./providers/openai-completions";
-import { streamPiNative } from "./providers/pi-native-client";
-import { streamSynthetic } from "./providers/synthetic";
 import {
 	streamAnthropic,
 	streamAntigravityCli,
@@ -94,7 +80,7 @@ import type {
 	ThinkingBudgets,
 	ToolChoice,
 } from "./types";
-import { getHeaderCaseInsensitive, resolveCacheRetention } from "./utils";
+import { resolveCacheRetention } from "./utils";
 import { AssistantMessageEventStream } from "./utils/event-stream";
 import { applyGlyphCodec } from "./utils/glyph-codec";
 import { wrapLeakedThinkingStream } from "./utils/leaked-thinking-stream";
@@ -420,85 +406,17 @@ function withProviderInFlightLimit<
 	return outer;
 }
 
-function createVertexAuthenticatedFetch(options: StreamOptions | undefined): FetchImpl {
-	const baseFetch = options?.fetch ?? fetch;
-	const vertexFetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
-		const token = await getVertexAccessToken({ signal: options?.signal, fetch: baseFetch });
-		const headers = new Headers(init?.headers);
-		headers.set("Authorization", `Bearer ${token}`);
-		const rewritten = resolveVertexRequest(input);
-		const url = rewritten instanceof Request ? rewritten.url : rewritten.toString();
-		// Partner publishers other than Anthropic (e.g. Mistral) take OpenAI-shaped
-		// bodies, where `model` is required and `anthropic_version` is rejected.
-		if (isVertexAnthropicRawPredictUrl(url)) {
-			const bodyText = await readVertexRequestBody(rewritten, init);
-			const transformed = transformVertexAnthropicBody(bodyText);
-			return baseFetch(url, {
-				...init,
-				method: init?.method ?? (rewritten instanceof Request ? rewritten.method : "POST"),
-				headers,
-				body: transformed,
-			});
-		}
-		return baseFetch(rewritten, { ...init, headers });
-	};
-	return Object.assign(vertexFetch, baseFetch.preconnect ? { preconnect: baseFetch.preconnect } : {});
+function disabledCloudProviderError(name: string): never {
+	throw new AIError.ConfigurationError(
+		`Provider "${name}" is disabled in kcode offline/intranet build. Use LiteLLM (openai-completions or openai-responses).`,
+	);
 }
 
-async function readVertexRequestBody(input: string | URL | Request, init: RequestInit | undefined): Promise<string> {
-	if (input instanceof Request) return input.clone().text();
-	const body = init?.body;
-	if (typeof body === "string") return body;
-	if (body instanceof Uint8Array) return new TextDecoder().decode(body);
-	if (body instanceof ArrayBuffer) return new TextDecoder().decode(body);
-	return "";
-}
-
-// Vertex Claude rejects the standard Anthropic body shape: the `model` field
-// is encoded in the URL path and `anthropic_version: "vertex-2023-10-16"` is
-// required in the JSON body instead of the `anthropic-version` HTTP header.
-function transformVertexAnthropicBody(bodyText: string): string {
-	if (!bodyText) return bodyText;
-	try {
-		const payload = JSON.parse(bodyText) as Record<string, unknown>;
-		delete payload.model;
-		payload.anthropic_version = "vertex-2023-10-16";
-		return JSON.stringify(payload);
-	} catch {
-		return bodyText;
-	}
-}
-
-function resolveVertexRequest(input: string | URL | Request): string | URL | Request {
-	const values = vertexUrlTemplateValues();
-	if (!values) return input;
-	const { project, location } = values;
-
-	const rewriteUrl = (url: string): string => {
-		const host = resolveVertexEndpointHost(location);
-		const rewritten = hasVertexUrlTemplate(url)
-			? url
-					.replace("https://{location}-aiplatform.googleapis.com", `https://${host}`)
-					.replace("https://%7Blocation%7D-aiplatform.googleapis.com", `https://${host}`)
-					.replaceAll("{project}", encodeURIComponent(project))
-					.replaceAll("%7Bproject%7D", encodeURIComponent(project))
-					.replaceAll("{location}", encodeURIComponent(location))
-					.replaceAll("%7Blocation%7D", encodeURIComponent(location))
-			: url;
-		return rewritten
-			.replace(":streamRawPredict/v1/messages", ":streamRawPredict")
-			.replace(":streamRawPredict/chat/completions", ":streamRawPredict");
-	};
-
-	if (input instanceof Request) {
-		const rewrittenUrl = rewriteUrl(input.url);
-		return rewrittenUrl === input.url ? input : new Request(rewrittenUrl, input);
-	}
-	if (input instanceof URL) {
-		const rewrittenUrl = rewriteUrl(input.toString());
-		return rewrittenUrl === input.toString() ? input : new URL(rewrittenUrl);
-	}
-	return rewriteUrl(input);
+function createVertexAuthenticatedFetch(_options: StreamOptions | undefined): FetchImpl {
+	return () =>
+		Promise.reject(
+			new AIError.ConfigurationError('Provider "google-vertex" is disabled in kcode offline/intranet build.'),
+		);
 }
 
 function withResolvedModelHeaders<TApi extends Api>(
@@ -596,26 +514,11 @@ function streamDispatch<TApi extends Api>(
 	}
 
 	if (model.provider === "gitlab-duo") {
-		const apiKey = requestOptions.apiKey || getEnvApiKey(model.provider);
-		if (!apiKey) {
-			throw new AIError.MissingApiKeyError(model.provider);
-		}
-		return streamGitLabDuo(model, context, {
-			...(requestOptions as SimpleStreamOptions),
-			apiKey,
-			waitForTerminalDrain: limited,
-		});
+		disabledCloudProviderError("gitlab-duo");
 	}
 
 	if (model.api === "gitlab-duo-agent") {
-		const apiKey = (requestOptions as StreamOptions | undefined)?.apiKey || getEnvApiKey(model.provider);
-		if (!apiKey) {
-			throw new AIError.MissingApiKeyError(model.provider);
-		}
-		return streamGitLabDuoWorkflow(model as Model<"gitlab-duo-agent">, context, {
-			...(requestOptions as StreamOptions | undefined),
-			apiKey,
-		} as GitLabDuoWorkflowOptions);
+		disabledCloudProviderError("gitlab-duo-agent");
 	}
 
 	// Vertex AI and Bedrock Converse authenticate outside the generic API-key path.
@@ -626,10 +529,7 @@ function streamDispatch<TApi extends Api>(
 		return streamBedrock(model as Model<"bedrock-converse-stream">, context, requestOptions as BedrockOptions);
 	}
 	if (model.api === "factory-droid-agent") {
-		return streamFactoryDroid(model as Model<"factory-droid-agent">, context, {
-			...(requestOptions as FactoryDroidOptions),
-			waitForTerminalDrain: limited,
-		});
+		disabledCloudProviderError("factory-droid-agent");
 	}
 
 	const { model: providerModel, options: preparedOptions } = prepareProviderRequest(
@@ -911,26 +811,6 @@ function streamSimpleAttempt<TApi extends Api>(
 	return codec.wrap(streamSimpleRequest(model, codec.context, wireOptions));
 }
 
-/**
- * Forward a model-configured `User-Agent` override across the pi-native wire.
- * The model itself never crosses the wire — the client sends only `modelId`
- * and the gateway resolves its own model — so without this the gateway's
- * resolved Bedrock model always sends the default `omp/<version>` UA even
- * when the client's local model config set an override. Only the single
- * header is forwarded, not the rest of `model.headers` (which may carry
- * unrelated local config), and only when the caller hasn't already set their
- * own `User-Agent` — a per-call header still wins, matching `streamBedrock`'s
- * own caller-headers precedence.
- */
-function forwardBedrockUserAgent(
-	modelHeaders: Record<string, string> | undefined,
-	callerHeaders: Record<string, string> | undefined,
-): Record<string, string> | undefined {
-	if (getHeaderCaseInsensitive(callerHeaders, "user-agent") !== undefined) return callerHeaders;
-	const modelUserAgent = getHeaderCaseInsensitive(modelHeaders, "user-agent");
-	return modelUserAgent === undefined ? callerHeaders : { ...callerHeaders, "User-Agent": modelUserAgent };
-}
-
 function streamSimpleRequest<TApi extends Api>(
 	model: Model<TApi>,
 	context: Context,
@@ -1129,26 +1009,7 @@ function streamSimpleDispatch<TApi extends Api>(
 			model,
 			requestOptions,
 			() => {
-				const nativeOptions =
-					model.api === "bedrock-converse-stream"
-						? {
-								...requestOptions,
-								guardrailIdentifier: model.guardrailIdentifier ?? requestOptions.guardrailIdentifier,
-								guardrailVersion: model.guardrailVersion ?? requestOptions.guardrailVersion,
-								guardrailTrace: model.guardrailTrace ?? requestOptions.guardrailTrace,
-								// The model itself never crosses the wire — the client sends only
-								// `modelId` and the gateway resolves its own model — so the model's
-								// tags must be flattened in here or they are lost entirely. Per-call
-								// entries win per key; the merged map then wins per key over the
-								// gateway-resolved model's own tags in its `streamBedrock`.
-								requestMetadata:
-									model.requestMetadata || requestOptions.requestMetadata
-										? { ...model.requestMetadata, ...requestOptions.requestMetadata }
-										: undefined,
-								headers: forwardBedrockUserAgent(model.headers, requestOptions.headers),
-							}
-						: requestOptions;
-				return streamPiNative(model, context, nativeOptions);
+				return disabledCloudProviderError("pi-native");
 			},
 			true,
 		);
@@ -1194,60 +1055,24 @@ function streamSimpleDispatch<TApi extends Api>(
 		throw new AIError.MissingApiKeyError(model.provider);
 	}
 
-	// GitLab Duo - wraps Anthropic/OpenAI behind GitLab AI Gateway direct access tokens
+	// GitLab Duo — disabled in kcode offline/intranet build.
 	if (model.provider === "gitlab-duo") {
-		return withProviderInFlightLimit(model, requestOptions, limited =>
-			streamGitLabDuo(model, context, {
-				...requestOptions,
-				apiKey,
-				waitForTerminalDrain: limited,
-			}),
-		);
+		disabledCloudProviderError("gitlab-duo");
 	}
 
-	// GitLab Duo Workflow - IDE workflow protocol + WebSocket action bridge
+	// GitLab Duo Workflow — disabled in kcode offline/intranet build.
 	if (model.api === "gitlab-duo-agent") {
-		// Does not route through withProviderInFlightLimit, so heal explicitly.
-		requestOptions.beforeDispatch?.();
-		return healLeakedThinking(
-			model,
-			streamGitLabDuoWorkflow(model as Model<"gitlab-duo-agent">, context, {
-				...requestOptions,
-				apiKey,
-			}),
-		);
+		disabledCloudProviderError("gitlab-duo-agent");
 	}
 
-	// Kimi Code managed endpoint (`kimi-code-endpoint` axis) - route to the
-	// dedicated handler that wraps OpenAI or Anthropic API.
+	// Kimi Code managed endpoint — disabled in kcode offline/intranet build.
 	if (isKimiCodeEndpoint(model)) {
-		// streamKimi handles openai/anthropic format mapping internally, but the
-		// mandatory-reasoning clamp is a request-shaping concern owned here: K3's
-		// `supports_thinking_type: "only"` endpoint rejects disabled/omitted
-		// thinking, so clamp disabled requests to the lowest supported effort
-		// (mirrors the mapOptionsForApi path every other provider takes).
-		const kimiOptions = normalizeMandatoryReasoningOptions(model, requestOptions);
-		return withProviderInFlightLimit(model, kimiOptions, limited =>
-			streamKimi(model as Model<"openai-completions">, context, {
-				...kimiOptions,
-				apiKey,
-				format: kimiOptions?.kimiApiFormat,
-				waitForTerminalDrain: limited,
-			}),
-		);
+		disabledCloudProviderError("kimi-code");
 	}
 
-	// Synthetic - route to dedicated handler that wraps OpenAI or Anthropic API
+	// Synthetic — disabled in kcode offline/intranet build.
 	if (model.provider === "synthetic") {
-		// Pass raw SimpleStreamOptions - streamSynthetic handles mapping internally.
-		return withProviderInFlightLimit(model, requestOptions, limited =>
-			streamSynthetic(model as Model<"openai-completions">, context, {
-				...requestOptions,
-				apiKey,
-				format: requestOptions.syntheticApiFormat ?? "openai",
-				waitForTerminalDrain: limited,
-			}),
-		);
+		disabledCloudProviderError("synthetic");
 	}
 	const providerModel = getProviderDefinition(model.provider)?.prepareModel?.(model) ?? model;
 	const providerOptions = mapOptionsForApi(providerModel, requestOptions, apiKey);

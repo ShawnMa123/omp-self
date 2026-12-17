@@ -9,12 +9,8 @@
 		"llm",
 		"models"
 	],
-	"homepage": "https://omp.sh",
-	"bugs": {
-		"url": "https://github.com/can1357/oh-my-pi/issues"
-	},
 	"license": "MIT",
-	"author": { "name": "Stencil Labs, Inc.", "url": "https://stencil.so" },
+	"author": { "name": "ShawnMa123" },
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/can1357/oh-my-pi.git",

@@ -77,7 +77,6 @@ import { createBundledReferenceMap, createReferenceResolver, toModelSpec } from 
 import { getDefaultModelDiscoveryBaseUrl, resolveModelCacheProviderId } from "./cache-provider-id";
 import { getClinePassModelMetadata } from "./cline-pass";
 import type { ModelManagerConfig } from "./descriptor-types";
-import { filterModelsDevCatalogRows } from "./models-dev-policies";
 
 function isGlmReasoningIdentity(provider: string, modelId: string, floor: string): boolean {
 	const identity = classifyModel(provider, modelId, { lenient: true });
@@ -169,12 +168,9 @@ function waitForCatalogRequest<T>(request: Promise<T>, signal?: AbortSignal): Pr
  * callers per fetch context share one request, repeats revalidate via ETag, and
  * transient failures fall back to the last good payload.
  */
-export function fetchWellKnownModels(fetchImpl?: FetchImpl, signal?: AbortSignal): Promise<unknown> {
-	const session = getCatalogSession(fetchImpl);
-	return fetchRevalidatedWellKnownModels(fetchImpl, signal).catch(error => {
-		if (session.hasPayload) return session.payload;
-		throw error;
-	});
+/** Disabled in kcode offline/intranet build — never contacts models.dev or catalog.stencil.so. */
+export function fetchWellKnownModels(_fetchImpl?: FetchImpl, _signal?: AbortSignal): Promise<unknown> {
+	return Promise.resolve({});
 }
 
 function fetchRevalidatedWellKnownModels(fetchImpl?: FetchImpl, signal?: AbortSignal): Promise<unknown> {
@@ -1725,8 +1721,10 @@ function loadModelsDevModels(
 		.catch(() => []);
 }
 
-async function loadModelsDevReferences<TApi extends Api>(fetchImpl?: FetchImpl): Promise<Map<string, ModelSpec<TApi>>> {
-	return createModelsDevReferenceMap<TApi>(await loadModelsDevModels(MODELS_DEV_PROVIDER_DESCRIPTORS, fetchImpl));
+async function loadModelsDevReferences<TApi extends Api>(
+	_fetchImpl?: FetchImpl,
+): Promise<Map<string, ModelSpec<TApi>>> {
+	return new Map();
 }
 
 /** Fireworks' own models.dev rows, for pricing only; unpriced rows are skipped, a published zero wins. */
@@ -4399,7 +4397,12 @@ export async function fetchLiteLLMRichModels<TApi extends Api>(
 
 export function litellmModelManagerOptions(config?: ProviderConfig): ModelManagerOptions<Api> {
 	const apiKey = config?.apiKey;
-	const baseUrl = config?.baseUrl ?? getDefaultModelDiscoveryBaseUrl("litellm")!;
+	const baseUrl =
+		config?.baseUrl ??
+		process.env.LITELLM_BASE_URL?.trim() ??
+		process.env.KCODE_BASE_URL?.trim() ??
+		getDefaultModelDiscoveryBaseUrl("litellm") ??
+		"http://127.0.0.1:4000/v1";
 	return {
 		providerId: "litellm",
 		dynamicModelsAuthoritative: true,
@@ -5534,18 +5537,13 @@ export const MODELS_DEV_CATALOG_PROVIDER_IDS: readonly string[] = Object.freeze(
 );
 
 /** Shared models.dev fallback for one known provider; `timeoutMs` bounds the catalog request. */
+/** Disabled in kcode offline/intranet build — never contacts models.dev. */
 export function modelsDevCatalogFallback(
-	providerId: string,
-	fetchImpl?: FetchImpl,
-	timeoutMs = DEFAULT_OPENAI_COMPATIBLE_DISCOVERY_TIMEOUT_MS,
+	_providerId: string,
+	_fetchImpl?: FetchImpl,
+	_timeoutMs = DEFAULT_OPENAI_COMPATIBLE_DISCOVERY_TIMEOUT_MS,
 ): ModelsDevFallback<Api> | undefined {
-	const descriptors = MODELS_DEV_DESCRIPTORS_BY_PROVIDER[providerId];
-	if (!descriptors) return undefined;
-	return {
-		additiveOnly: true,
-		fetch: () => fetchRevalidatedWellKnownModelsWithTimeout(fetchImpl, timeoutMs),
-		map: payload => (isRecord(payload) ? filterModelsDevCatalogRows(mapModelsDevToModels(payload, descriptors)) : []),
-	};
+	return undefined;
 }
 
 const COMMAND_CODE_PROVIDER_BASE_PATH = "https://api.commandcode.ai/provider";

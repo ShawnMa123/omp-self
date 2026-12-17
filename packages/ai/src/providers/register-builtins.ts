@@ -23,18 +23,11 @@ type ProviderStream<TApi extends Api> = (
 	options: OptionsForApi<TApi>,
 ) => AsyncIterable<AssistantMessageEvent>;
 
-let cursorStreamOverride: typeof CursorProvider.streamCursor | undefined;
-let bedrockStreamOverride: typeof BedrockProvider.streamBedrock | undefined;
+/** Install a host-supplied Bedrock transport (no-op in kcode offline build). */
+export function setBedrockProviderModule(_module: Pick<typeof BedrockProvider, "streamBedrock">): void {}
 
-/** Install a host-supplied Bedrock transport in place of the built-in provider. */
-export function setBedrockProviderModule(module: Pick<typeof BedrockProvider, "streamBedrock">): void {
-	bedrockStreamOverride = module.streamBedrock;
-}
-
-/** Install a host-supplied Cursor transport in place of the built-in provider. */
-export function setCursorProviderModule(module: Pick<typeof CursorProvider, "streamCursor">): void {
-	cursorStreamOverride = module.streamCursor;
-}
+/** Install a host-supplied Cursor transport (no-op in kcode offline build). */
+export function setCursorProviderModule(_module: Pick<typeof CursorProvider, "streamCursor">): void {}
 
 // ---------------------------------------------------------------------------
 // Stream forwarding / error helpers
@@ -78,17 +71,8 @@ interface StreamLimits {
  * deadline. Both watchdogs fail a stream silent for 5 minutes as a retryable
  * stall. Env and caller overrides still win.
  */
-const GOOGLE_INTERACTIONS_STREAM_LIMITS: StreamLimits = {
-	defaultFirstEventTimeoutMs: 300_000,
-	defaultIdleTimeoutMs: 300_000,
-};
-
 const PROVIDER_HANDLED_STREAM_TIMEOUTS: StreamLimits = {
 	providerHandlesStreamTimeouts: true,
-};
-
-const OPENAI_IDLE_FLOORED_STREAM_LIMITS: StreamLimits = {
-	openAIIdleEnvFloorsFirstEvent: true,
 };
 
 function forwardStream<TApi extends Api>(
@@ -236,56 +220,43 @@ function createLazyProviderStream<TModule, TApi extends Api>(
 	};
 }
 
-/** Stream Anthropic responses with provider-owned timeout handling. */
-export const streamAnthropic = createLazyProviderStream(
-	() => import("./anthropic"),
-	mod => mod.streamAnthropic,
-	PROVIDER_HANDLED_STREAM_TIMEOUTS,
-);
+function disabledCloudProvider<TApi extends Api>(
+	name: string,
+): (model: Model<TApi>, context: Context, options?: OptionsForApi<TApi>) => EventStreamImpl {
+	return (model: Model<TApi>) => {
+		const stream = new EventStreamImpl();
+		const msg = createProviderStreamError(
+			model,
+			new Error(
+				`Provider "${name}" is disabled in kcode offline/intranet build. Use LiteLLM (openai-completions or openai-responses).`,
+			),
+		);
+		stream.push({ type: "error", reason: "error", error: msg });
+		stream.end(msg);
+		return stream;
+	};
+}
 
-/** Stream Azure Responses with provider-owned timeout handling. */
-export const streamAzureOpenAIResponses = createLazyProviderStream(
-	() => import("./azure-openai-responses"),
-	mod => mod.streamAzureOpenAIResponses,
-	PROVIDER_HANDLED_STREAM_TIMEOUTS,
-);
+/** Stream Anthropic responses — disabled in kcode offline/intranet build. */
+export const streamAnthropic = disabledCloudProvider<"anthropic-messages">("anthropic-messages");
 
-/** Stream Google's direct API through the shared watchdog. */
-export const streamGoogle = createLazyProviderStream(
-	() => import("./google"),
-	mod => mod.streamGoogle,
-);
+/** Stream Azure Responses — disabled in kcode offline/intranet build. */
+export const streamAzureOpenAIResponses = disabledCloudProvider<"azure-openai-responses">("azure-openai-responses");
 
-/** Stream Gemini Interactions (per-user quota) through the shared watchdog. */
-export const streamGoogleInteractions = createLazyProviderStream(
-	() => import("./google-interactions"),
-	mod => mod.streamGoogleInteractions,
-	GOOGLE_INTERACTIONS_STREAM_LIMITS,
-);
+/** Stream Google's direct API — disabled in kcode offline/intranet build. */
+export const streamGoogle = disabledCloudProvider<"google-generative-ai">("google-generative-ai");
 
-/** Stream the Vertex API through the shared watchdog. */
-export const streamGoogleVertex = createLazyProviderStream(
-	() => import("./google-vertex"),
-	mod => mod.streamGoogleVertex,
-);
+/** Stream Gemini Interactions — disabled in kcode offline/intranet build. */
+export const streamGoogleInteractions = disabledCloudProvider<"google-interactions">("google-interactions");
 
-/**
- * Stream Kiro with provider-owned timeout handling. Loaded on first use like
- * every other built-in provider in this table (see `createLazyProviderStream`):
- * a static import would pull the Kiro transport into every process's startup.
- */
-export const streamKiro = createLazyProviderStream(
-	() => import("./kiro/stream"),
-	(mod): ProviderStream<"kiro-api"> => mod.streamKiro,
-	PROVIDER_HANDLED_STREAM_TIMEOUTS,
-);
+/** Stream the Vertex API — disabled in kcode offline/intranet build. */
+export const streamGoogleVertex = disabledCloudProvider<"google-vertex">("google-vertex");
 
-/** Stream Codex with provider-owned timeout handling. */
-export const streamOpenAICodexResponses = createLazyProviderStream(
-	() => import("./openai-codex-responses"),
-	mod => mod.streamOpenAICodexResponses,
-	PROVIDER_HANDLED_STREAM_TIMEOUTS,
-);
+/** Stream Kiro — disabled in kcode offline/intranet build. */
+export const streamKiro = disabledCloudProvider<"kiro-api">("kiro-api");
+
+/** Stream Codex — disabled in kcode offline/intranet build. */
+export const streamOpenAICodexResponses = disabledCloudProvider<"openai-codex-responses">("openai-codex-responses");
 
 /** Stream Chat Completions with provider-owned timeout handling. */
 export const streamOpenAICompletions = createLazyProviderStream(
@@ -301,43 +272,20 @@ export const streamOpenAIResponses = createLazyProviderStream(
 	PROVIDER_HANDLED_STREAM_TIMEOUTS,
 );
 
-/** Stream through the host Cursor transport when installed, otherwise the built-in transport. */
-export const streamCursor = createLazyProviderStream(
-	() => import("./cursor"),
-	(builtin): ProviderStream<"cursor-agent"> =>
-		(model, context, options) =>
-			(cursorStreamOverride ?? builtin.streamCursor)(model, context, options),
-);
+/** Stream Cursor — disabled in kcode offline/intranet build. */
+export const streamCursor = disabledCloudProvider<"cursor-agent">("cursor-agent");
 
-/** Stream Devin through the shared watchdog. */
-export const streamDevin = createLazyProviderStream(
-	() => import("./devin"),
-	mod => mod.streamDevin,
-);
+/** Stream Devin — disabled in kcode offline/intranet build. */
+export const streamDevin = disabledCloudProvider<"devin-agent">("devin-agent");
 
-/** Stream the Antigravity CLI (`agy acp`) through the shared watchdog. */
-export const streamAntigravityCli = createLazyProviderStream(
-	() => import("./antigravity-cli"),
-	mod => mod.streamAntigravityCli,
-);
+/** Stream Antigravity CLI — disabled in kcode offline/intranet build. */
+export const streamAntigravityCli = disabledCloudProvider<"antigravity-acp">("antigravity-acp");
 
-/** Stream Apple's on-device Foundation Model through the shared watchdog. */
-export const streamAppleFoundationModels = createLazyProviderStream(
-	() => import("./apple-foundation-models"),
-	mod => mod.streamAppleFoundationModels,
-);
+/** Stream Apple Foundation Models — disabled in kcode offline/intranet build. */
+export const streamAppleFoundationModels = disabledCloudProvider<"apple-foundation-models">("apple-foundation-models");
 
-/** Stream Ollama with OpenAI-compatible idle timeout precedence. */
-export const streamOllama = createLazyProviderStream(
-	() => import("./ollama"),
-	mod => mod.streamOllama,
-	OPENAI_IDLE_FLOORED_STREAM_LIMITS,
-);
+/** Stream Ollama — disabled in kcode offline/intranet build. */
+export const streamOllama = disabledCloudProvider<"ollama-chat">("ollama-chat");
 
-/** Stream through the host Bedrock transport when installed, otherwise the built-in transport. */
-export const streamBedrock = createLazyProviderStream(
-	() => import("./amazon-bedrock"),
-	(builtin): ProviderStream<"bedrock-converse-stream"> =>
-		(model, context, options) =>
-			(bedrockStreamOverride ?? builtin.streamBedrock)(model, context, options),
-);
+/** Stream Bedrock — disabled in kcode offline/intranet build. */
+export const streamBedrock = disabledCloudProvider<"bedrock-converse-stream">("bedrock-converse-stream");
