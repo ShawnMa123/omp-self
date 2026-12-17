@@ -23,12 +23,16 @@ pub enum Splitter {
 	/// tiktoken `cl100k_base` scanner.
 	Cl100k,
 	/// Qwen 2 scanner: `cl100k_base` with single-codepoint numbers.
+	#[cfg(feature = "full")]
 	Qwen2,
 	/// `DeepSeek` V3..V4 three-stage chain scanner.
+	#[cfg(feature = "full")]
 	DeepSeek,
 	/// Kimi K2/K3 scanner.
+	#[cfg(feature = "full")]
 	Kimi,
 	/// Qwen3 scanner.
+	#[cfg(feature = "full")]
 	Qwen,
 }
 
@@ -71,9 +75,13 @@ impl Splitter {
 		match self {
 			Self::O200k => scan_loop_until(units, f, scan::o200k::next_piece),
 			Self::Cl100k => scan_loop_until(units, f, scan::cl100k::next_piece::<3, U>),
+			#[cfg(feature = "full")]
 			Self::Qwen2 => scan_loop_until(units, f, scan::cl100k::next_piece::<1, U>),
+			#[cfg(feature = "full")]
 			Self::DeepSeek => scan::deepseek::try_for_each_piece_range(units, f),
+			#[cfg(feature = "full")]
 			Self::Kimi => scan_loop_until(units, f, scan::kimi::next_piece),
+			#[cfg(feature = "full")]
 			Self::Qwen => scan_loop_until(units, f, scan::qwen::next_piece),
 			#[cfg(test)]
 			Self::Regex(_) => {

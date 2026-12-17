@@ -23,13 +23,17 @@
 #![feature(alloc_error_hook)]
 
 pub mod altgr;
+#[cfg(feature = "full")]
 pub mod appearance;
+#[cfg(feature = "full")]
 pub mod applefm;
 pub mod ast;
+#[cfg(feature = "full")]
 pub mod audio;
 pub mod block;
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 mod bundled_libc;
+#[cfg(feature = "full")]
 pub mod chromium;
 pub mod clipboard;
 pub mod console_input;
@@ -37,7 +41,9 @@ pub mod console_threads;
 pub mod crash_handler;
 #[cfg(target_os = "linux")]
 mod dbus_rt;
+#[cfg(feature = "full")]
 pub mod desktop;
+#[cfg(feature = "full")]
 pub mod devicecheck;
 pub mod diff;
 /// Directory change watching via `ReadDirectoryChangesW` (Windows).
@@ -51,31 +57,43 @@ pub mod grep;
 pub mod held_files;
 pub mod highlight;
 /// HDiffPatch single-stream binary patch application.
+#[cfg(feature = "full")]
 pub mod hpatch;
 /// Local IPC over Unix domain sockets / Windows named pipes.
 pub mod ipc;
 pub mod js;
 pub mod keys;
 pub mod line_match;
+#[cfg(feature = "full")]
 pub mod live;
 pub mod memory;
+#[cfg(feature = "full")]
 pub mod mermaid;
 mod nonce;
+#[cfg(feature = "full")]
 pub mod oauth_callback;
 /// PDF inspection and Markdown conversion.
+#[cfg(feature = "full")]
 pub mod pdf;
+#[cfg(feature = "full")]
 pub mod predict;
+#[cfg(feature = "full")]
 pub mod sixel;
+#[cfg(feature = "full")]
 pub mod snapcompact;
+#[cfg(feature = "full")]
 pub mod spelling;
+#[cfg(feature = "full")]
 pub mod svg;
 pub mod utok;
 pub mod vcs;
+#[cfg(feature = "full")]
 pub mod web;
 pub use omp_ast::language;
 
 pub mod power;
 
+#[cfg(feature = "full")]
 pub mod iso;
 pub mod prof;
 pub mod ps;
@@ -89,8 +107,10 @@ pub(crate) mod testing;
 pub mod text;
 pub mod tokens;
 pub mod transcripts;
+#[cfg(feature = "full")]
 pub mod tts;
 pub(crate) mod utils;
+#[cfg(feature = "full")]
 pub mod vectors;
 pub mod workspace;
 

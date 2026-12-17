@@ -44,9 +44,10 @@ static CL100K_BASE: LazyLock<BpeEncoding> = LazyLock::new(|| BpeEncoding {
 
 /// Reference regex, kept as the scanner's dev/test differential oracle
 /// (see `scan::qwen` tests).
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 pub(crate) const QWEN3_PATTERN: &str = r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?[\p{L}\p{M}]+|\p{N}| ?[^\s\p{L}\p{M}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+";
 
+#[cfg(feature = "full")]
 static QWEN3: LazyLock<BpeEncoding> = LazyLock::new(|| BpeEncoding {
 	table:         RankTable::parse(include_bytes!("../../data/qwen3.bin.zst")),
 	splitter:      Splitter::Qwen,
@@ -62,11 +63,11 @@ static QWEN3: LazyLock<BpeEncoding> = LazyLock::new(|| BpeEncoding {
 
 // Stage patterns kept as the dev/test differential reference for the
 // scanner (`scan::deepseek`).
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 pub(crate) const DEEPSEEK_STAGE_DIGITS: &str = r"\p{N}{1,3}";
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 pub(crate) const DEEPSEEK_STAGE_CJK: &str = r"[一-龥぀-ゟ゠-ヿ]+";
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 pub(crate) const DEEPSEEK_STAGE_MAIN: &str = concat!(
 	r##"[!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~][A-Za-z]+"##,
 	r"|[^\r\n\p{L}\p{P}\p{S}]?[\p{L}\p{M}]+",
@@ -76,6 +77,7 @@ pub(crate) const DEEPSEEK_STAGE_MAIN: &str = concat!(
 	r"|\s+",
 );
 
+#[cfg(feature = "full")]
 static DEEPSEEK3: LazyLock<BpeEncoding> = LazyLock::new(|| BpeEncoding {
 	table:         RankTable::parse(include_bytes!("../../data/deepseek3.bin.zst")),
 	splitter:      Splitter::DeepSeek,
@@ -90,7 +92,7 @@ static DEEPSEEK3: LazyLock<BpeEncoding> = LazyLock::new(|| BpeEncoding {
 // dev/test differential reference; it is verified equal to
 // data/families.json kimi_k2.pattern.
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 pub(crate) const KIMI_K2_PATTERN: &str = concat!(
 	r"[\p{Han}]+",
 	r"|[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}&&[^\p{Han}]]*[\p{Ll}\p{Lm}\p{Lo}\p{M}&&[^\p{Han}]]+(?i:'s|'t|'re|'ve|'m|'ll|'d)?",
@@ -102,6 +104,7 @@ pub(crate) const KIMI_K2_PATTERN: &str = concat!(
 	r"|\s+",
 );
 
+#[cfg(feature = "full")]
 static KIMI_K2: LazyLock<BpeEncoding> = LazyLock::new(|| BpeEncoding {
 	table:         RankTable::parse(include_bytes!("../../data/kimi_k2.bin.zst")),
 	splitter:      Splitter::Kimi,
@@ -122,9 +125,10 @@ static KIMI_K2: LazyLock<BpeEncoding> = LazyLock::new(|| BpeEncoding {
 
 /// Reference regex, kept as the dev/test differential oracle for the
 /// cl100k-scanner alias.
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 pub(crate) const GLM5_PATTERN: &str = r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+";
 
+#[cfg(feature = "full")]
 static GLM5: LazyLock<BpeEncoding> = LazyLock::new(|| BpeEncoding {
 	table:         RankTable::parse(include_bytes!("../../data/glm5.bin.zst")),
 	splitter:      Splitter::Cl100k,
@@ -142,9 +146,10 @@ static GLM5: LazyLock<BpeEncoding> = LazyLock::new(|| BpeEncoding {
 
 /// Reference regex, kept as the dev/test differential oracle for the
 /// single-digit cl100k scanner.
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 pub(crate) const QWEN2_PATTERN: &str = r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+";
 
+#[cfg(feature = "full")]
 static QWEN2: LazyLock<BpeEncoding> = LazyLock::new(|| BpeEncoding {
 	table:         RankTable::parse(include_bytes!("../../data/qwen2.bin.zst")),
 	splitter:      Splitter::Qwen2,
@@ -161,6 +166,7 @@ static QWEN2: LazyLock<BpeEncoding> = LazyLock::new(|| BpeEncoding {
 // vocabulary-id order and build every entry, so rank merging follows HF's
 // merge list (the pack asserts both).
 
+#[cfg(feature = "full")]
 static MINIMAX: LazyLock<BpeEncoding> = LazyLock::new(|| BpeEncoding {
 	table:         RankTable::parse(include_bytes!("../../data/minimax.bin.zst")),
 	splitter:      Splitter::O200k,
@@ -176,6 +182,7 @@ static MINIMAX: LazyLock<BpeEncoding> = LazyLock::new(|| BpeEncoding {
 // every entry) already builds each whole-piece entry, so the flag changes no
 // count.
 
+#[cfg(feature = "full")]
 static LLAMA4: LazyLock<BpeEncoding> = LazyLock::new(|| BpeEncoding {
 	table:         RankTable::parse(include_bytes!("../../data/llama4.bin.zst")),
 	splitter:      Splitter::O200k,
@@ -188,18 +195,28 @@ pub(crate) fn bpe_for(enc: Encoding) -> &'static BpeEncoding {
 	match enc {
 		Encoding::O200kBase => &O200K_BASE,
 		Encoding::Cl100kBase => &CL100K_BASE,
+		#[cfg(feature = "full")]
 		Encoding::Qwen3 => &QWEN3,
+		#[cfg(feature = "full")]
 		Encoding::DeepSeekV3 => &DEEPSEEK3,
+		#[cfg(feature = "full")]
 		Encoding::KimiK2 => &KIMI_K2,
+		#[cfg(feature = "full")]
 		Encoding::Glm5 => &GLM5,
+		#[cfg(feature = "full")]
 		Encoding::Qwen2 => &QWEN2,
+		#[cfg(feature = "full")]
 		Encoding::MiniMax => &MINIMAX,
+		#[cfg(feature = "full")]
 		Encoding::Llama4 => &LLAMA4,
+		#[cfg(not(feature = "full"))]
+		_ => &O200K_BASE,
+		#[cfg(feature = "full")]
 		_ => unreachable!("only UTOK1 families reach bpe_for"),
 	}
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod cl100k_scan_tests {
 	//! Differentials justifying the cl100k-scanner aliases: piece boundaries
 	//! from `Splitter::Cl100k` vs the GLM-5 reference regex and from

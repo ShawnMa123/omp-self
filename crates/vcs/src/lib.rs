@@ -17,6 +17,7 @@
 
 pub mod error;
 pub mod git;
+#[cfg(feature = "jj")]
 pub mod jj;
 pub mod types;
 
@@ -57,6 +58,7 @@ pub enum Repo {
 	Git(Arc<git::GitRepo>),
 	/// Jujutsu owns the directory (its root is strictly deeper than any git
 	/// checkout).
+	#[cfg(feature = "jj")]
 	Jj(Arc<jj::JjWorkspace>),
 }
 
@@ -65,6 +67,7 @@ impl Repo {
 	pub const fn kind(&self) -> VcsKind {
 		match self {
 			Self::Git(_) => VcsKind::Git,
+			#[cfg(feature = "jj")]
 			Self::Jj(_) => VcsKind::Jj,
 		}
 	}
@@ -73,6 +76,7 @@ impl Repo {
 	pub fn root(&self) -> &Path {
 		match self {
 			Self::Git(repo) => repo.root(),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => workspace.root(),
 		}
 	}
@@ -81,6 +85,7 @@ impl Repo {
 	pub fn primary_root(&self) -> PathBuf {
 		match self {
 			Self::Git(repo) => repo.primary_root(),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => workspace.primary_root(),
 		}
 	}
@@ -89,6 +94,7 @@ impl Repo {
 	pub fn prefix_of(&self, dir: &Path) -> Option<String> {
 		match self {
 			Self::Git(repo) => repo.prefix_of(dir),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => git::relative_prefix(workspace.root(), dir),
 		}
 	}
@@ -97,6 +103,7 @@ impl Repo {
 	pub const fn supports(&self, feature: Feature) -> bool {
 		match self {
 			Self::Git(_) => true,
+			#[cfg(feature = "jj")]
 			Self::Jj(_) => match feature {
 				Feature::StagedDiff | Feature::RevDiff => false,
 			},
@@ -108,6 +115,7 @@ impl Repo {
 	pub fn label(&self) -> Result<Option<String>> {
 		match self {
 			Self::Git(repo) => repo.current_branch(),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => workspace.working_copy_label(),
 		}
 	}
@@ -116,6 +124,7 @@ impl Repo {
 	pub fn head_id(&self) -> Result<Option<String>> {
 		match self {
 			Self::Git(repo) => repo.head_sha(),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => workspace.head_id(),
 		}
 	}
@@ -124,6 +133,7 @@ impl Repo {
 	pub fn status_summary(&self) -> Result<StatusSummary> {
 		match self {
 			Self::Git(repo) => repo.status_summary(),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => workspace.status_summary(),
 		}
 	}
@@ -132,6 +142,7 @@ impl Repo {
 	pub fn status_porcelain(&self, options: &StatusOptions) -> Result<String> {
 		match self {
 			Self::Git(repo) => repo.status_porcelain(options),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => workspace.status_porcelain(options),
 		}
 	}
@@ -140,6 +151,7 @@ impl Repo {
 	pub fn diff_text(&self, options: &DiffOptions) -> Result<String> {
 		match self {
 			Self::Git(repo) => repo.diff_text(options),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => {
 				require_jj_diff_options(options)?;
 				// Jujutsu rendering has no cap to enforce (`JjWorkspace::diff_text`
@@ -165,6 +177,7 @@ impl Repo {
 	pub fn changed_files(&self, options: &DiffOptions) -> Result<Vec<String>> {
 		match self {
 			Self::Git(repo) => repo.changed_files(options),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => {
 				require_jj_diff_options(options)?;
 				workspace.changed_files(&options.files, true)
@@ -176,6 +189,7 @@ impl Repo {
 	pub fn numstat(&self, options: &DiffOptions) -> Result<Vec<NumstatEntry>> {
 		match self {
 			Self::Git(repo) => repo.numstat(options),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => {
 				require_jj_diff_options(options)?;
 				workspace.numstat(&options.files)
@@ -204,6 +218,7 @@ impl Repo {
 					})
 				}
 			},
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => workspace.diff_text(files, true),
 		}
 	}
@@ -212,6 +227,7 @@ impl Repo {
 	pub fn log_subjects(&self, count: usize) -> Result<Vec<String>> {
 		match self {
 			Self::Git(repo) => repo.log_subjects(count),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => workspace.log_subjects(count),
 		}
 	}
@@ -220,6 +236,7 @@ impl Repo {
 	pub fn log_onelines(&self, count: usize) -> Result<Vec<String>> {
 		match self {
 			Self::Git(repo) => repo.log_onelines(count),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => workspace.log_onelines(count),
 		}
 	}
@@ -228,6 +245,7 @@ impl Repo {
 	pub fn commit_details(&self, rev: &str) -> Result<CommitDetails> {
 		match self {
 			Self::Git(repo) => repo.commit_details(rev),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => workspace.commit_details(rev),
 		}
 	}
@@ -236,6 +254,7 @@ impl Repo {
 	pub fn ls_files(&self, others: bool, exclude_standard: bool) -> Result<Vec<String>> {
 		match self {
 			Self::Git(repo) => repo.ls_files(others, exclude_standard),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => workspace.ls_files(others),
 		}
 	}
@@ -244,6 +263,7 @@ impl Repo {
 	pub fn watch_target(&self) -> PathBuf {
 		match self {
 			Self::Git(repo) => repo.head_watch_target(),
+			#[cfg(feature = "jj")]
 			Self::Jj(workspace) => workspace.watch_target(),
 		}
 	}
@@ -252,11 +272,13 @@ impl Repo {
 	pub const fn as_git(&self) -> Option<&Arc<git::GitRepo>> {
 		match self {
 			Self::Git(repo) => Some(repo),
+			#[cfg(feature = "jj")]
 			Self::Jj(_) => None,
 		}
 	}
 
 	/// Access the Jujutsu-specific handle when this is a Jujutsu workspace.
+	#[cfg(feature = "jj")]
 	pub const fn as_jj(&self) -> Option<&Arc<jj::JjWorkspace>> {
 		match self {
 			Self::Git(_) => None,
@@ -271,6 +293,7 @@ impl Repo {
 /// checks it itself and `changed_files`/`numstat` (non-rendering, sharing
 /// this validator) must not reject a `DiffOptions` that merely happens to
 /// carry a cap meant for a sibling `diff_text` call.
+#[cfg(feature = "jj")]
 const fn require_jj_diff_options(options: &DiffOptions) -> Result<()> {
 	if options.cached {
 		return Err(Error::Unsupported { operation: "stagedDiff", backend: VcsKind::Jj });
@@ -290,15 +313,22 @@ const fn require_jj_diff_options(options: &DiffOptions) -> Result<()> {
 /// automation is safe there. Returns `Ok(None)` for directories backed by
 /// neither tool.
 pub fn detect(dir: &Path) -> Result<Option<Repo>> {
-	let jj = jj::JjWorkspace::discover(dir)?;
-	let Some(jj) = jj else {
-		return Ok(git::GitRepo::discover(dir)?.map(|repo| Repo::Git(Arc::new(repo))));
-	};
-	match git::GitRepo::discover(dir)? {
-		Some(repo) if !is_strict_descendant(jj.root(), repo.root()) => {
-			Ok(Some(Repo::Git(Arc::new(repo))))
-		},
-		_ => Ok(Some(Repo::Jj(Arc::new(jj)))),
+	#[cfg(feature = "jj")]
+	{
+		let jj = jj::JjWorkspace::discover(dir)?;
+		let Some(jj) = jj else {
+			return Ok(git::GitRepo::discover(dir)?.map(|repo| Repo::Git(Arc::new(repo))));
+		};
+		match git::GitRepo::discover(dir)? {
+			Some(repo) if !is_strict_descendant(jj.root(), repo.root()) => {
+				Ok(Some(Repo::Git(Arc::new(repo))))
+			},
+			_ => Ok(Some(Repo::Jj(Arc::new(jj)))),
+		}
+	}
+	#[cfg(not(feature = "jj"))]
+	{
+		Ok(git::GitRepo::discover(dir)?.map(|repo| Repo::Git(Arc::new(repo))))
 	}
 }
 
@@ -313,15 +343,22 @@ pub fn detect(dir: &Path) -> Result<Option<Repo>> {
 /// backend (status counts stay on the operational handle), while automation
 /// keeps the [`detect`] result.
 pub fn detect_for_display(dir: &Path) -> Result<Option<Repo>> {
-	let jj = jj::JjWorkspace::discover(dir)?;
-	let Some(jj) = jj else {
-		return Ok(git::GitRepo::discover(dir)?.map(|repo| Repo::Git(Arc::new(repo))));
-	};
-	match git::GitRepo::discover(dir)? {
-		Some(repo) if is_strict_descendant(repo.root(), jj.root()) => {
-			Ok(Some(Repo::Git(Arc::new(repo))))
-		},
-		_ => Ok(Some(Repo::Jj(Arc::new(jj)))),
+	#[cfg(feature = "jj")]
+	{
+		let jj = jj::JjWorkspace::discover(dir)?;
+		let Some(jj) = jj else {
+			return Ok(git::GitRepo::discover(dir)?.map(|repo| Repo::Git(Arc::new(repo))));
+		};
+		match git::GitRepo::discover(dir)? {
+			Some(repo) if is_strict_descendant(repo.root(), jj.root()) => {
+				Ok(Some(Repo::Git(Arc::new(repo))))
+			},
+			_ => Ok(Some(Repo::Jj(Arc::new(jj)))),
+		}
+	}
+	#[cfg(not(feature = "jj"))]
+	{
+		Ok(git::GitRepo::discover(dir)?.map(|repo| Repo::Git(Arc::new(repo))))
 	}
 }
 
@@ -331,11 +368,20 @@ pub fn detect_for_display(dir: &Path) -> Result<Option<Repo>> {
 /// Colocated
 /// workspaces and git checkouts nested under a jj tree return `false`.
 pub fn is_pure_jj(dir: &Path) -> Result<bool> {
-	Ok(matches!(detect(dir)?, Some(Repo::Jj(_))))
+	#[cfg(feature = "jj")]
+	{
+		Ok(matches!(detect(dir)?, Some(Repo::Jj(_))))
+	}
+	#[cfg(not(feature = "jj"))]
+	{
+		let _ = dir;
+		Ok(false)
+	}
 }
 
 /// Whether `child` is a strict descendant of `ancestor` (equal paths are not).
 /// Both must be absolute; the comparison is lexical.
+#[cfg(feature = "jj")]
 fn is_strict_descendant(child: &Path, ancestor: &Path) -> bool {
 	child != ancestor && child.starts_with(ancestor)
 }

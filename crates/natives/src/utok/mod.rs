@@ -29,10 +29,13 @@
 //! decode as U+FFFD (matching a lossy JS crossing).
 
 mod bpe;
+#[cfg(feature = "full")]
 mod claude;
 mod gemini4;
 mod gemma3;
+#[cfg(feature = "full")]
 mod gemma4;
+#[cfg(feature = "full")]
 pub(crate) mod jev;
 mod pretoken;
 mod scan;
@@ -93,13 +96,21 @@ impl Encoding {
 	pub fn count<T: Text + ?Sized>(self, text: &T) -> u32 {
 		let units = text.as_units();
 		match self {
+			#[cfg(feature = "full")]
 			Self::ClaudeV3 => claude::content_token_count(units, claude::Family::V3),
+			#[cfg(feature = "full")]
 			Self::ClaudeV47 => claude::content_token_count(units, claude::Family::V47),
+			#[cfg(feature = "full")]
 			Self::ClaudeV5 => claude::content_token_count(units, claude::Family::V5),
+			#[cfg(feature = "full")]
 			Self::ClaudeV5Sonnet => claude::content_token_count(units, claude::Family::V5Sonnet),
 			Self::Gemma3 => gemma3::count(&lossy(units)),
+			#[cfg(feature = "full")]
 			Self::Gemma4 => gemma4::count(&lossy(units)),
+			#[cfg(not(feature = "full"))]
+			Self::Gemma4 => gemma3::count(&lossy(units)),
 			Self::Gemini4 => gemini4::count(&lossy(units)),
+			#[cfg(feature = "full")]
 			Self::Jev => jev::content_token_count(units),
 			_ => tables::bpe_for(self).count(units),
 		}
@@ -118,7 +129,10 @@ impl Encoding {
 			| Self::Gemini4
 			| Self::Jev => None,
 			Self::Gemma3 => Some(gemma3::encode(&lossy(units))),
+			#[cfg(feature = "full")]
 			Self::Gemma4 => Some(gemma4::encode(&lossy(units))),
+			#[cfg(not(feature = "full"))]
+			Self::Gemma4 => Some(gemma3::encode(&lossy(units))),
 			_ => Some(tables::bpe_for(self).encode(units)),
 		}
 	}
@@ -185,26 +199,35 @@ pub(crate) fn lossy<U: Unit>(units: &[U]) -> Cow<'_, str> {
 #[cfg(test)]
 #[path = "tests"]
 mod tests {
+	#[cfg(feature = "full")]
 	#[path = "claude.rs"]
 	mod claude;
+	#[cfg(feature = "full")]
 	#[path = "deepseek.rs"]
 	mod deepseek;
 	#[path = "fixture.rs"]
 	mod fixture;
+	#[cfg(feature = "full")]
 	#[path = "glm.rs"]
 	mod glm;
+	#[cfg(feature = "full")]
 	#[path = "jev.rs"]
 	mod jev;
+	#[cfg(feature = "full")]
 	#[path = "kimi.rs"]
 	mod kimi;
+	#[cfg(feature = "full")]
 	#[path = "llama4.rs"]
 	mod llama4;
+	#[cfg(feature = "full")]
 	#[path = "minimax.rs"]
 	mod minimax;
 	#[path = "openai.rs"]
 	mod openai;
+	#[cfg(feature = "full")]
 	#[path = "qwen.rs"]
 	mod qwen;
+	#[cfg(feature = "full")]
 	#[path = "qwen2.rs"]
 	mod qwen2;
 	#[path = "rank_table.rs"]

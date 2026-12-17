@@ -115,6 +115,7 @@ pub enum WorktreeClone {
 	/// Try every available copy-on-write tree-cloning backend.
 	Auto,
 	/// Try this backend first, then other available cloning backends.
+	#[cfg(feature = "iso")]
 	Prefer(omp_iso::BackendKind),
 }
 
@@ -132,6 +133,7 @@ pub struct WorktreeAddOptions {
 /// Outcome of linked-worktree creation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorktreeAddResult {
+	#[cfg(feature = "iso")]
 	pub cloned_with: Option<omp_iso::BackendKind>,
 	pub clone_error: Option<String>,
 }

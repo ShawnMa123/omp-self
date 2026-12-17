@@ -60,23 +60,86 @@ const rustDir = path.join(repoRoot, "crates/natives");
 const nativeDir = path.join(import.meta.dir, "../native");
 const packageJsonPath = path.join(import.meta.dir, "../package.json");
 
-const localAddon = resolveLocalHostAddon({ platform: process.platform, arch: process.arch });
+interface CliArgs {
+	target?: string;
+	xwin: boolean;
+	noDefaultFeatures: boolean;
+	features?: string;
+	regenDts: boolean;
+}
+
+function parseCliArgs(argv: readonly string[]): CliArgs {
+	const parsed: CliArgs = { xwin: false, noDefaultFeatures: true, features: "lite", regenDts: false };
+	for (let i = 0; i < argv.length; i++) {
+		const arg = argv[i];
+		if (arg === "--xwin") {
+			parsed.xwin = true;
+		} else if (arg === "--regen-dts") {
+			parsed.regenDts = true;
+		} else if (arg === "--no-default-features") {
+			parsed.noDefaultFeatures = true;
+		} else if (arg === "--target" && argv[i + 1]) {
+			parsed.target = argv[++i];
+		} else if (arg.startsWith("--target=")) {
+			parsed.target = arg.slice("--target=".length);
+		} else if (arg === "--features" && argv[i + 1]) {
+			parsed.features = argv[++i];
+		} else if (arg.startsWith("--features=")) {
+			parsed.features = arg.slice("--features=".length);
+		}
+	}
+	return parsed;
+}
+
+function targetTripleInfo(triple: string | undefined): {
+	platform: string;
+	arch: string;
+	filename: string;
+	cdylib: string;
+} {
+	if (!triple) {
+		const localAddon = resolveLocalHostAddon({ platform: process.platform, arch: process.arch });
+		const cdylib =
+			process.platform === "win32"
+				? "pi_natives.dll"
+				: process.platform === "darwin"
+					? "libpi_natives.dylib"
+					: "libpi_natives.so";
+		return { platform: process.platform, arch: process.arch, filename: localAddon.filename, cdylib };
+	}
+	switch (triple) {
+		case "x86_64-pc-windows-msvc":
+			return { platform: "win32", arch: "x64", filename: "pi_natives.win32-x64.node", cdylib: "pi_natives.dll" };
+		case "aarch64-pc-windows-msvc":
+			return { platform: "win32", arch: "arm64", filename: "pi_natives.win32-arm64.node", cdylib: "pi_natives.dll" };
+		case "x86_64-unknown-linux-gnu":
+			return { platform: "linux", arch: "x64", filename: "pi_natives.linux-x64.node", cdylib: "libpi_natives.so" };
+		case "aarch64-unknown-linux-gnu":
+			return {
+				platform: "linux",
+				arch: "arm64",
+				filename: "pi_natives.linux-arm64.node",
+				cdylib: "libpi_natives.so",
+			};
+		default:
+			throw new Error(`Unsupported --target triple: ${triple}`);
+	}
+}
+
+const cliArgs = parseCliArgs(process.argv.slice(2));
+const targetInfo = targetTripleInfo(cliArgs.target);
 
 // Pin Rust target-cpu so x64 addons get a reproducible x86-64-v2 ISA floor
 // (hot paths dispatch on runtime CPU features for AVX2 and up) instead of
 // inheriting the host CPU when RUSTFLAGS is unset; generic tuning keeps the
-// dispatched AVX2 loads whole (see _X64_RUSTC_FLAGS in
-// crates/natives/BUILD.bazel). Non-x64 builds keep
-// the target's default CPU features: `-C target-cpu=native` would bake the build
-// host's CPU features into the addon and trips ring 0.17's aarch64-apple
-// const assertion (CAPS_STATIC == MIN_STATIC_FEATURES). Shipping Windows addons
-// also link the MSVC CRT statically so clean systems need no VC++ Redistributable.
+// dispatched AVX2 loads whole. Shipping Windows addons also link the MSVC CRT
+// statically so clean systems need no VC++ Redistributable.
 if (!Bun.env.RUSTFLAGS) {
 	const rustFlags: string[] = [];
-	if (process.platform === "win32") {
+	if (targetInfo.platform === "win32") {
 		rustFlags.push("-C", "target-feature=+crt-static");
 	}
-	if (process.arch === "x64") {
+	if (targetInfo.arch === "x64") {
 		rustFlags.push("-C", "target-cpu=x86-64-v2", "-Z", "tune-cpu=generic");
 	}
 	if (rustFlags.length > 0) {
@@ -170,15 +233,80 @@ async function installGeneratedBindings(outputDir: string): Promise<void> {
 	}
 }
 
-const canonicalAddonFilename = localAddon.filename;
+const canonicalAddonFilename = targetInfo.filename;
 const canonicalAddonPath = path.join(nativeDir, canonicalAddonFilename);
 
-console.log(`Building omp-natives bindings for ${process.platform}-${process.arch} (local)…`);
+// Profiles live in the root Cargo.toml; `local` trades size for iteration
+// speed, `ci` strips and drops incremental state.
+const cargoProfile = Bun.env.OMP_NATIVE_CARGO_PROFILE?.trim() || "local";
+
+// napi-rs / cargo route much failure detail to stdout (e.g. `cargo metadata`
+// errors), so a stderr-only error collapses real failures to a bare message.
+const BUILD_LOG_TAIL_LINES = 40;
+
+/** Tail-cap captured build output into a labeled section for the failure report. */
+function tailSection(label: string, text: string): string {
+	const trimmed = text.trimEnd();
+	if (!trimmed) return "";
+	const lines = trimmed.split("\n");
+	const capped = lines.length > BUILD_LOG_TAIL_LINES;
+	const shown = capped ? lines.slice(-BUILD_LOG_TAIL_LINES) : lines;
+	return `\n--- ${label}${capped ? ` (last ${BUILD_LOG_TAIL_LINES} lines)` : ""} ---\n${shown.join("\n")}`;
+}
 
 await fs.mkdir(nativeDir, { recursive: true });
 await cleanupStaleTemps(nativeDir);
+
+if (cliArgs.xwin) {
+	const targetTriple = cliArgs.target ?? "x86_64-pc-windows-msvc";
+	const features = cliArgs.features ?? "lite";
+	console.log(
+		`Cross-compiling omp-natives for ${targetTriple} via cargo-xwin (profile=${cargoProfile}, features=${features})…`,
+	);
+	const xwinArgs = [
+		"xwin",
+		"build",
+		"--manifest-path",
+		path.join(rustDir, "Cargo.toml"),
+		"--profile",
+		cargoProfile,
+		"--target",
+		targetTriple,
+	];
+	if (cliArgs.noDefaultFeatures) {
+		xwinArgs.push("--no-default-features");
+	}
+	if (features) {
+		xwinArgs.push("--features", features);
+	}
+	const buildResult = await $`cargo ${xwinArgs}`.cwd(repoRoot).nothrow();
+	if (buildResult.exitCode !== 0) {
+		const stdout = buildResult.stdout?.toString("utf-8") ?? "";
+		const stderr = buildResult.stderr?.toString("utf-8") ?? "";
+		const detail = `${tailSection("stdout", stdout)}${tailSection("stderr", stderr)}`;
+		throw new Error(`cargo xwin build failed (exit ${buildResult.exitCode})${detail}`);
+	}
+	const profileDir = cargoProfile === "dev" ? "debug" : cargoProfile;
+	const builtDll = path.join(repoRoot, "target", targetTriple, profileDir, targetInfo.cdylib);
+	const stagedPath = path.join(nativeDir, `${canonicalAddonFilename}.staging.${process.pid}`);
+	await fs.copyFile(builtDll, stagedPath);
+	try {
+		const { version } = (await Bun.file(packageJsonPath).json()) as { version: string };
+		await stampNativeVersion(stagedPath, version);
+		await installBinary(stagedPath, canonicalAddonPath);
+	} finally {
+		await fs.unlink(stagedPath).catch(() => {});
+	}
+	console.log(`Cross-compiled native addon installed: ${canonicalAddonPath}`);
+	process.exit(0);
+}
+
+console.log(`Building omp-natives bindings for ${targetInfo.platform}-${targetInfo.arch} (${cargoProfile})…`);
+
 await fs.mkdir(path.join(nativeDir, ".build"), { recursive: true });
-const buildOutputDir = await fs.mkdtemp(path.join(nativeDir, ".build", `${process.platform}-${process.arch}-local-`));
+const buildOutputDir = await fs.mkdtemp(
+	path.join(nativeDir, ".build", `${targetInfo.platform}-${targetInfo.arch}-${cargoProfile}-`),
+);
 
 // Resolve the CLI's JS entry from the package manifest rather than the
 // `node_modules/.bin` shim: `bunx @napi-rs/cli` can pick up the wrong bin on
@@ -203,10 +331,6 @@ if (!napiBinEntry) {
 }
 const napiBin = path.join(path.dirname(napiManifestPath), napiBinEntry);
 
-// Profiles live in the root Cargo.toml; `local` trades size for iteration
-// speed, `ci` strips and drops incremental state.
-const cargoProfile = Bun.env.OMP_NATIVE_CARGO_PROFILE?.trim() || "local";
-
 const napiArgs = [
 	"build",
 	"--manifest-path",
@@ -221,21 +345,10 @@ const napiArgs = [
 	buildOutputDir,
 	"--profile",
 	cargoProfile,
+	...(cliArgs.target ? ["--target", cliArgs.target] : []),
+	...(cliArgs.noDefaultFeatures ? ["--no-default-features"] : []),
+	...(cliArgs.features ? ["--features", cliArgs.features] : []),
 ];
-
-// napi-rs / cargo route much failure detail to stdout (e.g. `cargo metadata`
-// errors), so a stderr-only error collapses real failures to a bare message.
-const BUILD_LOG_TAIL_LINES = 40;
-
-/** Tail-cap captured build output into a labeled section for the failure report. */
-function tailSection(label: string, text: string): string {
-	const trimmed = text.trimEnd();
-	if (!trimmed) return "";
-	const lines = trimmed.split("\n");
-	const capped = lines.length > BUILD_LOG_TAIL_LINES;
-	const shown = capped ? lines.slice(-BUILD_LOG_TAIL_LINES) : lines;
-	return `\n--- ${label}${capped ? ` (last ${BUILD_LOG_TAIL_LINES} lines)` : ""} ---\n${shown.join("\n")}`;
-}
 
 try {
 	// The package declares Bun as its build runtime. Invoke napi's JavaScript
@@ -259,9 +372,12 @@ try {
 		await installBinary(builtAddonPath, canonicalAddonPath);
 	}
 
-	await installGeneratedBindings(buildOutputDir);
-
-	await generateEnumExports();
+	if (cliArgs.regenDts || (cliArgs.features && cliArgs.features.includes("full"))) {
+		await installGeneratedBindings(buildOutputDir);
+		await generateEnumExports();
+	} else {
+		console.log("Skipping index.d.ts/index.js regeneration for lite feature build (preserving fallback stubs).");
+	}
 
 	console.log("Bindings build complete.");
 } finally {

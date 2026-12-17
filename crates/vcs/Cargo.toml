@@ -10,12 +10,17 @@ repository.workspace = true
 [lints]
 workspace = true
 
+[features]
+default = ["jj", "iso"]
+jj = ["dep:jj-lib"]
+iso = ["dep:omp-iso"]
+
 [dependencies]
 futures.workspace = true
 gix.workspace = true
 gix-utils = { version = "0.5.3", default-features = false }
-jj-lib.workspace = true
-omp-iso.workspace = true
+jj-lib = { workspace = true, optional = true }
+omp-iso = { workspace = true, optional = true }
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true

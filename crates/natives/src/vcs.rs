@@ -11,10 +11,23 @@ use napi_derive::napi;
 use omp_vcs::types as core;
 use tokio_util::sync::CancellationToken;
 
-use crate::{
-	iso::{IsoBackendKind, from_napi_kind, to_napi_kind},
-	task,
-};
+#[cfg(feature = "full")]
+use crate::iso::{IsoBackendKind, from_napi_kind, to_napi_kind};
+use crate::task;
+
+#[cfg(not(feature = "full"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[napi]
+pub enum IsoBackendKind {
+	Apfs              = 0,
+	Btrfs             = 1,
+	Zfs               = 2,
+	LinuxReflink      = 3,
+	Overlayfs         = 4,
+	WindowsBlockClone = 5,
+	Projfs            = 6,
+	Rcopy             = 7,
+}
 
 /// Build the JS `VcsError` on the JS thread and hand it to napi as the
 /// rejection/throw value. napi retains a reference to the constructed object,
@@ -757,10 +770,17 @@ impl VcsRepo {
 	/// Jujutsu-specific handle when this repository is backed by Jujutsu.
 	#[napi]
 	pub fn as_jj(&self) -> Option<VcsJjWorkspace> {
-		self
-			.inner
-			.as_jj()
-			.map(|inner| VcsJjWorkspace { inner: inner.clone() })
+		#[cfg(feature = "full")]
+		{
+			self
+				.inner
+				.as_jj()
+				.map(|inner| VcsJjWorkspace { inner: inner.clone() })
+		}
+		#[cfg(not(feature = "full"))]
+		{
+			None
+		}
 	}
 
 	/// Human label for the working copy.
@@ -1097,6 +1117,7 @@ impl VcsGitRepo {
 		signal: Option<Unknown>,
 	) -> Promise<VcsWorktreeAddResult> {
 		blocking("vcs.worktreeAdd", self.inner.clone(), signal, move |r| {
+			#[cfg(feature = "full")]
 			let clone = if !options.clone {
 				core::WorktreeClone::Off
 			} else if let Some(kind) = options.backend {
@@ -1104,14 +1125,24 @@ impl VcsGitRepo {
 			} else {
 				core::WorktreeClone::Auto
 			};
+			#[cfg(not(feature = "full"))]
+			let clone = if options.clone {
+				let _ = options.backend;
+				core::WorktreeClone::Auto
+			} else {
+				core::WorktreeClone::Off
+			};
 			r.worktree_add(Path::new(&path), &ref_name, core::WorktreeAddOptions {
 				detach: options.detach,
 				clone,
 				keep_changes: options.keep_changes.unwrap_or(false),
 			})
-			.map(|result| VcsWorktreeAddResult {
-				cloned_with: result.cloned_with.map(to_napi_kind),
-				clone_error: result.clone_error,
+			.map(|result| {
+				#[cfg(feature = "full")]
+				let cloned_with = result.cloned_with.map(to_napi_kind);
+				#[cfg(not(feature = "full"))]
+				let cloned_with = None;
+				VcsWorktreeAddResult { cloned_with, clone_error: result.clone_error }
 			})
 		})
 	}
@@ -1809,17 +1840,31 @@ pub fn vcs_is_pure_jj(env: Env, dir: String) -> Result<bool> {
 }
 
 /// In-process Jujutsu workspace handle.
+#[cfg(feature = "full")]
 #[napi]
 pub struct VcsJjWorkspace {
 	inner: Arc<omp_vcs::jj::JjWorkspace>,
 }
+/// Stub Jujutsu workspace handle when Jujutsu support is compiled out (`lite`).
+#[cfg(not(feature = "full"))]
+#[napi]
+pub struct VcsJjWorkspace;
 /// Discover a Jujutsu workspace.
 #[napi]
 pub fn vcs_jj_discover(env: Env, dir: String) -> Result<Option<VcsJjWorkspace>> {
-	omp_vcs::jj::JjWorkspace::discover(Path::new(&dir))
-		.map(|v| v.map(|inner| VcsJjWorkspace { inner: Arc::new(inner) }))
-		.map_err(|err| rich_error(env, err))
+	#[cfg(feature = "full")]
+	{
+		omp_vcs::jj::JjWorkspace::discover(Path::new(&dir))
+			.map(|v| v.map(|inner| VcsJjWorkspace { inner: Arc::new(inner) }))
+			.map_err(|err| rich_error(env, err))
+	}
+	#[cfg(not(feature = "full"))]
+	{
+		let _ = (env, dir);
+		Ok(None)
+	}
 }
+#[cfg(feature = "full")]
 fn jj_blocking<T: Send + 'static + ToNapiValue + TypeName>(
 	tag: &'static str,
 	ws: Arc<omp_vcs::jj::JjWorkspace>,
@@ -1834,6 +1879,7 @@ fn jj_blocking<T: Send + 'static + ToNapiValue + TypeName>(
 		catch_panic(tag, || f(&ws))
 	})
 }
+#[cfg(feature = "full")]
 #[napi]
 impl VcsJjWorkspace {
 	/// Workspace root.

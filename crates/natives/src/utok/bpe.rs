@@ -479,6 +479,7 @@ impl BpeEncoding {
 
 /// Step `pos` backward by one UTF-16 scalar boundary (2 units for a valid
 /// surrogate pair, 1 unit otherwise), clamped to `0`.
+#[cfg(any(feature = "full", test))]
 #[inline]
 pub(crate) fn prev_u16_boundary(units: &[u16], pos: usize) -> usize {
 	if pos == 0 {
