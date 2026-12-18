@@ -595,8 +595,7 @@ function formatReloginDeadline(
 	if (account.provider !== "msgwire" || account.type !== "oauth") return undefined;
 	const stated = account.refreshExpires !== undefined;
 	const grantEnd =
-		account.refreshExpires ??
-		(account.authorizedAt ? account.authorizedAt + MSGWIRE_OAUTH_GRANT_TTL_MS : undefined);
+		account.refreshExpires ?? (account.authorizedAt ? account.authorizedAt + MSGWIRE_OAUTH_GRANT_TTL_MS : undefined);
 	if (grantEnd === undefined) return undefined;
 	const deadline = Math.max(grantEnd, account.expires ?? 0);
 	const tokenBound = deadline > grantEnd;

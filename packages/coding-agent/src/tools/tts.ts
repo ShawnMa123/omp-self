@@ -5,12 +5,7 @@ import { type } from "@oh-my-pi/omptype";
 import type { AgentToolResult } from "@oh-my-pi/pi-agent-core";
 import type { Model } from "@oh-my-pi/pi-ai";
 import { MissingApiKeyError, ProviderHttpError } from "@oh-my-pi/pi-ai/error";
-import {
-	isSpeechApi,
-	type SpeechApi,
-	speechModelSupportsFormat,
-	synthesizeSpeech,
-} from "@oh-my-pi/pi-ai/speech";
+import { isSpeechApi, type SpeechApi, speechModelSupportsFormat, synthesizeSpeech } from "@oh-my-pi/pi-ai/speech";
 const DEFAULT_XAI_VOICE_ID: string = "default";
 import { prompt } from "@oh-my-pi/pi-utils";
 import { assertNotHeldOpen } from "@oh-my-pi/pi-utils/held-file";

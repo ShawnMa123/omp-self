@@ -869,9 +869,7 @@ export class ModelControls {
 		if (!model || !this.#realizedFastTier(model, this.#serviceTierByFamily)) return false;
 		const family = serviceTierFamily(model);
 		if (family && this.#withheldTierFamilies.has(family)) return false;
-		return (
-			model.provider !== "msgwire" || !isMsgWireFastModeFallbackDisabled(this.#host.providerSessionState, model)
-		);
+		return model.provider !== "msgwire" || !isMsgWireFastModeFallbackDisabled(this.#host.providerSessionState, model);
 	}
 
 	/**

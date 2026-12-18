@@ -8,11 +8,10 @@ import {
 import { LIVE_TRANSCRIPT_ENTRY_TYPE } from "./transcript/messages";
 import { titleTextFromSkillPrompt } from "./transcript/skill-title-input";
 import { diagnosticTranscriptMessage } from "./diagnostic-transcript";
-import {
-	canReplayRemoteCompaction,
-	isTurnStartEntry,
-} from "@oh-my-pi/pi-agent-core/compaction";
-function getMsgWireCompactionPayload(_msg: unknown): { type: "msgwireCompaction"; provider: string; content: string; exactTail?: true } | undefined {
+import { canReplayRemoteCompaction, isTurnStartEntry } from "@oh-my-pi/pi-agent-core/compaction";
+function getMsgWireCompactionPayload(
+	_msg: unknown,
+): { type: "msgwireCompaction"; provider: string; content: string; exactTail?: true } | undefined {
 	return undefined;
 }
 import { V2_RETAINED_MESSAGE_TOKEN_BUDGET } from "@oh-my-pi/pi-agent-core/compaction/compaction-v2-streaming";

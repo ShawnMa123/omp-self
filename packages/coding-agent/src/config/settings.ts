@@ -4156,7 +4156,11 @@ export class Settings {
 			const legacyWebSearch = legacy(providerSettings, "webSearch", "providers.webSearch");
 			const legacyWebOrder = legacy(providerSettings, "webSearchOrder", "providers.webSearchOrder");
 			const legacyWebExclude = legacy(providerSettings, "webSearchExclude", "providers.webSearchExclude");
-			const legacyAuxWireModel = legacy(providerSettings, "webSearchAuxWireModel", "providers.webSearchAuxWireModel");
+			const legacyAuxWireModel = legacy(
+				providerSettings,
+				"webSearchAuxWireModel",
+				"providers.webSearchAuxWireModel",
+			);
 			// Legacy settings named a provider; its swap target is the catalog's
 			// resolved per-model policy (`web-search-model` / `image-model` / tts
 			// seed kind), uniform across that provider's bundled rows.

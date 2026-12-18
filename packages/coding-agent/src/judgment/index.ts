@@ -1129,7 +1129,8 @@ function nativeJudge(
 				}
 				duration = Date.now() - sentAt;
 				// A routed answer came from whatever model the gateway chose this time; never cache it.
-				if (cache && cached && fresh && fresh.gatewayRoute === undefined) cache.record(cacheModel, cached, pending, fresh);
+				if (cache && cached && fresh && fresh.gatewayRoute === undefined)
+					cache.record(cacheModel, cached, pending, fresh);
 			}
 			const usage = fresh?.usage ?? tokenUsage(0, 0);
 			report({

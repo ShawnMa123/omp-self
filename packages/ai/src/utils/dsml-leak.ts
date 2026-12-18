@@ -72,11 +72,7 @@ function findMarkupTags(text: string): MarkupTag[] {
 			closing: CLOSING_TAG_PATTERN.test(match[0]),
 		});
 	}
-	for (
-		let match = findTemplateToken(text);
-		match;
-		match = findTemplateToken(text, match.index + match.token.length)
-	) {
+	for (let match = findTemplateToken(text); match; match = findTemplateToken(text, match.index + match.token.length)) {
 		tags.push({
 			index: match.index,
 			end: match.index + match.token.length,

@@ -54,7 +54,9 @@ export interface MsgWireSlowModeRetry {
 export interface MsgWireSlowModeHooks {
 	isActive(lane: string): boolean;
 	observe(signal: MsgWireSlowModeSignal, lane: string): void;
-	onFailure(failure: MsgWireSlowModeFailure): MsgWireSlowModeRetry | undefined | Promise<MsgWireSlowModeRetry | undefined>;
+	onFailure(
+		failure: MsgWireSlowModeFailure,
+	): MsgWireSlowModeRetry | undefined | Promise<MsgWireSlowModeRetry | undefined>;
 }
 import { logger } from "@oh-my-pi/pi-utils";
 import type { AuthStorage } from "./auth-storage";

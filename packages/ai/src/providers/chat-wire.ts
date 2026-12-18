@@ -543,10 +543,7 @@ function resolveWireApiCompletionsRoutingEffort(
 	return effort;
 }
 
-function resolveWireApiCompletionsModelId(
-	model: Model<"chat-wire">,
-	options: ChatWireOptions | undefined,
-): string {
+function resolveWireApiCompletionsModelId(model: Model<"chat-wire">, options: ChatWireOptions | undefined): string {
 	// Effort-tier variants route per request effort (off → bare id, efforts →
 	// the thinking backing id); catalog variants (Copilot long-context `-1m`
 	// entries) pin via `requestModelId`; everything else serializes `model.id`.
@@ -1861,7 +1858,9 @@ const streamChatWireOnce = (
 
 							if (toolCall.id) block.id = toolCall.id;
 							if (incomingName) block.name = incomingName;
-							const extraContent = getAuxWireThoughtSignatureExtraContent(Reflect.get(toolCall, "extra_content"));
+							const extraContent = getAuxWireThoughtSignatureExtraContent(
+								Reflect.get(toolCall, "extra_content"),
+							);
 							if (extraContent) {
 								block.thoughtSignature = mergeStoredAuxWireSignature(block.thoughtSignature, {
 									perCall: extraContent,
@@ -1939,9 +1938,12 @@ const streamChatWireOnce = (
 							(block): block is ToolCall => block.type === "toolCall" && block.id === detail.id,
 						);
 						if (matchingToolCall) {
-							matchingToolCall.thoughtSignature = mergeStoredAuxWireSignature(matchingToolCall.thoughtSignature, {
-								perCall: detail,
-							});
+							matchingToolCall.thoughtSignature = mergeStoredAuxWireSignature(
+								matchingToolCall.thoughtSignature,
+								{
+									perCall: detail,
+								},
+							);
 						}
 					}
 
@@ -2223,10 +2225,7 @@ function dropOpenRouterKimiForcedToolReasoning(
 	_policy: ChatWireCompatPolicy,
 ): void {}
 
-function hasActiveNativeKimiK3Reasoning(
-	_model: Model<"chat-wire">,
-	_options: ChatWireOptions | undefined,
-): boolean {
+function hasActiveNativeKimiK3Reasoning(_model: Model<"chat-wire">, _options: ChatWireOptions | undefined): boolean {
 	return false;
 }
 

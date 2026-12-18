@@ -217,7 +217,9 @@ export function shouldSendServiceTier(
 		if (typeof target === "string") return provider === "wireapi" || provider === "wireapi-codex";
 		if (provider === "wireapi") return true;
 		return (
-			target !== undefined && isWireApiServiceTierModel(target) && target.serviceTiers?.includes(serviceTier) === true
+			target !== undefined &&
+			isWireApiServiceTierModel(target) &&
+			target.serviceTiers?.includes(serviceTier) === true
 		);
 	}
 	if (provider === "wireapi" || provider === "wireapi-codex") return true;

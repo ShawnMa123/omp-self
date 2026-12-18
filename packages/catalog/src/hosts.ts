@@ -20,7 +20,10 @@ export function modelMatchesHost(_model: { provider: string; baseUrl: string }, 
 	return false;
 }
 
-export function classifyEndpointHosts(_provider: string, _baseUrl: string): {
+export function classifyEndpointHosts(
+	_provider: string,
+	_baseUrl: string,
+): {
 	url: Record<string, boolean>;
 	model: Record<string, boolean>;
 } {

@@ -48,7 +48,8 @@ function extractRichEntries(payload: unknown): GatewayRichInfoEntry[] {
 			(typeof raw.id === "string" && raw.id.trim()) ||
 			"";
 		if (!rawId) continue;
-		const mode = typeof modelInfo?.mode === "string" ? modelInfo.mode : typeof raw.mode === "string" ? raw.mode : undefined;
+		const mode =
+			typeof modelInfo?.mode === "string" ? modelInfo.mode : typeof raw.mode === "string" ? raw.mode : undefined;
 		const maxInput = toPositiveNumber(modelInfo?.max_input_tokens ?? modelInfo?.max_tokens, 0) || undefined;
 		const maxOutput = toPositiveNumber(modelInfo?.max_output_tokens, 0) || undefined;
 		const supportsVision = modelInfo?.supports_vision === true;

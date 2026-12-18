@@ -27,7 +27,9 @@ const definition: DialectDefinition = {
 			.map(
 				call =>
 					`<invoke name="${call.name}">\n${Object.entries(call.arguments)
-						.map(([k, v]) => `<parameter name="${k}">${typeof v === "string" ? v : JSON.stringify(v)}</parameter>`)
+						.map(
+							([k, v]) => `<parameter name="${k}">${typeof v === "string" ? v : JSON.stringify(v)}</parameter>`,
+						)
 						.join("\n")}\n</invoke>`,
 			)
 			.join("\n")}\n</function_calls>`,

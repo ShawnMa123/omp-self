@@ -74,7 +74,11 @@ function countResponsesHistoryTokens(_items: unknown, _tokenizer?: unknown): num
 function remoteCompactionPolicyModel(model: Model): Model {
 	return model;
 }
-function antigravityCliReplayedDigests(_model?: unknown, _sessions?: unknown, _sessionId?: unknown): Set<string> | undefined {
+function antigravityCliReplayedDigests(
+	_model?: unknown,
+	_sessions?: unknown,
+	_sessionId?: unknown,
+): Set<string> | undefined {
 	return undefined;
 }
 function transcriptDigest(_messages?: unknown): string {

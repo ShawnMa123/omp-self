@@ -493,7 +493,6 @@ export const HQ_EDGE_FRAMES = 3;
  *  at +5% margin (ceil(4784 * 1.05)). Keeps the overflow guard from
  *  undercounting a high-res archive at the raised {@link MAX_FRAMES_DEFAULT}. */
 
-
 /** Conservative upper bound for one persisted frame's base64 payload. The
  *  measured high-res MsgWire `8x13`/`11on16` PNG frames sit around 159 KB;
  *  170 KB leaves margin for denser glyph pages without permitting multi-MB
@@ -566,9 +565,7 @@ export function setFallbackProviderImageBudget(budget: number | "off" | undefine
 /** Most images one request to `model`'s deployment may carry, archive,
  *  system-prompt and tool-result imaging combined. */
 export function providerImageBudget(model: Model | undefined): number {
-	return (
-		(model ? resolveImageCountBudget(model, false) : undefined) ?? fallbackProviderImageBudget
-	);
+	return (model ? resolveImageCountBudget(model, false) : undefined) ?? fallbackProviderImageBudget;
 }
 
 /** Archive frame cap for `model`: its image budget, never above {@link MAX_FRAMES_DEFAULT}. */

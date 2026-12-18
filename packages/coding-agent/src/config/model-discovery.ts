@@ -32,7 +32,14 @@ import { resolveProviderEndpointType } from "./provider-endpoint-type";
 type AdvertisedReasoning =
 	| { kind: "none" }
 	| { kind: "native"; requiresEffort?: boolean }
-	| { kind: "ladder"; efforts: readonly Effort[]; acceptsNone?: boolean; defaultLevel?: Effort; effortMap?: Partial<Record<Effort, string>>; requiresEffort?: boolean };
+	| {
+			kind: "ladder";
+			efforts: readonly Effort[];
+			acceptsNone?: boolean;
+			defaultLevel?: Effort;
+			effortMap?: Partial<Record<Effort, string>>;
+			requiresEffort?: boolean;
+	  };
 function withAdvertisedEfforts<TApi extends Api>(
 	spec: ModelSpec<TApi>,
 	_advertised: AdvertisedReasoning | undefined,
@@ -1253,7 +1260,11 @@ export async function discoverWireApiModelsList(
 		const id = item.id;
 		if (!id) continue;
 		if (providerConfig.discovery.type === "proxygw" && !isSelectableGatewayModelMode(item.mode)) continue;
-		const nativeMetadataForModel: { input?: ("text" | "image")[]; contextWindow?: number; decision?: boolean } | undefined = undefined as { input?: ("text" | "image")[]; contextWindow?: number; decision?: boolean } | undefined;
+		const nativeMetadataForModel:
+			| { input?: ("text" | "image")[]; contextWindow?: number; decision?: boolean }
+			| undefined = undefined as
+			| { input?: ("text" | "image")[]; contextWindow?: number; decision?: boolean }
+			| undefined;
 		// Thin WireApi-compatible proxies frequently omit `context_length`/
 		// `max_model_len` on `/v1/models`, leaving discovered models pinned at
 		// the 128K default even when the underlying model is e.g. a proxied

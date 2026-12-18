@@ -27,7 +27,9 @@ export function shouldUseCompactionV2Streaming(_model: Model): boolean {
 	return false;
 }
 
-export function getCompactionV2PreserveData(_preserveData: Record<string, unknown> | undefined): CompactionV2PreserveData | undefined {
+export function getCompactionV2PreserveData(
+	_preserveData: Record<string, unknown> | undefined,
+): CompactionV2PreserveData | undefined {
 	return undefined;
 }
 

@@ -138,7 +138,9 @@ function renderUsageReports(
 			if (report.limits.length === 0) {
 				const email = typeof report.metadata?.email === "string" ? report.metadata.email : "account";
 				const label =
-					report.provider === "wireapi-codex" ? formatCodexUsageReportLabel(report, providerReports, email) : email;
+					report.provider === "wireapi-codex"
+						? formatCodexUsageReportLabel(report, providerReports, email)
+						: email;
 				lines.push(`- ${label}: no limits reported`);
 				continue;
 			}

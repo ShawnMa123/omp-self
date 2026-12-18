@@ -185,8 +185,7 @@ export function createSettingsAwareStreamFn(
 			streamFunctionCallArguments:
 				streamOptions?.streamFunctionCallArguments ?? cfgProvidersAuxWireStreamToolArguments.get(settings),
 			dumpRefusals: streamOptions?.dumpRefusals ?? cfgProvidersMsgWireDumpRefusals.get(settings),
-			msgwireCacheKeepalive:
-				streamOptions?.msgwireCacheKeepalive ?? cfgProvidersMsgWireCacheKeepalive.get(settings),
+			msgwireCacheKeepalive: streamOptions?.msgwireCacheKeepalive ?? cfgProvidersMsgWireCacheKeepalive.get(settings),
 			// An off switch, not a default: the agent loop always offers its queue.
 			liveSteering: cfgProvidersWireApiLiveSteering.get(settings) ? streamOptions?.liveSteering : undefined,
 			...(fallbacks !== undefined ? { fallbacks } : {}),

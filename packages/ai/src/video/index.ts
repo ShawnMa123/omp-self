@@ -10,7 +10,11 @@ export interface VideoOptions {
 	headers?: Record<string, string>;
 }
 
-export function submitVideo(model: Model<Api>, _request: VideoGenerationRequest, _options?: VideoOptions): Promise<VideoJob> {
+export function submitVideo(
+	model: Model<Api>,
+	_request: VideoGenerationRequest,
+	_options?: VideoOptions,
+): Promise<VideoJob> {
 	return Promise.reject(new AIError.ConfigurationError(`Video generation is disabled: ${model.api}`));
 }
 

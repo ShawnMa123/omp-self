@@ -294,9 +294,7 @@ export interface ResolvedResponsesWireCompat extends ResolvedWireSharedCompat {
 	cacheControlFormat?: ChatWireCompat["cacheControlFormat"];
 }
 
-export type CompatConfigOf<TApi extends Api> = TApi extends "chat-wire" | "responses-wire"
-	? ChatWireCompat
-	: undefined;
+export type CompatConfigOf<TApi extends Api> = TApi extends "chat-wire" | "responses-wire" ? ChatWireCompat : undefined;
 
 export type CompatOf<TApi extends Api> = TApi extends "chat-wire"
 	? ResolvedChatWireCompat
@@ -447,19 +445,18 @@ export interface Model<TApi extends Api = Api> {
 	requestMetadata?: Record<string, string>;
 }
 
-export interface ModelSpec<TApi extends Api = Api>
-	extends Omit<
-		Model<TApi>,
-		| "compat"
-		| "reasoning"
-		| "identity"
-		| "compatConfig"
-		| "requiresGlyphTokenization"
-		| "toolSchemasInContext"
-		| "requiresToolResultImageHoisting"
-		| "supportsAssistantPrefill"
-		| "supportsComputerUseConfig"
-	> {
+export interface ModelSpec<TApi extends Api = Api> extends Omit<
+	Model<TApi>,
+	| "compat"
+	| "reasoning"
+	| "identity"
+	| "compatConfig"
+	| "requiresGlyphTokenization"
+	| "toolSchemasInContext"
+	| "requiresToolResultImageHoisting"
+	| "supportsAssistantPrefill"
+	| "supportsComputerUseConfig"
+> {
 	reasoning?: boolean;
 	compat?: CompatConfigOf<TApi>;
 }

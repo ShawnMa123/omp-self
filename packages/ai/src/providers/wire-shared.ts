@@ -802,7 +802,10 @@ export function coerceNullMessageContentInPlace(
  * sampling extras). Lives in the shared module beside the request-shaping
  * helpers that mutate it.
  */
-export type WireApiCompletionsParams = Omit<ChatCompletionCreateParamsStreaming, "reasoning_effort" | "service_tier"> & {
+export type WireApiCompletionsParams = Omit<
+	ChatCompletionCreateParamsStreaming,
+	"reasoning_effort" | "service_tier"
+> & {
 	top_k?: number;
 	min_p?: number;
 	repetition_penalty?: number;
@@ -1298,7 +1301,11 @@ export function shouldRetryWithoutStrictTools(
 	return true;
 }
 
-function normalizeWireApiStableId(value: string | undefined, maxLength: number, hashPrefix: string): string | undefined {
+function normalizeWireApiStableId(
+	value: string | undefined,
+	maxLength: number,
+	hashPrefix: string,
+): string | undefined {
 	if (!value || value.length === 0) return undefined;
 	const wellFormed = value.toWellFormed();
 	if (wellFormed.length <= maxLength) return wellFormed;

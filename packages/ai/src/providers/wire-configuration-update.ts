@@ -143,7 +143,10 @@ function resetWireApiEffortControlState(state: WireApiEffortControlState<string>
  * re-baselines from its own effort, which is what the API asks for after
  * compaction anyway.
  */
-function syncWireApiEffortControlState(state: WireApiEffortControlState<string>, input: readonly AnchorableItem[]): void {
+function syncWireApiEffortControlState(
+	state: WireApiEffortControlState<string>,
+	input: readonly AnchorableItem[],
+): void {
 	for (const transition of state.transitions) {
 		if (transition.index > input.length || transition.anchor !== effortControlAnchor(input, transition.index)) {
 			resetWireApiEffortControlState(state);

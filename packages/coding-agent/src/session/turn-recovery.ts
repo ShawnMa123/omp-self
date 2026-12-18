@@ -28,10 +28,7 @@ import { resolveCatalogPolicy } from "@oh-my-pi/pi-catalog/compat/catalog-policy
 import { fallbackCreditTargets } from "@oh-my-pi/pi-catalog/compat/fallback-credit";
 import { resolveModelPolicy } from "@oh-my-pi/pi-catalog/compat/resolve";
 import { routedModelsAreEqual } from "@oh-my-pi/pi-catalog/models";
-import {
-	getSupportedEfforts,
-	minimumSupportedEffort,
-} from "@oh-my-pi/pi-catalog/model-thinking";
+import { getSupportedEfforts, minimumSupportedEffort } from "@oh-my-pi/pi-catalog/model-thinking";
 function isFireworksFastModelId(_id: string): boolean {
 	return false;
 }
@@ -3532,7 +3529,8 @@ export class TurnRecovery {
 			effectiveUsageLimitWaitMs <= retrySettings.maxDelayMs;
 		const longUsageLimitFallback =
 			currentModel !== undefined &&
-			resolveModelPolicy(currentModel as unknown as Parameters<typeof resolveModelPolicy>[0]).catalog.longUsageLimitFallback === true &&
+			resolveModelPolicy(currentModel as unknown as Parameters<typeof resolveModelPolicy>[0]).catalog
+				.longUsageLimitFallback === true &&
 			retrySettings.maxDelayMs > 0 &&
 			effectiveUsageLimitWaitMs !== undefined &&
 			effectiveUsageLimitWaitMs > retrySettings.maxDelayMs &&

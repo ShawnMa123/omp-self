@@ -55,7 +55,9 @@ export function resolveReasoningDisableMode(
 	return "omit";
 }
 
-function resolveIdentity(spec: Pick<ModelSpec<Api>, "provider" | "providerType" | "id" | "requestModelId">): ModelIdentity {
+function resolveIdentity(
+	spec: Pick<ModelSpec<Api>, "provider" | "providerType" | "id" | "requestModelId">,
+): ModelIdentity {
 	return classifyModel(spec.providerType ?? spec.provider, spec.requestModelId ?? spec.id, { lenient: true });
 }
 

@@ -10,6 +10,10 @@ export interface EmbeddingOptions {
 	headers?: Record<string, string>;
 }
 
-export function embed(model: Model<Api>, _request: EmbeddingRequest, _options?: EmbeddingOptions): Promise<EmbeddingResult> {
+export function embed(
+	model: Model<Api>,
+	_request: EmbeddingRequest,
+	_options?: EmbeddingOptions,
+): Promise<EmbeddingResult> {
 	return Promise.reject(new AIError.ConfigurationError(`Embeddings are disabled: ${model.api}`));
 }

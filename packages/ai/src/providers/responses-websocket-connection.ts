@@ -2,11 +2,7 @@ import type { IncomingMessage } from "node:http";
 import type { RawSseEvent } from "../types";
 import { createRequestDebugSession, isRequestDebugEnabled, type RequestDebugResponseLog } from "../utils/request-debug";
 import { notifyRawSseEvent } from "../utils/sse-debug";
-import {
-	extractWebSocketHandshakeHeaders,
-	isResponsesWireProgressEvent,
-	toWebSocketHeaders,
-} from "../utils/websocket";
+import { extractWebSocketHandshakeHeaders, isResponsesWireProgressEvent, toWebSocketHeaders } from "../utils/websocket";
 
 export type ResponsesWebSocketTransportErrorReason =
 	| "closed"

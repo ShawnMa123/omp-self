@@ -109,7 +109,10 @@ function deleteReasoningEffort(reasoning: Record<string, unknown>, parent: Recor
 }
 
 /** @internal */
-export function applyWireApiReasoningEffortFallback(params: unknown, fallback: WireApiReasoningEffortFallback): boolean {
+export function applyWireApiReasoningEffortFallback(
+	params: unknown,
+	fallback: WireApiReasoningEffortFallback,
+): boolean {
 	if (!isRecord(params)) return false;
 	if (fallback === STRIP_TEMPLATE_KWARG_REASONING_EFFORT) {
 		const kwargs = params.chat_template_kwargs;

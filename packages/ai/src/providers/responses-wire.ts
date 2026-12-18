@@ -894,7 +894,9 @@ const streamResponsesWireOnce = (
 			const applyPayloadReplacement = async (requestParams: WireApiResponsesSamplingParams) => {
 				const replacementPayload = await options?.onPayload?.(requestParams, model);
 				const payload =
-					replacementPayload !== undefined ? (replacementPayload as WireApiResponsesSamplingParams) : requestParams;
+					replacementPayload !== undefined
+						? (replacementPayload as WireApiResponsesSamplingParams)
+						: requestParams;
 				applyReasoningEffortFallbackForRequest(payload);
 				return payload;
 			};
@@ -966,7 +968,12 @@ const streamResponsesWireOnce = (
 						attemptContext.mode = "sse";
 						useWebSocket = false;
 						if (providerSessionState && routingSessionId) {
-							const state = getWireApiResponsesChainState(providerSessionState, model, baseUrl, routingSessionId);
+							const state = getWireApiResponsesChainState(
+								providerSessionState,
+								model,
+								baseUrl,
+								routingSessionId,
+							);
 							resetWireApiResponsesChainState(state);
 							if (isWireApiResponsesStatefulEnabled(options, model)) chainState = state;
 						}

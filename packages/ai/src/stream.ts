@@ -50,9 +50,7 @@ import { withResolvedHeaders } from "./utils/model-headers";
 import { withThinkingLoopGuard } from "./utils/thinking-loop";
 import { withTransportFetch } from "./utils/transport-fetch";
 
-function mergeHeaders(
-	...sources: Array<Record<string, string> | undefined>
-): Record<string, string> | undefined {
+function mergeHeaders(...sources: Array<Record<string, string> | undefined>): Record<string, string> | undefined {
 	const merged: Record<string, string> = {};
 	let hasAny = false;
 	for (const source of sources) {
