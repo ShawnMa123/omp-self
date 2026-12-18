@@ -1,7 +1,7 @@
 /**
  * Removal of DeepSeek tool-call markup left in visible assistant text.
  *
- * DeepSeek models on OpenAI-compatible hosts sometimes emit their tool calls as
+ * DeepSeek models on WireApi-compatible hosts sometimes emit their tool calls as
  * text in `content`: the V4 `<｜DSML｜…>` envelope or the V3 chat-template
  * tokens (`<｜tool▁calls▁begin｜>` …). A well-formed call is healed into a
  * structured call by `StreamMarkupHealing`, but a degraded model can drop
@@ -17,13 +17,26 @@
  */
 
 import { isRecord } from "@oh-my-pi/pi-utils";
-import {
-	DEEPSEEK_TOOL_CALL_END,
-	DEEPSEEK_TOOL_CALL_TOKENS,
-	DEEPSEEK_TOOL_CALLS_END,
-	findDeepSeekTemplateToken,
-} from "../dialect/deepseek";
-import type { AssistantMessage, Model, OpenAIResponsesHistoryPayload, ProviderPayload } from "../types";
+const DSML_TOOL_CALL_END = "<｜tool▁call▁end｜>";
+const DSML_TOOL_CALLS_END = "<｜tool▁calls▁end｜>";
+const DSML_TOOL_CALL_TOKENS: readonly string[] = ["<｜tool▁calls▁begin｜>", "<｜tool▁call▁begin｜>"];
+function findTemplateToken(text: string, from = 0): { index: number; token: string } | null {
+	let bestIndex = -1;
+	let bestToken = "";
+	for (const token of DSML_TOOL_CALL_TOKENS) {
+		const idx = text.indexOf(token, from);
+		if (idx !== -1 && (bestIndex === -1 || idx < bestIndex)) {
+			bestIndex = idx;
+			bestToken = token;
+		}
+	}
+	return bestIndex === -1 ? null : { index: bestIndex, token: bestToken };
+}
+const DEEPSEEK_TOOL_CALL_END = DSML_TOOL_CALL_END;
+const DEEPSEEK_TOOL_CALL_TOKENS = DSML_TOOL_CALL_TOKENS;
+const DEEPSEEK_TOOL_CALLS_END = DSML_TOOL_CALLS_END;
+const findDeepSeekTemplateToken = findTemplateToken;
+import type { AssistantMessage, Model, WireApiResponsesHistoryPayload, ProviderPayload } from "../types";
 import { copyCursorExecResolved } from "./block-symbols";
 import { dropReasoningDetailsEnvelopes, isReasoningField, parseReasoningDetailsSignature } from "./reasoning-source";
 
@@ -60,14 +73,14 @@ function findMarkupTags(text: string): MarkupTag[] {
 		});
 	}
 	for (
-		let match = findDeepSeekTemplateToken(text, DEEPSEEK_TOOL_CALL_TOKENS);
+		let match = findTemplateToken(text);
 		match;
-		match = findDeepSeekTemplateToken(text, DEEPSEEK_TOOL_CALL_TOKENS, match.index + match.raw.length)
+		match = findTemplateToken(text, match.index + match.token.length)
 	) {
 		tags.push({
 			index: match.index,
-			end: match.index + match.raw.length,
-			closing: match.token === DEEPSEEK_TOOL_CALL_END || match.token === DEEPSEEK_TOOL_CALLS_END,
+			end: match.index + match.token.length,
+			closing: match.token === DSML_TOOL_CALL_END || match.token === DSML_TOOL_CALLS_END,
 		});
 	}
 	return tags.sort((a, b) => a.index - b.index);
@@ -186,8 +199,8 @@ function stripRecordLeaks(record: Record<string, unknown>): Record<string, unkno
  * replay sends these items verbatim, so markup cleaned only from `content`
  * would still go back to the model as it was written.
  */
-function stripPayloadLeaks(payload: ProviderPayload | undefined): OpenAIResponsesHistoryPayload | undefined {
-	if (payload?.type !== "openaiResponsesHistory") return undefined;
+function stripPayloadLeaks(payload: ProviderPayload | undefined): WireApiResponsesHistoryPayload | undefined {
+	if (payload?.type !== "wireapiResponsesHistory") return undefined;
 	const items = mapChanged(payload.items, stripItemLeaks);
 	return items === payload.items ? undefined : { ...payload, items };
 }
@@ -271,7 +284,7 @@ function mapChanged<T>(list: T[], fn: (entry: T) => T | undefined): T[] {
  * including reasoning blocks, turns with valid structured calls, the string
  * arguments of those calls (see {@link stripDsmlArgumentLeak}), and the native
  * Responses replay payload, which same-model replay sends verbatim. Rewritten
- * thinking with an opaque signature is discarded; OpenAI-compatible reasoning
+ * thinking with an opaque signature is discarded; WireApi-compatible reasoning
  * field names and `reasoning_details` envelopes are replay state, not
  * signatures, and survive cleanup. Envelope entries carry the turn's original
  * reasoning text, so rewriting any thinking block reduces every envelope of the
@@ -309,7 +322,7 @@ export function removeDsmlToolMarkupLeak(message: AssistantMessage): boolean {
 		} else {
 			thinkingChanged = true;
 			const signature = block.thinkingSignature;
-			const completionsTurn = message.api === "openai-completions" || message.api === "openrouter";
+			const completionsTurn = message.api === "chat-wire" || message.api === "openrouter";
 			const replayState =
 				completionsTurn && (isReasoningField(signature) || parseReasoningDetailsSignature(signature) !== undefined);
 			if ((!signature || replayState) && stripped.trim().length > 0) {

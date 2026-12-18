@@ -1,37 +1,15 @@
-/**
- * First-use provider loading with shared stream error, cancellation, and timeout handling.
- */
-
 import type { CompatOf } from "@oh-my-pi/pi-catalog/types";
 import * as AIError from "../error";
 import type { Api, AssistantMessage, AssistantMessageEvent, Context, Model, OptionsForApi } from "../types";
 import { type AbortSourceTracker, createAbortSourceTracker } from "../utils/abort";
 import { AssistantMessageEventStream as EventStreamImpl } from "../utils/event-stream";
-import {
-	getOpenAIStreamFirstEventTimeoutMs,
-	getOpenAIStreamIdleTimeoutMs,
-	getStreamFirstEventTimeoutMs,
-	getStreamIdleTimeoutMs,
-	iterateWithIdleTimeout,
-} from "../utils/idle-iterator";
-import type * as BedrockProvider from "./amazon-bedrock";
-import type * as CursorProvider from "./cursor";
+import { getStreamFirstEventTimeoutMs, getStreamIdleTimeoutMs, iterateWithIdleTimeout } from "../utils/idle-iterator";
 
 type ProviderStream<TApi extends Api> = (
 	model: Model<TApi>,
 	context: Context,
 	options: OptionsForApi<TApi>,
 ) => AsyncIterable<AssistantMessageEvent>;
-
-/** Install a host-supplied Bedrock transport (no-op in kcode offline build). */
-export function setBedrockProviderModule(_module: Pick<typeof BedrockProvider, "streamBedrock">): void {}
-
-/** Install a host-supplied Cursor transport (no-op in kcode offline build). */
-export function setCursorProviderModule(_module: Pick<typeof CursorProvider, "streamCursor">): void {}
-
-// ---------------------------------------------------------------------------
-// Stream forwarding / error helpers
-// ---------------------------------------------------------------------------
 
 const STREAM_IDLE_TIMEOUT_ERROR = "Provider stream stalled while waiting for the next event";
 const STREAM_FIRST_EVENT_TIMEOUT_ERROR = "Provider stream timed out while waiting for the first event";
@@ -42,35 +20,12 @@ function hasFinalResult(
 	return typeof (source as { result?: unknown }).result === "function";
 }
 
-/**
- * floor used when neither caller option nor env var pins a value. Generic env
- * vars (`PI_STREAM_FIRST_EVENT_TIMEOUT_MS`, `PI_STREAM_IDLE_TIMEOUT_MS`) still
- * take precedence unless a provider opts into OpenAI-family idle flooring for
- * local backends that users historically tuned with `PI_OPENAI_STREAM_IDLE_TIMEOUT_MS`.
- */
 interface StreamLimits {
 	defaultFirstEventTimeoutMs?: number;
 	defaultIdleTimeoutMs?: number;
-	/**
-	 * The provider implementation already wraps its upstream transport with
-	 * stream timeouts. Keep the shared watchdog from racing it with generic errors.
-	 */
 	providerHandlesStreamTimeouts?: boolean;
-	/**
-	 * Apply OpenAI-family idle timeout precedence in the shared wrapper. Used by
-	 * local backends whose users historically tune slow prompt-processing gaps
-	 * with `PI_OPENAI_STREAM_IDLE_TIMEOUT_MS`.
-	 */
-	openAIIdleEnvFloorsFirstEvent?: boolean;
 }
 
-/**
- * Gemini Interactions: a signature-only thought step can be the only event for
- * minutes, but a stream Google answered and then held open on keep-alive
- * comments alone (which are not events) has gone on for Google's whole 3600 s
- * deadline. Both watchdogs fail a stream silent for 5 minutes as a retryable
- * stall. Env and caller overrides still win.
- */
 const PROVIDER_HANDLED_STREAM_TIMEOUTS: StreamLimits = {
 	providerHandlesStreamTimeouts: true,
 };
@@ -84,40 +39,23 @@ function forwardStream<TApi extends Api>(
 	limits?: StreamLimits,
 ): void {
 	(async () => {
-		// A caller-declared stall fails the request like an idle timeout: abort the
-		// provider locally and stop awaiting it (the iterator races `requestSignal`).
 		const stallSignal = options.stallSignal;
 		const onStall = () => abortTracker.abortLocally(new AIError.StreamTimeoutError(STREAM_IDLE_TIMEOUT_ERROR));
 		if (stallSignal?.aborted) onStall();
 		else stallSignal?.addEventListener("abort", onStall, { once: true });
 		try {
 			const providerHandlesStreamTimeouts = limits?.providerHandlesStreamTimeouts === true;
-			// Per-model catalog compat can widen the fallback watchdog for hosts
-			// with no keepalive events (e.g. Bedrock reasoning models that go
-			// quiet for minutes mid-thinking, issue #4758). Caller options and
-			// env overrides still take precedence over the compat fallback. The
-			// annotated local up-casts the generic CompatOf<TApi> by assignment,
-			// so any compat shape redeclaring `streamIdleTimeoutMs` with another
-			// type is a compile error here.
 			const compat: CompatOf<Api> | undefined = model.compat;
 			const compatIdleTimeoutMs =
 				compat !== undefined && "streamIdleTimeoutMs" in compat ? compat.streamIdleTimeoutMs : undefined;
 			const idleTimeoutFallbackMs = compatIdleTimeoutMs ?? limits?.defaultIdleTimeoutMs;
 			const idleTimeoutMs = providerHandlesStreamTimeouts
 				? undefined
-				: (options.streamIdleTimeoutMs ??
-					(limits?.openAIIdleEnvFloorsFirstEvent
-						? getOpenAIStreamIdleTimeoutMs(idleTimeoutFallbackMs)
-						: getStreamIdleTimeoutMs(idleTimeoutFallbackMs)));
+				: (options.streamIdleTimeoutMs ?? getStreamIdleTimeoutMs(idleTimeoutFallbackMs));
 			const firstItemTimeoutMs = providerHandlesStreamTimeouts
 				? 0
 				: (options.streamFirstEventTimeoutMs ??
-					(limits?.openAIIdleEnvFloorsFirstEvent
-						? getOpenAIStreamFirstEventTimeoutMs(idleTimeoutMs, limits.defaultFirstEventTimeoutMs)
-						: getStreamFirstEventTimeoutMs(idleTimeoutMs, limits?.defaultFirstEventTimeoutMs)));
-			// Providers with a server-driven local tool bridge (e.g. the Cursor
-			// exec channel) mark their stream busy while a local tool runs; the
-			// watchdog must not read that silence as a provider stall (#4593).
+					getStreamFirstEventTimeoutMs(idleTimeoutMs, limits?.defaultFirstEventTimeoutMs));
 			const localWorkSource = source instanceof EventStreamImpl ? source : undefined;
 			const watchedSource = iterateWithIdleTimeout(source, {
 				idleTimeoutMs,
@@ -128,11 +66,6 @@ function forwardStream<TApi extends Api>(
 				onFirstItemTimeout: () =>
 					abortTracker.abortLocally(new AIError.StreamTimeoutError(STREAM_FIRST_EVENT_TIMEOUT_ERROR)),
 				abortSignal: abortTracker.requestSignal,
-				// The synthetic `start` event is yielded immediately by every provider before
-				// the upstream model has emitted any tokens. Treating it as the first "real"
-				// item would flip the watchdog from `firstItemTimeoutMs` to the much shorter
-				// `idleTimeoutMs` while we're still legitimately waiting on the model's
-				// first response (slow first-token from reasoning models, cold proxies, etc.).
 				isProgressItem: event => (event as AssistantMessageEvent).type !== "start",
 				localWork: localWorkSource,
 			});
@@ -183,17 +116,6 @@ function createProviderStreamError<TApi extends Api>(
 	};
 }
 
-// ---------------------------------------------------------------------------
-// Provider stream wrapper
-// ---------------------------------------------------------------------------
-
-/**
- * Wraps a provider stream whose module loads on first call.
- *
- * `load` MUST call `import` with a string literal: `Bun.build` bundles only
- * literal specifiers, so a forwarded module name fails in compiled binaries.
- * A failed load or a throwing provider surfaces as the stream's `error` event.
- */
 function createLazyProviderStream<TModule, TApi extends Api>(
 	load: () => Promise<TModule>,
 	pick: (mod: TModule) => ProviderStream<TApi>,
@@ -220,72 +142,14 @@ function createLazyProviderStream<TModule, TApi extends Api>(
 	};
 }
 
-function disabledCloudProvider<TApi extends Api>(
-	name: string,
-): (model: Model<TApi>, context: Context, options?: OptionsForApi<TApi>) => EventStreamImpl {
-	return (model: Model<TApi>) => {
-		const stream = new EventStreamImpl();
-		const msg = createProviderStreamError(
-			model,
-			new Error(
-				`Provider "${name}" is disabled in kcode offline/intranet build. Use LiteLLM (openai-completions or openai-responses).`,
-			),
-		);
-		stream.push({ type: "error", reason: "error", error: msg });
-		stream.end(msg);
-		return stream;
-	};
-}
-
-/** Stream Anthropic responses — disabled in kcode offline/intranet build. */
-export const streamAnthropic = disabledCloudProvider<"anthropic-messages">("anthropic-messages");
-
-/** Stream Azure Responses — disabled in kcode offline/intranet build. */
-export const streamAzureOpenAIResponses = disabledCloudProvider<"azure-openai-responses">("azure-openai-responses");
-
-/** Stream Google's direct API — disabled in kcode offline/intranet build. */
-export const streamGoogle = disabledCloudProvider<"google-generative-ai">("google-generative-ai");
-
-/** Stream Gemini Interactions — disabled in kcode offline/intranet build. */
-export const streamGoogleInteractions = disabledCloudProvider<"google-interactions">("google-interactions");
-
-/** Stream the Vertex API — disabled in kcode offline/intranet build. */
-export const streamGoogleVertex = disabledCloudProvider<"google-vertex">("google-vertex");
-
-/** Stream Kiro — disabled in kcode offline/intranet build. */
-export const streamKiro = disabledCloudProvider<"kiro-api">("kiro-api");
-
-/** Stream Codex — disabled in kcode offline/intranet build. */
-export const streamOpenAICodexResponses = disabledCloudProvider<"openai-codex-responses">("openai-codex-responses");
-
-/** Stream Chat Completions with provider-owned timeout handling. */
-export const streamOpenAICompletions = createLazyProviderStream(
-	() => import("./openai-completions"),
-	mod => mod.streamOpenAICompletions,
+export const streamChatWire = createLazyProviderStream(
+	() => import("./chat-wire"),
+	mod => mod.streamChatWire,
 	PROVIDER_HANDLED_STREAM_TIMEOUTS,
 );
 
-/** Stream Responses with provider-owned timeout handling. */
-export const streamOpenAIResponses = createLazyProviderStream(
-	() => import("./openai-responses"),
-	mod => mod.streamOpenAIResponses,
+export const streamResponsesWire = createLazyProviderStream(
+	() => import("./responses-wire"),
+	mod => mod.streamResponsesWire,
 	PROVIDER_HANDLED_STREAM_TIMEOUTS,
 );
-
-/** Stream Cursor — disabled in kcode offline/intranet build. */
-export const streamCursor = disabledCloudProvider<"cursor-agent">("cursor-agent");
-
-/** Stream Devin — disabled in kcode offline/intranet build. */
-export const streamDevin = disabledCloudProvider<"devin-agent">("devin-agent");
-
-/** Stream Antigravity CLI — disabled in kcode offline/intranet build. */
-export const streamAntigravityCli = disabledCloudProvider<"antigravity-acp">("antigravity-acp");
-
-/** Stream Apple Foundation Models — disabled in kcode offline/intranet build. */
-export const streamAppleFoundationModels = disabledCloudProvider<"apple-foundation-models">("apple-foundation-models");
-
-/** Stream Ollama — disabled in kcode offline/intranet build. */
-export const streamOllama = disabledCloudProvider<"ollama-chat">("ollama-chat");
-
-/** Stream Bedrock — disabled in kcode offline/intranet build. */
-export const streamBedrock = disabledCloudProvider<"bedrock-converse-stream">("bedrock-converse-stream");

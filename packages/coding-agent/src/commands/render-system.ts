@@ -20,7 +20,7 @@ export default class RenderSystem extends Command {
 		"system-prompt-template": Flags.string({ description: "Template file to render in place of the bundled prompt" }),
 		"no-project": Flags.boolean({
 			description:
-				"Leave out project context: context files (AGENTS.md, CLAUDE.md, …) and the nested-directory list",
+				"Leave out project context: context files (AGENTS.md, ALTCLI.md, …) and the nested-directory list",
 		}),
 		"no-skills": Flags.boolean({ description: "Leave out the skills listing" }),
 		"no-rules": Flags.boolean({ description: "Leave out rules" }),

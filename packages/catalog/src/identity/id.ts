@@ -1,6 +1,6 @@
 const LEADING_BRACKETED_AFFIX_PATTERN = /^(?:\s*(?:\[|【)[^\]】]+(?:\]|】)\s*)+/u;
 const TRAILING_BRACKETED_AFFIX_PATTERN = /(?:\s*(?:\[|【)[^\]】]+(?:\]|】)\s*)+$/u;
-/** Strip a provider namespace prefix (`openai/gpt-5.4` → `gpt-5.4`). */
+/** Strip a provider namespace prefix (`wireapi/gpt-5.4` → `gpt-5.4`). */
 // Cache keyed by model id (a bounded set of bundled/aggregator ids), so no eviction is needed.
 const bareModelIdCache = new Map<string, string>();
 export function bareModelId(modelId: string): string {
@@ -14,7 +14,7 @@ export function bareModelId(modelId: string): string {
 
 const MODEL_ID_SEGMENT_PATTERN = /[a-z0-9.:-]+/g;
 const MODEL_FAMILY_PREFIX_PATTERN =
-	/^(claude|gemini|gpt|grok|glm|qwen|deepseek|kimi|mimo|doubao|ernie|gpt-oss|gemma|minimax|step|command|jamba|llama|o[1345])/i;
+	/^(altcli|auxwire|gpt|grok|glm|qwen|deepseek|kimi|mimo|doubao|ernie|gpt-oss|gemma|minimax|step|command|jamba|llama|o[1345])/i;
 
 function normalizeModelIdWhitespace(value: string): string {
 	return value.trim().replace(/\s+/g, " ");
@@ -71,8 +71,8 @@ function hasBracketAffixMarker(value: string): boolean {
 /**
  * Strip reseller / wrapper tags that are injected as bracketed affixes around an
  * upstream model id, e.g.
- *   "[Kiro] claude-opus-4-8"                -> "claude-opus-4-8"
- *   "[gcli转] gemini-3.1-pro-preview [假流]" -> "gemini-3.1-pro-preview"
+ *   "[Kiro] altcli-opus-4-8"                -> "altcli-opus-4-8"
+ *   "[gcli转] auxwire-3.1-pro-preview [假流]" -> "auxwire-3.1-pro-preview"
  *
  * Candidates are returned most-stripped first: both ends, then leading-only, then trailing-only.
  */

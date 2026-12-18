@@ -324,7 +324,7 @@ function isTableDelimiter(line: string, headerLine: string | undefined): boolean
 }
 
 /**
- * A finished document without the bare closing fence some models (Gemini) emit
+ * A finished document without the bare closing fence some models (AuxWire) emit
  * with no opener before going on with headings and tables: CommonMark reads
  * that lone fence as an opener and turns the rest of the report into one raw
  * code block. Only the unambiguous rich-document shape is repaired — one

@@ -18,14 +18,18 @@ import {
 	compactionContextTokens,
 	createCompactionSummaryMessage,
 	estimateTranscriptTokens,
-	getAnthropicCompactionPayload,
-	isOpenAiRemoteCompactionApi,
 	NativeCompactionError,
 	prepareCompaction,
 	type SessionMessageEntry,
 	shouldCompact,
 	shouldUseProviderNativeCompaction,
 } from "@oh-my-pi/pi-agent-core/compaction";
+function getMsgWireCompactionPayload(_msg: unknown): undefined {
+	return undefined;
+}
+function isWireApiRemoteCompactionApi(_api: unknown): boolean {
+	return false;
+}
 import type {
 	AssistantMessage,
 	CodexCompactionContext,
@@ -128,7 +132,7 @@ import {
 	type RetryFallbackSelector,
 	retryFallbackAdmits,
 } from "./retry-fallback-chains";
-import { getOpenAiRemoteCompactionPayload } from "./session-context";
+import { getWireApiRemoteCompactionPayload } from "./session-context";
 import { formatSessionDumpText } from "./session-dump-format";
 import type { CompactionEntry, SessionEntry } from "./session-entries";
 import { formatSessionHistoryMarkdown } from "./session-history-format";
@@ -147,7 +151,7 @@ import {
 } from "../advisor/settings";
 import { cfgCompaction, cfgContextPromotionEnabled } from "./context-settings";
 import { resolveModelCompactionSettings } from "./model-compaction-threshold";
-import { cfgProvidersOpenaiCodexDaybreak, cfgRetry, cfgTextVerbosity, cfgTierAdvisor } from "./settings";
+import { cfgProvidersWireApiCodexDaybreak, cfgRetry, cfgTextVerbosity, cfgTierAdvisor } from "./settings";
 
 const ADVISOR_CODEX_SSE_MAX_ATTEMPTS = 1;
 
@@ -413,7 +417,7 @@ interface AdvisorCompactionSummaryMessage extends CompactionSummaryMessage {
 	firstKeptEntryId?: string;
 	advisorUsageAnchorStartIndex?: number;
 	/**
-	 * Provider-native replay state from `compact()` (e.g. the Anthropic
+	 * Provider-native replay state from `compact()` (e.g. the MsgWire
 	 * compaction block), mirroring entry `preserveData` on the primary
 	 * session. The message payload replays it on later requests; the next
 	 * maintenance run persists it back into the reconstructed entry so the
@@ -1538,7 +1542,7 @@ export class SessionAdvisors {
 					// this context; without it every bridge tool fails closed to
 					// `always-ask`.
 					getToolContext: () => getAdvisorScopedToolContext(),
-					getJudge: (purpose, s) => this.#host.getJudge?.(purpose, s),
+					getJudge: (purpose: string, s?: unknown) => this.#host.getJudge?.(purpose, s as Settings | undefined),
 					allowDirectFileMutation: advisorCanMutateFiles,
 					// Gated on the advisor's own grant: the factory builds a fresh
 					// tool, so handing it over unconditionally would give a roster
@@ -1568,7 +1572,7 @@ export class SessionAdvisors {
 				// The advisor bills its own lane, whose ledger counts delivered replies only: an attempt
 				// a retry discards stays out of it rather than landing in the primary session's journal.
 				options.onDiscardedAttempt ??= () => {};
-				if (requestModel.api === "openai-codex-responses") {
+				if (requestModel.api === "wireapi-codex-responses") {
 					return baseAdvisorStreamFn(requestModel, context, {
 						...options,
 						codexSseMaxAttempts: ADVISOR_CODEX_SSE_MAX_ATTEMPTS,
@@ -2786,7 +2790,7 @@ export class SessionAdvisors {
 			(message): message is AdvisorCompactionSummaryMessage => message.role === "compactionSummary",
 		);
 		const kept = messages.slice(keepFrom);
-		const hasNativeHistory = previousSummary?.providerPayload?.type === "openaiResponsesHistory";
+		const hasNativeHistory = previousSummary?.providerPayload?.type === "wireapiResponsesHistory";
 		if (!this.#canReplayAdvisorHistory(advisor, advisorModel)) {
 			throw new NativeCompactionError(new Error("Advisor model cannot replay its native compaction history"));
 		}
@@ -2897,7 +2901,7 @@ export class SessionAdvisors {
 			// A foreign native target can summarize readable history, but its opaque
 			// output cannot replace history consumed by this advisor's active model.
 			const candidatePreparation =
-				candidate.provider === advisorModel.provider && isOpenAiRemoteCompactionApi(advisorModel.api)
+				candidate.provider === advisorModel.provider && isWireApiRemoteCompactionApi(advisorModel.api)
 					? preparation
 					: { ...preparation, settings: { ...compactionSettings, remoteEnabled: false } };
 
@@ -2932,7 +2936,7 @@ export class SessionAdvisors {
 						providerSessionState: this.#host.providerSessionState,
 						preferWebsockets: this.#host.preferWebsockets(candidate),
 						textVerbosity: cfgTextVerbosity.get(this.#host.settings),
-						codexAccessPrograms: cfgProvidersOpenaiCodexDaybreak.get(this.#host.settings),
+						codexAccessPrograms: cfgProvidersWireApiCodexDaybreak.get(this.#host.settings),
 						codexCompaction,
 						// The default transport, wrapped so every provider attempt is journaled.
 						completeImpl: async (requestModel, requestContext, requestOptions) => {
@@ -2972,7 +2976,7 @@ export class SessionAdvisors {
 		const shortSummary = compactResult.shortSummary;
 		const firstKeptEntryId = compactResult.firstKeptEntryId;
 		const tokensBefore = compactResult.tokensBefore;
-		const providerPayload = getOpenAiRemoteCompactionPayload(compactResult);
+		const providerPayload = getWireApiRemoteCompactionPayload(compactResult);
 		if (hasNativeHistory && !providerPayload) {
 			throw new NativeCompactionError(new Error("Compaction result did not preserve advisor native history"));
 		}
@@ -2990,7 +2994,7 @@ export class SessionAdvisors {
 		// compaction. Record their exact array boundary on the in-memory summary so
 		// only assistants appended afterward can become the next usage anchor.
 		const advisorUsageAnchorStartIndex = recentMessages.length + kept.length + 1;
-		const anthropicPayload = getAnthropicCompactionPayload(compactResult.preserveData);
+		const msgwirePayload = getMsgWireCompactionPayload(compactResult.preserveData);
 		// A native summary replays its block on later requests, so its rewrite
 		// marker must precede the retained tail: the commit time would make
 		// `historyRewriteAt` newer than the tail and strip its bound thinking
@@ -2999,7 +3003,7 @@ export class SessionAdvisors {
 		// use the commit time, which the summary always keeps as its timestamp.
 		const firstRetained = preparation.recentMessages[0] ?? kept[0];
 		const historyRewriteAt =
-			anthropicPayload === undefined
+			msgwirePayload === undefined
 				? undefined
 				: preparation.previousSummaryTimestamp !== undefined
 					? new Date(preparation.previousSummaryTimestamp).getTime()
@@ -3012,7 +3016,7 @@ export class SessionAdvisors {
 				historyRewriteAt,
 				// Carry provider-native replay state on the in-memory summary so
 				// later advisor requests replay it instead of ordinary summary text.
-				providerPayload: anthropicPayload ?? providerPayload,
+				providerPayload: msgwirePayload ?? providerPayload,
 			}),
 			firstKeptEntryId,
 			advisorUsageAnchorStartIndex,

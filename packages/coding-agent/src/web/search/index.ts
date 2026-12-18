@@ -1,7 +1,7 @@
 /**
  * Unified Web Search Tool
  *
- * Single tool supporting Anthropic, Perplexity, Exa, Brave, DeepSeek, Jina, Kimi, Gemini, Codex, Tavily, Kagi, Z.AI, SearXNG, and Synthetic
+ * Single tool supporting MsgWire, Perplexity, Exa, Brave, DeepSeek, Jina, Kimi, AuxWire, Codex, Tavily, Kagi, Z.AI, SearXNG, and Synthetic
  * providers with provider-specific parameters exposed conditionally.
  */
 
@@ -35,7 +35,15 @@ import {
 	type SearchProvider,
 	type SearchProviderFailure,
 } from "./provider";
-import { rankXAIProviders, targetsX, xaiModelChain, xSearchAvailable } from "./providers/xai";
+function rankXAIProviders<T>(candidates: T[], _a?: (candidate: T) => unknown, _b?: unknown): T[] {
+	return candidates;
+}
+function targetsX(_query: unknown): boolean {
+	return false;
+}
+function xSearchAvailable(_registry: unknown): boolean {
+	return false;
+}
 import { applyQueryConstraints, parseSearchQuery, scopeConstraints } from "./query";
 import {
 	DEFAULT_WEB_SEARCH_TIMEOUT_SECONDS,
@@ -79,7 +87,7 @@ export interface SearchQueryParams extends SearchToolParams {
 /**
  * The search family a `web` chain entry belongs to, as the `provider` argument names it:
  * the engine id for `web/<engine>` (`hosted` for the session-model placeholder), else the
- * chat model's grounding (`xai`, `anthropic`, …), which groups its credential transports.
+ * chat model's grounding (`xai`, `msgwire`, …), which groups its credential transports.
  */
 function searchFamilyOf(model: Model<Api>): string | undefined {
 	return modelKind(model) === "search" ? model.id : model.webSearch;
@@ -294,12 +302,10 @@ function expandHostedCandidate(
  */
 function preferXAI(
 	chain: RoleChainCandidate[],
-	modelRegistry: ModelRegistry,
-	activeSettings: Settings,
+	_modelRegistry: ModelRegistry,
+	_activeSettings: Settings,
 ): RoleChainCandidate[] {
-	const xai = chain.filter(candidate => candidate.model.webSearch === "xai");
-	if (xai.length > 0) return [...xai, ...chain.filter(candidate => candidate.model.webSearch !== "xai")];
-	return [...xaiModelChain(modelRegistry, activeSettings).map(model => ({ model, explicit: false })), ...chain];
+	return chain;
 }
 
 function isHackerNewsEngine(model: Model<Api>): boolean {

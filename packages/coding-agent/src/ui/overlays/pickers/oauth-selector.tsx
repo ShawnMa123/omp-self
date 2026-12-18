@@ -124,7 +124,7 @@ export function OAuthSelector(props: OAuthSelectorProps): JSXNode {
 		revision();
 		if (!login) return catalogue.filter(provider => hasAuth(provider.id));
 		const disabled = new Set(props.disabledProviders ?? []);
-		// An alias login (`openai-codex-device` ⇒ `openai-codex`) hides with the provider it authenticates.
+		// An alias login (`wireapi-codex-device` ⇒ `wireapi-codex`) hides with the provider it authenticates.
 		return catalogue.filter(
 			provider =>
 				isLoginListed(provider, auth.credentials) &&

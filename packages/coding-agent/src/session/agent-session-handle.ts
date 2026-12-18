@@ -383,8 +383,8 @@ export interface AgentViewSession extends AgentSessionHandle {
 	effectiveServiceTier(model: Model): ServiceTier | undefined;
 	/** Whether fast mode is active. */
 	isFastModeActive(): boolean;
-	/** Anthropic usage-limit label, when one applies. */
-	getAnthropicSlowModeLabel(): string | undefined;
+	/** MsgWire usage-limit label, when one applies. */
+	getMsgWireSlowModeLabel(): string | undefined;
 	/** Active prewalk state. */
 	getPrewalkState(): Prewalk | undefined;
 	/** Goal-mode state. */

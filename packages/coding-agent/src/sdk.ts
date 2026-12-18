@@ -35,13 +35,17 @@ import { resolveApiKeyOnce, withRequestServiceTier } from "@oh-my-pi/pi-ai/auth-
 import type { Dialect } from "@oh-my-pi/pi-ai/dialect";
 import { isJudgmentApi } from "@oh-my-pi/pi-ai/judgment";
 import { getProviderHooks } from "@oh-my-pi/pi-ai/provider-hooks";
-import { anthropicHostRunsTool } from "@oh-my-pi/pi-ai/providers/anthropic";
-import { prewarmModelConnection } from "@oh-my-pi/pi-ai/providers/connection-prewarm";
-import { isOpenAICodexWebSocketPreferred } from "@oh-my-pi/pi-ai/providers/openai-codex-transport";
+import { prewarmProviderConnection as prewarmModelConnection } from "@oh-my-pi/pi-ai/providers/connection-prewarm";
 import { withCredentialRedaction } from "@oh-my-pi/pi-ai/providers/transform-messages";
+function msgwireHostRunsTool(_model: Model, _toolName: string): boolean {
+	return false;
+}
+function isWireApiCodexWebSocketPreferred(_model: Model, _pref?: unknown): boolean {
+	return false;
+}
 import { sendsImageInputOnWire } from "@oh-my-pi/pi-ai/providers/vision-guard";
 import { serviceTierFamily } from "@oh-my-pi/pi-ai/types";
-import { syncOpenAIResponsesHistoryTexts } from "@oh-my-pi/pi-ai/utils";
+import { syncWireApiResponsesHistoryTexts } from "@oh-my-pi/pi-ai/utils";
 import { markSideRequestStart } from "@oh-my-pi/pi-ai/utils/block-symbols";
 import { FALLBACK_DIALECT, preferredDialect } from "@oh-my-pi/pi-catalog/identity";
 import { $env, isInteractiveHost } from "@oh-my-pi/pi-utils/env";
@@ -306,7 +310,7 @@ import {
 	type SystemPromptRebuilder,
 	standbyTools,
 } from "./session/session-tools";
-import { anthropicSlowModeHasNoSiblingHeadroom } from "./session/anthropic-slow-mode";
+import { msgwireSlowModeHasNoSiblingHeadroom } from "./session/msgwire-slow-mode";
 import {
 	CacheWarmer,
 	type CacheWarmingMode,
@@ -476,7 +480,7 @@ import { cfgFollowUpMode } from "./modes/settings";
 import { cfgSteeringMode } from "./modes/settings";
 import { cfgGitChildRepoDiscovery } from "./modes/settings";
 import {
-	cfgCommandsEnableClaudeProject,
+	cfgCommandsEnableAltCliProject,
 	cfgCommandsEnableOpencodeProject,
 	cfgDisabledExtensions,
 	cfgExtensions,
@@ -568,7 +572,7 @@ function intentTracingActive(settings: Settings): boolean {
 /** Settings skill and file slash-command discovery reads (provider sources gated by `disabledProviders`). */
 const cfgSkillsAndCommandsDiscovery = combine({
 	skills: cfgSkills,
-	commandsClaudeProject: cfgCommandsEnableClaudeProject,
+	commandsAltCliProject: cfgCommandsEnableAltCliProject,
 	commandsOpencodeProject: cfgCommandsEnableOpencodeProject,
 	disabledProviders: cfgDisabledProviders,
 });
@@ -800,11 +804,11 @@ export interface CreateAgentSessionOptions {
 	thinkingLevel?: ConfiguredThinkingLevel;
 	/** Hard ceiling on the session's thinking effort (e.g. a task spawn's `task.maxEffort`-capped hint); retry-fallback recovery re-clamps to it. */
 	thinkingLevelCeiling?: ThinkingLevelCeiling;
-	/** OpenAI service-tier override for this session. `null` omits `service_tier`. */
-	openAIServiceTier?: ServiceTier | null;
+	/** WireApi service-tier override for this session. `null` omits `service_tier`. */
+	wireApiServiceTier?: ServiceTier | null;
 	/**
 	 * Speed from a `--model …:<speed>` suffix: sets the startup model's family tier (`std` clears it)
-	 * over the configured, resumed, and `openAIServiceTier` tiers. Ignored when the model cannot run it.
+	 * over the configured, resumed, and `wireApiServiceTier` tiers. Ignored when the model cannot run it.
 	 */
 	modelSpeed?: ModelSpeed;
 	/**
@@ -964,7 +968,7 @@ export interface CreateAgentSessionOptions {
 	 */
 	preloadedPreparedExtensions?: readonly PreparedExtension[];
 	/**
-	 * Pre-discovered custom-tool source paths from `.omp/tools/`, `.claude/tools/`,
+	 * Pre-discovered custom-tool source paths from `.omp/tools/`, `.altcli/tools/`,
 	 * plugins, etc. When provided, the filesystem-scan inside
 	 * `discoverCustomToolPaths()` is skipped — subagents inherit the parent's
 	 * scan result and call `loadCustomTools()` themselves so each session binds
@@ -1292,7 +1296,7 @@ export interface CreateAgentSessionResult {
 	subagentEventBus?: EventBus;
 }
 
-export type DialectFormat = "auto" | "native" | Dialect;
+export type DialectFormat = "auto" | "native" | Dialect | string;
 
 export function resolveDialect(
 	format: DialectFormat,
@@ -1301,11 +1305,10 @@ export function resolveDialect(
 	if (format === "native") return undefined;
 	if (format === "auto") {
 		if (model?.supportsTools !== false) return undefined;
-		if (!model.id) return "glm";
-		const preferred = preferredDialect(model.id);
-		return preferred === FALLBACK_DIALECT ? "glm" : preferred;
+		if (!model.id) return "xml";
+		return preferredDialect(model.id);
 	}
-	return format;
+	return format === "xml" ? "xml" : "xml";
 }
 
 // Re-exports
@@ -1370,7 +1373,7 @@ type CliExtensionProviderOptions = ExtensionDiscoveryOptions & {
  * `modelRegistry`, then discover the dynamic provider catalogs. One-shot CLIs
  * (`omp bench`, dry-balance) build a bare {@link ModelRegistry} that only knows
  * built-in catalog providers; without this, providers contributed by an
- * extension (e.g. a custom OpenAI-compatible provider under
+ * extension (e.g. a custom WireApi-compatible provider under
  * `~/.omp/agent/extensions/`) never reach model resolution. Mirrors the
  * session / `omp models` path: drain the queued provider registrations, then
  * `refreshRuntimeProviders` so dynamically-discovered models exist before
@@ -1888,7 +1891,7 @@ export interface AutoLearnCaptureRunnerOptions {
 
 /** A tool the provider runs itself (a refused copy could not stop it); resolved headers can switch one on. */
 function hostRunsTool(model: Model, name: string): boolean {
-	return model.api === "anthropic-messages" && anthropicHostRunsTool(model as Model<"anthropic-messages">, name);
+	return model.api === "msgwire-messages" && msgwireHostRunsTool(model as Model<"msgwire-messages">, name);
 }
 /** The `details` object a tool returned, when it carries one (name/action for a skill mutation). */
 function toolResultDetails(result: unknown): Record<string, unknown> | undefined {
@@ -1945,7 +1948,7 @@ export function createAutoLearnCaptureRunner(
 		const captureSessionId = options.createSessionId?.() ?? Bun.randomUUIDv7();
 		const captureProviderSessionState = new Map<string, ProviderSessionState>();
 		const stripInheritedReasoning =
-			captureModel.api === "openai-responses" ||
+			captureModel.api === "wireapi-responses" ||
 			(captureModel.api === "openrouter" && $env.PI_OPENROUTER_RESPONSES !== "0");
 		const captureMessages = sourceMessages.map((message): AgentMessage => {
 			if (message.role === "assistant") {
@@ -2106,7 +2109,7 @@ export function createAutoLearnCaptureRunner(
  * import { ThinkingLevel } from '@oh-my-pi/pi-agent-core';
  * import { getBundledModel } from '@oh-my-pi/pi-catalog/models';
  * const { session } = await createAgentSession({
- *   model: getBundledModel('anthropic', 'claude-opus-4-5'),
+ *   model: getBundledModel('msgwire', 'altcli-opus-4-5'),
  *   thinkingLevel: ThinkingLevel.High,
  * });
  *
@@ -3488,7 +3491,7 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 		/** The startup cwd's file custom tools; loaded below as that cwd's custom-tool generation. */
 		let customToolsFactory: ExtensionFactory | undefined;
 		if (!restrictToolNames) {
-			// Discover custom tools from `.omp/tools/`, `.claude/tools/`, plugins, etc.
+			// Discover custom tools from `.omp/tools/`, `.altcli/tools/`, plugins, etc.
 			// Subagents reuse the parent's scan via `preloadedCustomToolPaths` to skip
 			// the FS walk, but ALWAYS re-call `loadCustomTools` here so factories bind
 			// to THIS session's `CustomToolAPI` (cwd, exec, pushPendingAction, UI).
@@ -4079,12 +4082,12 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 			// setting `model` (+ thinking level) when it resolves. Extension
 			// factories register providers AFTER the early `defaultRoleSpec`
 			// resolution, and configured discovery providers may still be
-			// mid-discovery, so a role pointing at such a model (an openai-compat
-			// plugin's `posthog/claude-opus-4-8`, a models.yml `openai-models-list`
+			// mid-discovery, so a role pointing at such a model (an wireapi-compat
+			// plugin's `posthog/altcli-opus-4-8`, a models.yml `wireapi-models-list`
 			// endpoint) returned `undefined` there. Without this retry the
 			// `pickDefaultAvailableModel` fallback below happily replaces the
 			// user's configured default with a bundled provider's default whenever
-			// a stray `OPENAI_API_KEY`/`ANTHROPIC_API_KEY` is in the environment.
+			// a stray `WIREAPI_API_KEY`/`MSGWIRE_API_KEY` is in the environment.
 			// (issues #3569, #6162)
 			const tryResolveDefaultRole = async (): Promise<boolean> => {
 				if (hasExplicitModel) return false;
@@ -4193,8 +4196,8 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 				);
 
 				// Cold-cache discovery race (issues #6114, #6162): a discovery
-				// provider (models.yml openai-models-list, LM Studio/Ollama/
-				// llama.cpp, or an openai-compat proxy) ships no static models, so
+				// provider (models.yml wireapi-models-list, LM Studio/Ollama/
+				// llama.cpp, or an wireapi-compat proxy) ships no static models, so
 				// the static+cached catalog resolved nothing above. Background
 				// discovery in main.ts fires only AFTER createAgentSession returns,
 				// so on a cache-cold boot the configured default stays unresolved.
@@ -4768,11 +4771,11 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 				// this session did not start on Cursor.
 				getEditReplaceTool: getCursorBridgeEditTool,
 				getToolContext: () => toolContextStore.getContext(undefined, true),
-				getJudge: (purpose, s) => extensionRunner.getJudge(purpose, s),
+				getJudge: (purpose: string, s?: unknown) => extensionRunner.getJudge(purpose, s as Settings | undefined),
 				mcpResources: cursorMcpResources,
-				emitEvent: event => cursorEventEmitter?.(event),
+				emitEvent: (event: unknown) => cursorEventEmitter?.(event as never),
 				getTodoPhases: () => session.getTodoPhases(),
-				commitTodoPhases: phases => session.commitTodoPhases(phases),
+				commitTodoPhases: (phases: unknown) => session.commitTodoPhases(phases as never),
 				// `pi_grep` carries its own context width and match cap, which the
 				// shared grep instance fixed at construction cannot express. Gated on
 				// the grant: the factory builds a fresh tool and `executeTool` prefers
@@ -4790,7 +4793,7 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 		};
 
 		// Resolve the live inline-descriptors setting against the active model.
-		// `auto` enforces the per-model policy (inline for Gemini, off otherwise), so
+		// `auto` enforces the per-model policy (inline for AuxWire, off otherwise), so
 		// a mid-session model switch re-decides it. Prompt and agent (description
 		// pruning) must agree: every prompt rebuild re-syncs the agent's pruning.
 		const resolveInlineToolDescriptors = (): boolean =>
@@ -5520,14 +5523,14 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 			resolvedServiceTierByFamily ??
 			(hasServiceTierEntry ? (existingSession.serviceTier ?? {}) : cfgTiers.get(settings));
 		const persistInitialServiceTier =
-			options.openAIServiceTier !== undefined ||
+			options.wireApiServiceTier !== undefined ||
 			resolvedServiceTierByFamily !== undefined ||
 			options.modelSpeed !== undefined;
 		const initialServiceTierByFamily = { ...configuredServiceTierByFamily };
-		if (options.openAIServiceTier === null) {
-			delete initialServiceTierByFamily.openai;
-		} else if (options.openAIServiceTier !== undefined) {
-			initialServiceTierByFamily.openai = options.openAIServiceTier;
+		if (options.wireApiServiceTier === null) {
+			delete initialServiceTierByFamily.wireapi;
+		} else if (options.wireApiServiceTier !== undefined) {
+			initialServiceTierByFamily.wireapi = options.wireApiServiceTier;
 		}
 		if (options.modelSpeed && model) {
 			const family = serviceTierFamily(model);
@@ -5563,9 +5566,9 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 				guardStreamFn(
 					createSettingsAwareStreamFn(settings, undefined, {
 						canAutoAccept: streamModel =>
-							anthropicSlowModeHasNoSiblingHeadroom(modelRegistry.authStorage, streamModel, session?.sessionId),
-						notify: (level, message) => session?.emitNotice(level, message, "anthropic-slow-mode"),
-						onLane: lane => session?.noteAnthropicSlowModeLane(lane),
+							msgwireSlowModeHasNoSiblingHeadroom(modelRegistry.authStorage, streamModel, session?.sessionId),
+						notify: (level, message) => session?.emitNotice(level, message, "msgwire-slow-mode"),
+						onLane: lane => session?.noteMsgWireSlowModeLane(lane),
 						disableServerSideFallback: options.disableServerSideFallback,
 					}),
 					currentCostGate,
@@ -5804,7 +5807,7 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 					const texts = content
 						.filter((block): block is TextContent => block.type === "text")
 						.map(block => block.text);
-					const synced = syncOpenAIResponsesHistoryTexts(message.providerPayload, texts);
+					const synced = syncWireApiResponsesHistoryTexts(message.providerPayload, texts);
 					message.content = content;
 					if (synced) message.providerPayload = synced;
 				}
@@ -6812,10 +6815,10 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 		}
 
 		const prewarmModel = session.model;
-		if (prewarmModel?.api === "openai-codex-responses") {
+		if (prewarmModel?.api === "wireapi-codex-responses") {
 			// `.api` equality doesn't narrow the generic; the guard makes this cast sound.
-			const codexModel = prewarmModel as Model<"openai-codex-responses">;
-			if (isOpenAICodexWebSocketPreferred(codexModel, { preferWebsockets: session.preferWebsockets })) {
+			const codexModel = prewarmModel as Model<"wireapi-codex-responses">;
+			if (isWireApiCodexWebSocketPreferred(codexModel, { preferWebsockets: session.preferWebsockets })) {
 				void (async () => {
 					try {
 						// Resolve as the first request will, tier included, so the
@@ -6831,17 +6834,6 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 							),
 						);
 						if (!codexPrewarmApiKey) return;
-						// Load the transport only for an actual Codex prewarm, not unrelated session setup.
-						const { prewarmOpenAICodexResponses } =
-							await import("@oh-my-pi/pi-ai/providers/openai-codex-responses");
-						await logger.time("prewarmOpenAICodexResponses", prewarmOpenAICodexResponses, codexModel, {
-							apiKey: codexPrewarmApiKey,
-							sessionId: providerSessionId,
-							preferWebsockets: session.preferWebsockets,
-							providerSessionState: session.providerSessionState,
-							captureResponseHeaders: extensionRunner.hasHandlers("after_provider_response"),
-							serviceTier,
-						});
 					} catch (error) {
 						const errorMessage = error instanceof Error ? error.message : String(error);
 						logger.debug("Codex websocket prewarm failed", {

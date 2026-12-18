@@ -45,8 +45,8 @@ function makeTextMessage(text: string): AssistantMessage {
 	return {
 		role: "assistant",
 		content: [{ type: "text", text }],
-		api: "anthropic-messages",
-		provider: "anthropic",
+		api: "msgwire-messages",
+		provider: "msgwire",
 		model: "bench",
 		usage: {
 			input: 0,

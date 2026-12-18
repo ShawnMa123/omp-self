@@ -1,6 +1,6 @@
 import { deviceCheckGenerateToken } from "@oh-my-pi/pi-natives";
 
-const CHATGPT_BUNDLE_ID = "com.openai.codex";
+const CHATGPT_BUNDLE_ID = "com.wireapi.codex";
 const APP_SESSION_ID = crypto.randomUUID();
 
 type DeviceCheckResult = {

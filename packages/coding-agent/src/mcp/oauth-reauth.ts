@@ -188,7 +188,7 @@ export interface FoundMcpServer {
  * deduplicates first-wins, so the project entry is the server actually
  * invoked — then falls back to standalone `mcp.json` / `.mcp.json` (the
  * mcp-json discovery paths), then to runtime-discovered servers (`/mcp list`
- * surfaces marketplace/Claude-Code-plugin entries that live in no writable
+ * surfaces marketplace/AltCli-Code-plugin entries that live in no writable
  * config). For a discovered server, persisted changes are written into the
  * user config under the same namespaced name; the native provider
  * (priority 100) shadows the discovered entry after the next reload.

@@ -766,7 +766,7 @@ export class TtsrCoordinator {
 		if (digest !== undefined) return this.#manager.checkSnapshot(digest, matchContext, options);
 		// Tools without matcher hooks accumulate raw argument deltas. Providers
 		// that emit toolcall_start -> toolcall_end with no intermediate deltas
-		// (Cursor exec synthesis, OpenAI lossy-proxy fallback) leave that buffer
+		// (Cursor exec synthesis, WireApi lossy-proxy fallback) leave that buffer
 		// empty, so the finalized arguments must seed the snapshot themselves.
 		const finalArgs = options.final ? toolCall?.arguments : undefined;
 		if (finalArgs !== undefined && finalArgs !== null) {

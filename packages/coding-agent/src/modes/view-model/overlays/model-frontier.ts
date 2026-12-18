@@ -32,7 +32,7 @@ export interface FrontierModel {
 	/** The picker item id of the preferred route: selecting the point highlights that row. */
 	readonly id: string;
 	readonly name: string;
-	/** Family nice name (`Claude`, `GPT`, `Gemini`). */
+	/** Family nice name (`AltCli`, `GPT`, `AuxWire`). */
 	readonly family: string;
 	/** Blended list price per M tokens (3 input : 1 output). */
 	readonly price: number;
@@ -70,12 +70,12 @@ const ROLE_GROUP = "Assigned";
 const CLASS_NAMES: Readonly<Record<string, string>> = {
 	ai21: "Jamba",
 	amazon: "Nova",
-	anthropic: "Claude",
+	msgwire: "AltCli",
 	baidu: "ERNIE",
 	bytedance: "Doubao",
 	cohere: "Command",
 	deepseek: "DeepSeek",
-	gemini: "Gemini",
+	auxwire: "AuxWire",
 	gemma: "Gemma",
 	glm: "GLM",
 	"gpt-oss": "GPT-OSS",
@@ -84,14 +84,14 @@ const CLASS_NAMES: Readonly<Record<string, string>> = {
 	mimo: "MiMo",
 	minimax: "MiniMax",
 	mistral: "Mistral",
-	openai: "GPT",
+	wireapi: "GPT",
 	qwen: "Qwen",
 	stepfun: "Step",
 	xai: "Grok",
 };
 const OTHER_FAMILY = "Other";
 
-/** A leading alphabetic dotted namespace (`global.`, `anthropic.`, `us-gov.`), its word captured. */
+/** A leading alphabetic dotted namespace (`global.`, `msgwire.`, `us-gov.`), its word captured. */
 const DOTTED_PREFIX = /^([a-z][a-z-]*)\./;
 /** Dotted region namespaces, which never name the vendor. */
 const REGIONS: Readonly<Record<string, true>> = {
@@ -174,12 +174,12 @@ function cleanName(item: ModelBrowserItem): string | undefined {
 	name = name.replace(/^[^:]{1,40}:\s+/, "");
 	name = stripBracketedModelIdAffixes(name) ?? name;
 	name = name.replace(ROUTE_NOTE, "").trim();
-	// An id standing in for a name (`claude-opus-4-5`, `openai/gpt-5.5`) is no name.
+	// An id standing in for a name (`altcli-opus-4-5`, `wireapi/gpt-5.5`) is no name.
 	if (!name || /^[a-z0-9._:/-]+$/.test(name)) return undefined;
 	return name;
 }
 
-/** `gpt-5.5-pro` → `GPT-5.5 Pro`, `claude-opus-4-5` → `Claude Opus 4.5`. */
+/** `gpt-5.5-pro` → `GPT-5.5 Pro`, `altcli-opus-4-5` → `AltCli Opus 4.5`. */
 function prettyId(stem: string): string {
 	const words: string[] = [];
 	for (const token of stem.split(/[-_\s]+/).filter(Boolean)) {

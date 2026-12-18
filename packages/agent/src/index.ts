@@ -18,7 +18,7 @@ export * from "./proxy";
 export * from "./replay-policy";
 // Run-level telemetry collector + aggregators
 export * from "./run-collector";
-// Tool definitions remembered for Anthropic inactive-tool re-declaration
+// Tool definitions remembered for MsgWire inactive-tool re-declaration
 export * from "./sent-tool-definitions";
 // Tool-owned stream speculation coordinator
 export * from "./speculative-execution";

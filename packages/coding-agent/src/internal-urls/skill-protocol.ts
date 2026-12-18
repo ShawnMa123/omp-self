@@ -286,7 +286,7 @@ async function readSkillTarget(url: InternalUrl, target: LocatedSkillTarget): Pr
 	}
 
 	const content = await Bun.file(targetPath).text();
-	// Claude Code parity (#20165): plugin skills resolve ${CLAUDE_PLUGIN_ROOT} /
+	// AltCli Code parity (#20165): plugin skills resolve ${ALTCLI_PLUGIN_ROOT} /
 	// ${OMP_PLUGIN_ROOT} in Markdown content when it is loaded, not in bash.
 	// Non-Markdown files (bundled scripts, data) are served verbatim.
 	let substituted = content;

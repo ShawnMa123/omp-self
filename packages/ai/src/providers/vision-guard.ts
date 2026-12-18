@@ -60,14 +60,14 @@ export function joinTextWithImagePlaceholder(text: string, omittedImages: boolea
 }
 
 /**
- * Evaluates whether an OpenAI-compatible Chat Completions model genuinely
+ * Evaluates whether an WireApi-compatible Chat Completions model genuinely
  * supports multimodal image inputs on the wire. Defensive guards override
  * misconfigured provider descriptors or user model entries (e.g. text-only
  * DashScope Qwen SKUs, DeepSeek models) whose endpoints reject `image_url`.
  */
-export function isOpenAICompletionsVisionSupported(model: Model<"openai-completions" | "openrouter">): boolean {
+export function isWireApiCompletionsVisionSupported(model: Model<"chat-wire">): boolean {
 	if (!model.input.includes("image")) return false;
-	if (model.compat.stripImageInput) return false;
+	if (model.compat?.stripImageInput) return false;
 	return true;
 }
 
@@ -77,21 +77,20 @@ export function isOpenAICompletionsVisionSupported(model: Model<"openai-completi
  * The `pi-native` transport forwards the original context (images included) to
  * the gateway, which resolves its own model server-side, so the Chat
  * Completions guard below never runs client-side and the declared input
- * applies. Otherwise the OpenAI Chat Completions path applies the text-only
+ * applies. Otherwise the WireApi Chat Completions path applies the text-only
  * guard, as does the OpenRouter chat fallback (`PI_OPENROUTER_RESPONSES=0`,
- * which dispatches `openrouter` models through `streamOpenAICompletions`);
+ * which dispatches `openrouter` models through `streamChatWire`);
  * every other API ships the modalities the model declares. Callers that report
  * or gate on the wire (for example the `omp models` table) read this
  * predicate; declared capability reads `model.input`.
  */
 export function sendsImageInputOnWire(model: Model<Api>): boolean {
 	if (model.transport === "pi-native") return model.input.includes("image");
-	if (isGuardedCompletionsTransport(model)) return isOpenAICompletionsVisionSupported(model);
+	if (isGuardedCompletionsTransport(model)) return isWireApiCompletionsVisionSupported(model);
 	return model.input.includes("image");
 }
 
 /** True for the transports that encode through the Chat Completions guard. */
-function isGuardedCompletionsTransport(model: Model<Api>): model is Model<"openai-completions" | "openrouter"> {
-	if (model.api === "openai-completions") return true;
-	return model.api === "openrouter" && $env.PI_OPENROUTER_RESPONSES === "0";
+function isGuardedCompletionsTransport(model: Model<Api>): model is Model<"chat-wire"> {
+	return model.api === "chat-wire";
 }

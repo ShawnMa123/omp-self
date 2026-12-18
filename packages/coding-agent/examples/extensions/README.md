@@ -36,7 +36,7 @@ cp permission-gate.ts ~/.omp/agent/extensions/
 
 | Extension          | Description                                                                    |
 | ------------------ | ------------------------------------------------------------------------------ |
-| `plan-mode.ts`     | Claude Code-style plan mode for read-only exploration with `/plan` command     |
+| `plan-mode.ts`     | AltCli Code-style plan mode for read-only exploration with `/plan` command     |
 | `tools.tsx`        | Interactive `/tools` command to enable/disable tools with session persistence  |
 | `handoff.tsx`      | Transfer context to a new focused session via `/handoff <goal>`                |
 | `qna.tsx`          | Extracts questions from last response into editor via `ctx.ui.setEditorText()` |
@@ -62,7 +62,7 @@ cp permission-gate.ts ~/.omp/agent/extensions/
 
 | Extension                  | Description                                                                                          |
 | -------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `cliproxy-credentials.ts`  | Lends a CLIProxyAPI server's Claude/Codex logins to the `anthropic`/`openai-codex` pools; never refreshes them |
+| `cliproxy-credentials.ts`  | Lends a CLIProxyAPI server's AltCli/Codex logins to the `msgwire`/`wireapi-codex` pools; never refreshes them |
 
 ### External Dependencies
 

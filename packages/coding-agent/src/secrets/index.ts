@@ -224,10 +224,10 @@ export function collectEnvSecrets(): SecretEntry[] {
 
 /**
  * Built-in entries covering the credential-shaped tokens declared in
- * `patterns.ts` (GitHub/GitLab/OpenAI-style API keys and other vendor-prefixed
+ * `patterns.ts` (GitHub/GitLab/WireApi-style API keys and other vendor-prefixed
  * credentials) that are NOT configured via secrets.yml or the environment. Without
  * these, such a token in a tool result falls through to pi-ai's irreversible
- * provider-boundary redaction (`[openai_token_redacted]`); the model then echoes
+ * provider-boundary redaction (`[wireapi_token_redacted]`); the model then echoes
  * that placeholder into edit-tool `old_string`, which can never match the real
  * bytes on disk (issue #6968). Routing the same shapes through the obfuscator
  * mints reversible keyed placeholders that `deobfuscateToolArguments` restores

@@ -22,7 +22,7 @@ export default class Usage extends Command {
 
 	static flags = {
 		json: Flags.boolean({ char: "j", description: "Output usage reports as JSON", default: false }),
-		provider: Flags.string({ char: "p", description: "Only show usage for this provider id (e.g. anthropic)" }),
+		provider: Flags.string({ char: "p", description: "Only show usage for this provider id (e.g. msgwire)" }),
 		redact: Flags.boolean({
 			char: "r",
 			description: "Redact account emails/ids (shortest unique prefix) for sharing screenshots",
@@ -45,16 +45,16 @@ export default class Usage extends Command {
 
 	static examples = [
 		"# Detailed per-account usage breakdown across all providers\n  omp usage",
-		"# Only Anthropic accounts\n  omp usage --provider anthropic",
+		"# Only MsgWire accounts\n  omp usage --provider msgwire",
 		"# Redact account identifiers for screenshots\n  omp usage --redact",
 		"# Machine-readable output\n  omp usage --json",
 		"# Usage-limit trend over the last 30 days\n  omp usage --history --days 30",
 		"# Per-client token burn (which machine/app spent what) over the last 30 days\n  omp usage clients --days 30",
 		"# OAuth identity keys for task.agentAccountPools (no tokens)\n  omp usage accounts",
-		"# Saved Codex and Claude rate-limit resets per account, with each account's credential id\n  omp usage reset",
+		"# Saved Codex and AltCli rate-limit resets per account, with each account's credential id\n  omp usage reset",
 		"# Spend one saved reset on a listed account\n  omp usage reset codex/3",
 		"# Invalidate cached usage reports for all providers\n  omp usage invalidate",
-		"# Invalidate cached usage reports for a specific provider\n  omp usage invalidate --provider anthropic",
+		"# Invalidate cached usage reports for a specific provider\n  omp usage invalidate --provider msgwire",
 	];
 
 	async run(): Promise<void> {

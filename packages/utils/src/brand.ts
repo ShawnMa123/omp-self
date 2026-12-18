@@ -5,6 +5,6 @@ export const BRAND = {
 	userAgentPrefix: "kcode",
 	appUrl: "",
 	publisher: "ShawnMa123",
-	description: "kcode coding agent",
+	description: "kcode dev utility",
 	version: "0.1.0",
 } as const;

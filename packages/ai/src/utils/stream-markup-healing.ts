@@ -7,9 +7,7 @@
  * provider-facing compatibility wrapper and model/provider gating.
  */
 
-import { buildStringArgsResolver } from "../dialect/coercion";
 import { createInbandScanner } from "../dialect/factory";
-import { QwenXmlInbandScanner } from "../dialect/qwen-xml";
 import { ThinkingInbandScanner } from "../dialect/thinking";
 import type { InbandScanEvent, InbandScanner } from "../dialect/types";
 import type { Model, Tool } from "../types";
@@ -24,24 +22,15 @@ export interface HealedToolCall {
 	readonly arguments: string;
 }
 
-export type StreamMarkupHealingPattern = "kimi" | "dsml" | "qwen" | "thinking";
+export type StreamMarkupHealingPattern = "dsml" | "thinking";
 
-/**
- * Scanner for `pattern`'s leaked tool-call grammar (Kimi section tokens, DeepSeek
- * DSML envelope, Qwen XML); `undefined` for `thinking`, which heals reasoning
- * only. Shared by {@link StreamMarkupHealing} and `wrapLeakedThinkingStream`.
- */
 export function createToolCallHealingScanner(
 	pattern: StreamMarkupHealingPattern,
-	tools?: readonly Tool[],
+	_tools?: readonly Tool[],
 ): InbandScanner | undefined {
 	switch (pattern) {
-		case "kimi":
-			return createInbandScanner("kimi");
 		case "dsml":
 			return createInbandScanner("xml", { xmlTagset: "dsml" });
-		case "qwen":
-			return new QwenXmlInbandScanner(buildStringArgsResolver(tools));
 		case "thinking":
 			return undefined;
 	}
@@ -170,14 +159,6 @@ export class StreamMarkupHealing {
 
 	#markSectionClosed(text: string): void {
 		if (this.#sectionTerminated || !this.#toolScanner) return;
-		if (this.#pattern === "kimi") {
-			this.#sectionTerminated = text.includes(KIMI_SECTION_END);
-			return;
-		}
-		if (this.#pattern === "qwen") {
-			this.#sectionTerminated = text.includes("</tool_calls>");
-			return;
-		}
 		this.#sectionTerminated =
 			text.includes(DSML_TOOL_CALLS_CLOSE_FULLWIDTH) || text.includes(DSML_TOOL_CALLS_CLOSE_ASCII);
 	}
@@ -230,25 +211,18 @@ export class StreamMarkupHealing {
 	}
 }
 
-/** Id for a tool call healed out of leaked text; shaped like the OpenAI-compatible ids hosts assign. */
+/** Id for a tool call healed out of leaked text; shaped like the WireApi-compatible ids hosts assign. */
 export function generateHealedToolCallId(): string {
 	return `call_${crypto.randomUUID().replace(/-/g, "").slice(0, 24)}`;
 }
 
 /**
- * Pick the leaked-markup healer for an OpenAI-compatible / Ollama visible-text
+ * Pick the leaked-markup healer for an WireApi-compatible / Ollama visible-text
  * stream. Kimi chat-template tokens and DeepSeek DSML envelopes need their
  * dedicated tool-call grammars; every other model uses `"thinking"`. All three
  * patterns run the generic {@link ThinkingInbandScanner}, so leaked reasoning
- * idioms (e.g. a Gemini ` ```thinking ` fence on OpenRouter) are always healed.
+ * idioms (e.g. a AuxWire ` ```thinking ` fence on OpenRouter) are always healed.
  */
-export function getStreamMarkupHealingPattern(model: Model<"ollama-chat">): StreamMarkupHealingPattern {
-	if (model.identity.class === "kimi") return "kimi";
-	if (model.identity.class === "deepseek") return "dsml";
-	// Qwen models (Qwen3-Coder lineage, Qwen4) intermittently leak their
-	// chat-template tool-call markup (`<tool_call><function=…>…`) into visible
-	// text instead of returning structured tool_calls; the qwen scanner heals
-	// it back into tool calls (and its thinking scanner still runs on the text).
-	if (model.identity.class === "qwen") return "qwen";
+export function getStreamMarkupHealingPattern(_model: Model): StreamMarkupHealingPattern {
 	return "thinking";
 }

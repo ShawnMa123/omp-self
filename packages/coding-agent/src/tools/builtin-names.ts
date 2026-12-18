@@ -71,8 +71,8 @@ export function normalizeToolName(name: string): string {
 	return CANONICAL_TOOL_NAMES.has(lower) ? lower : name;
 }
 
-/** Lowercased Claude Code tool names with an omp equivalent; Claude-only tools (`ExitPlanMode`, `KillShell`) have none. */
-const CLAUDE_CODE_TOOL_NAMES: ReadonlyMap<string, BuiltinToolName> = new Map([
+/** Lowercased AltCli Code tool names with an omp equivalent; AltCli-only tools (`ExitPlanMode`, `KillShell`) have none. */
+const ALTCLI_CODE_TOOL_NAMES: ReadonlyMap<string, BuiltinToolName> = new Map([
 	["task", "task"],
 	["agent", "task"],
 	["bash", "bash"],
@@ -92,9 +92,9 @@ const CLAUDE_CODE_TOOL_NAMES: ReadonlyMap<string, BuiltinToolName> = new Map([
 	["askuserquestion", "ask"],
 ]);
 
-/** Canonicalize a tool name written in the Claude Code dialect, falling back to {@link normalizeToolName}. */
-export function normalizeClaudeCodeToolName(name: string): string {
-	return CLAUDE_CODE_TOOL_NAMES.get(name.toLowerCase()) ?? normalizeToolName(name);
+/** Canonicalize a tool name written in the AltCli Code dialect, falling back to {@link normalizeToolName}. */
+export function normalizeAltCliCodeToolName(name: string): string {
+	return ALTCLI_CODE_TOOL_NAMES.get(name.toLowerCase()) ?? normalizeToolName(name);
 }
 
 /** Normalize and deduplicate tool names while preserving first-seen order. */

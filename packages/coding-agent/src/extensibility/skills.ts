@@ -60,8 +60,8 @@ export interface Skill {
 	 */
 	containRoot?: string;
 	/**
-	 * Plugin install path supplying this skill (Claude marketplace plugins).
-	 * `${CLAUDE_PLUGIN_ROOT}` / `${OMP_PLUGIN_ROOT}` in the skill's Markdown
+	 * Plugin install path supplying this skill (AltCli marketplace plugins).
+	 * `${ALTCLI_PLUGIN_ROOT}` / `${OMP_PLUGIN_ROOT}` in the skill's Markdown
 	 * body are substituted with it when the body is read (#20165).
 	 */
 	pluginRoot?: string;
@@ -121,7 +121,7 @@ export interface LoadSkillsResult {
  * Otherwise derived from the path so every other provider gets one without
  * plumbing: the directory owning `skills/` (a plugin or package root), else
  * the directory holding the skill (a custom skills root), else the provider.
- * Dotted homes (`.claude/skills`, `~/.agents/skills`) are not meaningful names.
+ * Dotted homes (`.altcli/skills`, `~/.agents/skills`) are not meaningful names.
  */
 function skillNamespace(skill: Pick<CapabilitySkill, "path" | "_source">): string {
 	let root = skill._source.pluginName;
@@ -369,7 +369,7 @@ export async function loadSkills(options: LoadSkillsOptions = {}): Promise<LoadS
 	const {
 		cwd = getProjectDir(),
 		enabled = true,
-		enableClaudeProject = true,
+		enableAltCliProject = true,
 		enablePiUser = true,
 		enablePiProject = true,
 		enableAgentsUser = true,
@@ -392,7 +392,7 @@ export async function loadSkills(options: LoadSkillsOptions = {}): Promise<LoadS
 		// — third-party CLI toggles must never silently hide them (cf. #2401). The
 		// master `enabled` flag above still gates them.
 		if (provider === MANAGED_SKILLS_PROVIDER_ID) return true;
-		if (provider === "claude" && level === "project") return enableClaudeProject;
+		if (provider === "altcli" && level === "project") return enableAltCliProject;
 		if (provider === "native" && level === "user") return enablePiUser;
 		if (provider === "native" && level === "project") return enablePiProject;
 		if (provider === "agents" && level === "user") return enableAgentsUser;
@@ -1011,7 +1011,7 @@ export async function loadSkillPromptBody(skill: Pick<Skill, "filePath" | "plugi
 	// Only the body is used: keep HTML comments (`repair: false`) and leave YAML
 	// diagnostics to the loader, which already parsed this frontmatter.
 	let body = parseFrontmatter(content, { source: skill.filePath, repair: false, level: "off" }).body.trim();
-	// Claude Code parity (#20165): plugin skills resolve ${CLAUDE_PLUGIN_ROOT} /
+	// AltCli Code parity (#20165): plugin skills resolve ${ALTCLI_PLUGIN_ROOT} /
 	// ${OMP_PLUGIN_ROOT} in the Markdown body when the content is loaded.
 	if (skill.pluginRoot !== undefined) body = substitutePluginRoot(body, skill.pluginRoot);
 	return body;

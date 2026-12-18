@@ -68,7 +68,7 @@ Publish and manage:
   token create <name> [--package @scope/name]... [--expires days]
   token ls [--json]
   token revoke <id>
-  import <file.skill>                             Publish a Claude .skill archive
+  import <file.skill>                             Publish a AltCli .skill archive
 
 Management commands accept --registry <url> (default: skills.registryUrl).
 `;

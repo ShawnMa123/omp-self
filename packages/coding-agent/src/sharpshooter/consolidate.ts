@@ -309,7 +309,7 @@ async function readCurrentMemoryFiles(agentDir: string, cwd: string): Promise<Re
 
 async function readProjectDocs(cwd: string): Promise<string> {
 	const blocks: string[] = [];
-	for (const name of ["AGENTS.md", "CLAUDE.md"]) {
+	for (const name of ["AGENTS.md", "ALTCLI.md"]) {
 		const content = await Bun.file(path.join(cwd, name))
 			.text()
 			.catch(() => "");

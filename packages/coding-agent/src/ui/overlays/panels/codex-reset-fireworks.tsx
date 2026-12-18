@@ -17,7 +17,7 @@ export interface CodexResetFireworksProps {
 }
 
 function fireworksText(event: CodexResetFireworksEvent): { title: string; line: string } {
-	if (event.kind === "unscheduled-weekly-reset") return { title: "OpenAI reset", line: "Weekly usage cleared early" };
+	if (event.kind === "unscheduled-weekly-reset") return { title: "WireApi reset", line: "Weekly usage cleared early" };
 	const banked = event.added === 1 ? "New reset banked" : `${event.added} resets banked`;
 	return { title: "Saved reset", line: `${banked} · ${event.available} available` };
 }

@@ -12,11 +12,11 @@
  */
 import { fitOutputTokensToContextWindow, type StreamFn, Tokenizer } from "@oh-my-pi/pi-agent-core";
 import { type Model, providerHasInFlightLimit, type SimpleStreamOptions, streamSimple } from "@oh-my-pi/pi-ai";
-import { openAIResponsesReplaysNativeHistory } from "@oh-my-pi/pi-ai/providers/openai-responses-state";
+import { responsesWireReplaysNativeHistory as wireApiResponsesReplaysNativeHistory } from "@oh-my-pi/pi-ai/providers/wire-responses-state";
 import { serverSideFallbackModels } from "@oh-my-pi/pi-catalog/compat/server-side-fallback";
 import { cfgOffline } from "../config/auxiliary-model-policy";
 import type { Settings } from "../config/settings";
-import { type AnthropicSlowModeLanes, anthropicSlowModeLanes } from "./anthropic-slow-mode";
+import { type MsgWireSlowModeLanes, msgwireSlowModeLanes } from "./msgwire-slow-mode";
 
 import {
 	cfgModelLoopGuardCheckAssistantContent,
@@ -24,18 +24,18 @@ import {
 	cfgModelLoopGuardEnabled,
 	cfgOmitThinking,
 	cfgThinkingProgressUpdates,
-	cfgProvidersAnthropicServerSideFallback,
-	cfgProvidersAnthropicCacheKeepalive,
-	cfgProvidersAnthropicDumpRefusals,
-	cfgProvidersAnthropicSlowMode,
+	cfgProvidersMsgWireServerSideFallback,
+	cfgProvidersMsgWireCacheKeepalive,
+	cfgProvidersMsgWireDumpRefusals,
+	cfgProvidersMsgWireSlowMode,
 	cfgProvidersCacheRetention,
-	cfgProvidersGeminiStreamToolArguments,
+	cfgProvidersAuxWireStreamToolArguments,
 	cfgProvidersMaxInFlightRequests,
 	cfgProvidersMuseCodeStoreResponses,
-	cfgProvidersOpenaiCodexDaybreak,
-	cfgProvidersOpenaiLiveSteering,
-	cfgProvidersOpenaiResponsesWebsockets,
-	cfgProvidersOpenaiWebsockets,
+	cfgProvidersWireApiCodexDaybreak,
+	cfgProvidersWireApiLiveSteering,
+	cfgProvidersWireApiResponsesWebsockets,
+	cfgProvidersWireApiWebsockets,
 	cfgProvidersOpenrouterVariant,
 	cfgProvidersStreamFirstEventTimeoutSeconds,
 	cfgProvidersStreamIdleTimeoutSeconds,
@@ -50,15 +50,15 @@ export function resolveWebsocketPreference(
 	model: Model | undefined,
 	requestPreference?: boolean,
 ): boolean | undefined {
-	if (model?.api === "openai-responses") {
+	if (model?.api === "wireapi-responses") {
 		return (
-			cfgProvidersOpenaiResponsesWebsockets.get(settings) &&
+			cfgProvidersWireApiResponsesWebsockets.get(settings) &&
 			model.preferWebsockets !== false &&
 			requestPreference !== false
 		);
 	}
-	if (model?.api !== "openai-codex-responses") return requestPreference;
-	const setting = cfgProvidersOpenaiWebsockets.get(settings);
+	if (model?.api !== "wireapi-codex-responses") return requestPreference;
+	const setting = cfgProvidersWireApiWebsockets.get(settings);
 	return requestPreference ?? (setting === "on" ? true : setting === "off" ? false : undefined);
 }
 
@@ -68,15 +68,15 @@ function timeoutSecondsToMs(value: number): number | undefined {
 	return Math.max(1, Math.trunc(value * 1000));
 }
 
-/** Session wiring for Anthropic subscription wrap-up and slow mode (`providers.anthropic.slowMode`), and server-side fallback opt-out. */
+/** Session wiring for MsgWire subscription wrap-up and slow mode (`providers.msgwire.slowMode`), and server-side fallback opt-out. */
 export interface SettingsStreamSlowModeContext {
 	/** Defaults to the process-wide lane registry. */
-	lanes?: AnthropicSlowModeLanes;
+	lanes?: MsgWireSlowModeLanes;
 	/** Final gate before auto-accepting the lane for `model` (e.g. prefer sibling accounts). */
 	canAutoAccept?: (model: Model) => boolean | Promise<boolean>;
 	/** Route slow-mode notices to the requesting session. */
 	notify?: (level: "info" | "warning" | "error", message: string) => void;
-	/** Record which account lane served the session's latest Anthropic request. */
+	/** Record which account lane served the session's latest MsgWire request. */
 	onLane?: (lane: string) => void;
 	/** Never inject the opt-in server-side fallback chain (per-call `model` workers never switch models). */
 	disableServerSideFallback?: boolean;
@@ -106,12 +106,12 @@ export function createSettingsAwareStreamFn(
 		const openrouterVariant =
 			openrouterRoutingPreset && openrouterRoutingPreset !== "default" ? openrouterRoutingPreset : undefined;
 		const textVerbosity =
-			model.api === "openai-codex-responses" || model.api === "openai-responses"
+			model.api === "wireapi-codex-responses" || model.api === "wireapi-responses"
 				? cfgTextVerbosity.get(settings)
 				: undefined;
 		// "auto" leaves the option unset so provider defaults and the
 		// PI_CACHE_RETENTION env override keep working; anything else is an
-		// explicit per-request retention (long restores 1h Anthropic TTLs and
+		// explicit per-request retention (long restores 1h MsgWire TTLs and
 		// implicitly disables the short-entry keep-alive refresh loop).
 		const cacheRetentionSetting = cfgProvidersCacheRetention.get(settings);
 		const cacheRetention = cacheRetentionSetting === "auto" ? undefined : cacheRetentionSetting;
@@ -119,31 +119,23 @@ export function createSettingsAwareStreamFn(
 		const streamIdleTimeoutMs = timeoutSecondsToMs(cfgProvidersStreamIdleTimeoutSeconds.get(settings));
 		// Server-side fallback (opt-in): when the user enables it, inject the
 		// catalog-owned `fallbacks` chain (`server-side-fallback-models` axis,
-		// authored for Fable/Mythos on first-party Anthropic). The provider
+		// authored for Fable/Mythos on first-party MsgWire). The provider
 		// layer picks it up, sends the beta header, and honors the response
 		// signals. Models without a rule-assigned chain are untouched.
 		const serverSideFallbackChain =
-			streamOptions?.fallbacks === undefined && cfgProvidersAnthropicServerSideFallback.get(settings)
+			streamOptions?.fallbacks === undefined && cfgProvidersMsgWireServerSideFallback.get(settings)
 				? serverSideFallbackModels(model)
 				: [];
 		const fallbacks =
 			streamOptions?.fallbacks ??
 			(serverSideFallbackChain.length > 0 ? serverSideFallbackChain.map(id => ({ model: id })) : undefined);
-		// Anthropic usage-limit stages: the provider consults these hooks only for
-		// first-party OAuth requests, so attaching them per anthropic call is safe.
+		// MsgWire usage-limit stages: the provider consults these hooks only for
+		// first-party OAuth requests, so attaching them per msgwire call is safe.
 		// Wrap-up tracking runs for everyone; the setting (`/slow`) gates only the
 		// low-priority lane, read per call so a mid-request toggle takes effect.
-		const slowModeLanes = slowModeContext?.lanes ?? anthropicSlowModeLanes;
+		const slowModeLanes = slowModeContext?.lanes ?? msgwireSlowModeLanes;
 		const canAutoAccept = slowModeContext?.canAutoAccept;
-		const slowModeHooks =
-			streamOptions?.anthropicSlowMode === undefined && model.provider === "anthropic"
-				? slowModeLanes.hooks({
-						lowPriority: () => cfgProvidersAnthropicSlowMode.get(settings) === "auto",
-						canAutoAccept: canAutoAccept ? () => canAutoAccept(model) : undefined,
-						notify: slowModeContext?.notify,
-						onLane: slowModeContext?.onLane,
-					})
-				: undefined;
+		const slowModeHooks = undefined;
 		// Opt-in: storage keeps prompts and outputs on Meta's side. The setting
 		// also reads PI_MUSE_STORE_RESPONSES, which overrides it while set.
 		const storeResponses =
@@ -153,7 +145,7 @@ export function createSettingsAwareStreamFn(
 		// pi-ai follows whichever session bound effects last.
 		const codexAccessPrograms =
 			streamOptions?.codexAccessPrograms ??
-			(model.api === "openai-codex-responses" ? cfgProvidersOpenaiCodexDaybreak.get(settings) : undefined);
+			(model.api === "wireapi-codex-responses" ? cfgProvidersWireApiCodexDaybreak.get(settings) : undefined);
 		const maxInFlightRequests = validateProviderMaxInFlightRequests(
 			streamOptions?.maxInFlightRequests ?? cfgProvidersMaxInFlightRequests.get(settings),
 		);
@@ -163,7 +155,7 @@ export function createSettingsAwareStreamFn(
 		// fitted as replaying.
 		const nativeHistoryReplay =
 			providerHasInFlightLimit(model.provider, maxInFlightRequests) ||
-			openAIResponsesReplaysNativeHistory(model, streamOptions?.providerSessionState);
+			wireApiResponsesReplaysNativeHistory(model, streamOptions?.providerSessionState);
 		const tokenizerKey = `${model.provider}\0${model.api}\0${model.id}\0${nativeHistoryReplay}`;
 		let tokenizer = tokenizers.get(tokenizerKey);
 		if (!tokenizer) {
@@ -191,12 +183,12 @@ export function createSettingsAwareStreamFn(
 			hideThinkingSummary: streamOptions?.hideThinkingSummary ?? cfgOmitThinking.get(settings),
 			thinkingProgressUpdates: streamOptions?.thinkingProgressUpdates ?? cfgThinkingProgressUpdates.get(settings),
 			streamFunctionCallArguments:
-				streamOptions?.streamFunctionCallArguments ?? cfgProvidersGeminiStreamToolArguments.get(settings),
-			dumpRefusals: streamOptions?.dumpRefusals ?? cfgProvidersAnthropicDumpRefusals.get(settings),
-			anthropicCacheKeepalive:
-				streamOptions?.anthropicCacheKeepalive ?? cfgProvidersAnthropicCacheKeepalive.get(settings),
+				streamOptions?.streamFunctionCallArguments ?? cfgProvidersAuxWireStreamToolArguments.get(settings),
+			dumpRefusals: streamOptions?.dumpRefusals ?? cfgProvidersMsgWireDumpRefusals.get(settings),
+			msgwireCacheKeepalive:
+				streamOptions?.msgwireCacheKeepalive ?? cfgProvidersMsgWireCacheKeepalive.get(settings),
 			// An off switch, not a default: the agent loop always offers its queue.
-			liveSteering: cfgProvidersOpenaiLiveSteering.get(settings) ? streamOptions?.liveSteering : undefined,
+			liveSteering: cfgProvidersWireApiLiveSteering.get(settings) ? streamOptions?.liveSteering : undefined,
 			...(fallbacks !== undefined ? { fallbacks } : {}),
 			...(storeResponses !== undefined ? { storeResponses } : {}),
 			// A per-call worker never switches models: no fallback chain, including a
@@ -205,7 +197,7 @@ export function createSettingsAwareStreamFn(
 				? { fallbacks: undefined, disableServerSideFallback: true }
 				: {}),
 			...(codexAccessPrograms !== undefined ? { codexAccessPrograms } : {}),
-			...(slowModeHooks !== undefined ? { anthropicSlowMode: slowModeHooks } : {}),
+			...(slowModeHooks !== undefined ? { msgwireSlowMode: slowModeHooks } : {}),
 		};
 		return base(model, context, merged);
 	};

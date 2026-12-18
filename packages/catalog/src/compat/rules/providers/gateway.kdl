@@ -1,0 +1,6 @@
+provider "gateway" {
+	endpoint-type "gateway"
+	default-model "default"
+	env "KCODE_API_KEY"
+	discovery label="Gateway" allow-unauthenticated=#true
+}

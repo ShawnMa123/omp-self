@@ -22,7 +22,7 @@ export function resolveMaxContextWindow(model: Model): number | undefined {
  * to `min(override, max_context_window)` (`with_config_overrides` in
  * `models-manager/src/model_info.rs`); the ceiling here is stale-aware — the
  * curated maximum corrects a lower server value (Astra reports a stale 872K
- * maximum; OpenAI documents at most 922K input) while a higher live maximum
+ * maximum; WireApi documents at most 922K input) while a higher live maximum
  * still wins. No curated or live maximum means no ceiling: overrides pass
  * through, matching upstream's unclamped branch.
  */

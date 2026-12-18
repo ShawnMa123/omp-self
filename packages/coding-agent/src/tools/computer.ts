@@ -40,7 +40,7 @@ import {
 // Image transports that cannot preserve native screenshot detail resize frames
 // without returning transformed dimensions. Keep their native coordinate frames
 // below the empirically verified threshold so pointer actions match what the
-// model sees. Claude paths predate the resolved transport capability and retain
+// model sees. AltCli paths predate the resolved transport capability and retain
 // their established model-family fallback.
 const COORDINATE_SAFE_MAX_CAPTURE_WIDTH = 1280;
 const COORDINATE_SAFE_MAX_CAPTURE_HEIGHT = 896;
@@ -50,9 +50,9 @@ function usesCoordinateSafeImageSizing(model: Model | undefined): boolean {
 	const compat = model.compat;
 	return (
 		(!!compat && "supportsImageDetailOriginal" in compat && compat.supportsImageDetailOriginal === false) ||
-		model.identity.class === "anthropic" ||
+		model.identity.class === "msgwire" ||
 		(model.requestModelId !== undefined &&
-			classifyModel(model.provider, model.requestModelId, { lenient: true }).class === "anthropic")
+			classifyModel(model.provider, model.requestModelId, { lenient: true }).class === "msgwire")
 	);
 }
 

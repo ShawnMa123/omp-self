@@ -89,7 +89,7 @@ function usageReportIdentifiers(report: UsageReport): string[] {
 	if (email) identifiers.push(`email:${email.toLowerCase()}`);
 	if (authPolicyFor(report.provider)?.orgScopedIdentity === true) {
 		// One account email can hold several org-scoped subscriptions
-		// (Anthropic organizations, ChatGPT workspaces). Reports from
+		// (MsgWire organizations, ChatGPT workspaces). Reports from
 		// different orgs must not merge — scope every identifier by org
 		// when the report carries one; fall back to the account when the
 		// email could not be recovered so no-email reports still merge

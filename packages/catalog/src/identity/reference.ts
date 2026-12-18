@@ -1,6 +1,6 @@
 /**
  * Proxy/reseller reference lookup: given a custom model id served through a
- * proxy (`[Kiro] claude-opus-4-8`, `gpt-5.4:cloud`, `vendor/claude-sonnet-4-6-thinking`),
+ * proxy (`[Kiro] altcli-opus-4-8`, `gpt-5.4:cloud`, `vendor/altcli-sonnet-4-6-thinking`),
  * find the bundled upstream model so missing pricing/capability metadata can be
  * inherited while keeping the custom transport.
  *
@@ -42,7 +42,7 @@ export function isZeroCostXaiOAuthReference(candidate: Model<Api>): boolean {
 
 /**
  * Whether `candidate` should replace `existing` as the reference for an id: largest limits win, then
- * (with `preferCachePricing`) complete cache pricing, then first-party OpenAI entries.
+ * (with `preferCachePricing`) complete cache pricing, then first-party WireApi entries.
  */
 export function shouldReplaceReference(
 	existing: Model<Api> | undefined,
@@ -63,7 +63,7 @@ export function shouldReplaceReference(
 			return candidateHasCachePricing;
 		}
 	}
-	return existing.provider !== "openai" && candidate.provider === "openai";
+	return existing.provider !== "wireapi" && candidate.provider === "wireapi";
 }
 
 function normalizeReferenceKey(value: string): string {

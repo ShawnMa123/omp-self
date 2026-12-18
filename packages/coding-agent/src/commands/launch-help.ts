@@ -2,7 +2,7 @@ import { Args, type CommandMetadata, Flags } from "@oh-my-pi/pi-utils/cli";
 import { APP_NAME, CONFIG_DIR_NAME } from "@oh-my-pi/pi-utils/dirs";
 import { formatKey, keyHintPlatform } from "@oh-my-pi/pi-tui/theme/keys";
 import { CLI_THINKING_LEVELS } from "../thinking/cli-levels";
-import { SERVICE_TIER_OPENAI_VALUES } from "../config/service-tier";
+import { SERVICE_TIER_WIREAPI_VALUES } from "../config/service-tier";
 import { PREPAINT_MODES } from "../cli/prepaint";
 
 export const launchHelp = {
@@ -17,7 +17,7 @@ export const launchHelp = {
 	},
 	flags: {
 		model: Flags.string({
-			description: 'Model to use (fuzzy match: "opus", "gpt-5.2"; exact with a provider: "openai/gpt-5.2")',
+			description: 'Model to use (fuzzy match: "opus", "gpt-5.2"; exact with a provider: "wireapi/gpt-5.2")',
 		}),
 		smol: Flags.string({ description: "Smol/fast model for lightweight tasks (or PI_SMOL_MODEL env)" }),
 		slow: Flags.string({ description: "Slow/reasoning model for thorough analysis (or PI_SLOW_MODEL env)" }),
@@ -75,7 +75,7 @@ export const launchHelp = {
 			description:
 				"Resume a session as --resume does, then go on with what its last process left unfinished (the interrupted turn and the subagents it was running)",
 		}),
-		"from-claude": Flags.boolean({ description: "Import a Claude Code session into OMP" }),
+		"from-altcli": Flags.boolean({ description: "Import a AltCli Code session into OMP" }),
 		"from-codex": Flags.boolean({ description: "Import a Codex session into OMP" }),
 		"from-agy": Flags.boolean({ description: "Import an Antigravity CLI (agy) session into OMP" }),
 		"session-dir": Flags.string({ description: "Directory for session storage and lookup" }),
@@ -106,8 +106,8 @@ export const launchHelp = {
 			options: [...CLI_THINKING_LEVELS],
 		}),
 		"service-tier": Flags.string({
-			description: "OpenAI service tier for this session (none omits service_tier)",
-			options: [...SERVICE_TIER_OPENAI_VALUES],
+			description: "WireApi service tier for this session (none omits service_tier)",
+			options: [...SERVICE_TIER_WIREAPI_VALUES],
 		}),
 		"hide-thinking": Flags.boolean({
 			description: "Hide thinking blocks in TUI output (display only, does not disable model thinking)",
@@ -121,7 +121,7 @@ export const launchHelp = {
 		}),
 		"external-thinking": Flags.boolean({
 			description:
-				"Use a private scratchpad while disabling supported GPT, Claude, and Gemini reasoning (at your own risk: providers have flagged this request shape as abuse)",
+				"Use a private scratchpad while disabling supported GPT, AltCli, and AuxWire reasoning (at your own risk: providers have flagged this request shape as abuse)",
 		}),
 		hook: Flags.string({ description: "Load a hook/extension file (can be used multiple times)", multiple: true }),
 		extension: Flags.string({
@@ -142,7 +142,7 @@ export const launchHelp = {
 			description: "Comma-separated MCP server names; load only these, skipping every other discovered server",
 		}),
 		"no-rules": Flags.boolean({ description: "Disable rules discovery and loading" }),
-		"no-context-files": Flags.boolean({ description: "Disable context files (AGENTS.md, CLAUDE.md, ...)" }),
+		"no-context-files": Flags.boolean({ description: "Disable context files (AGENTS.md, ALTCLI.md, ...)" }),
 		export: Flags.string({ description: "Export session file to HTML and exit" }),
 		"no-title": Flags.boolean({ description: "Disable title auto-generation" }),
 		"spinner-interval": Flags.string({
@@ -203,7 +203,7 @@ export const launchHelp = {
 		`# Create a shell shortcut for a work profile\n  ${APP_NAME} --profile work --alias ${APP_NAME}-work`,
 		`# Use different model (fuzzy matching)\n  ${APP_NAME} --model opus "Help me refactor this code"`,
 		`# Start on a saved model preset\n  ${APP_NAME} --preset deep "Help me refactor this code"`,
-		`# Limit model cycling to specific models\n  ${APP_NAME} --models claude-sonnet,claude-haiku,gpt-4o`,
+		`# Limit model cycling to specific models\n  ${APP_NAME} --models altcli-sonnet,altcli-haiku,gpt-4o`,
 		`# Export a session file to HTML\n  ${APP_NAME} --export ~/${CONFIG_DIR_NAME}/agent/sessions/--path--/session.jsonl`,
 	],
 } satisfies CommandMetadata;

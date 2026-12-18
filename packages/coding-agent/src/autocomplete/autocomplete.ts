@@ -647,7 +647,7 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
 			// `@~/`, `@/abs`) can be huge — a parent dir full of sibling
 			// projects blows past several seconds of latency. Outside cwd,
 			// fall back to plain prefix listing of the immediate directory
-			// (matches Claude Code's behavior). Inside cwd we keep the
+			// (matches AltCli Code's behavior). Inside cwd we keep the
 			// fuzzy-then-prefix flow.
 			if (rawPrefix.length > 0 && this.#isOutsideCwd(rawPrefix)) {
 				const items = await this.#getFileSuggestions(atPrefix);

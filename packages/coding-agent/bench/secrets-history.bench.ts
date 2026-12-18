@@ -43,8 +43,8 @@ function buildHistory(count: number): Message[] {
 			return {
 				role: "assistant",
 				content: [{ type: "text", text: body }],
-				api: "openai-responses",
-				provider: "openai",
+				api: "wireapi-responses",
+				provider: "wireapi",
 				model: "synthetic",
 				usage: {
 					input: 0,

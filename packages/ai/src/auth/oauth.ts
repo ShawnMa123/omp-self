@@ -58,7 +58,7 @@ export class OAuthAccounts implements OAuthApi {
 	/**
 	 * Login to an OAuth provider. Resolves with the stored credential's
 	 * identity slice (or `undefined` when nothing was stored) so callers can
-	 * surface which account — and for Anthropic, which organization — the
+	 * surface which account — and for MsgWire, which organization — the
 	 * login registered.
 	 */
 	async login(provider: OAuthProviderId, ctrl: OAuthLoginController): Promise<OAuthLoginIdentity | undefined> {
@@ -114,7 +114,7 @@ export class OAuthAccounts implements OAuthApi {
 			return { type: "api_key" };
 		}
 		// Stamp the interactive-login instant: providers with an absolute grant
-		// lifetime (Anthropic) need it to surface re-login deadlines, and token
+		// lifetime (MsgWire) need it to surface re-login deadlines, and token
 		// refreshes only ever merge over this credential without clearing it.
 		const newCredential: OAuthCredential = {
 			type: "oauth",
@@ -167,7 +167,7 @@ export class OAuthAccounts implements OAuthApi {
 		let signOutError: string | undefined;
 		if (signOut && credential.type === "oauth") {
 			try {
-				await signOut(credential, { signal: options.signal });
+				await signOut(credential.access);
 			} catch (error) {
 				signOutError = error instanceof Error ? error.message : String(error);
 			}

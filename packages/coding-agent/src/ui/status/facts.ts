@@ -26,7 +26,7 @@ export const BRAND_FADE_MS = 450;
 /** The active model as the bar names it. */
 export interface StatusModel {
 	readonly id: string;
-	/** Display name (`Claude Opus`); the id stands in when absent. */
+	/** Display name (`AltCli Opus`); the id stands in when absent. */
 	readonly name?: string;
 	/** Canonical provider ID; the renderer formats it according to the display mode. */
 	readonly provider?: string;
@@ -122,7 +122,7 @@ export interface StatusFacts {
 	readonly autoResolvedLevel?: string;
 	/** The fast tier the active model can serve at, if any. */
 	readonly fastTier?: FastServiceTier;
-	/** Anthropic usage-limit stage label (wrap-up allowance, low priority). */
+	/** MsgWire usage-limit stage label (wrap-up allowance, low priority). */
 	readonly slowModeLabel?: string;
 	readonly advisor?: StatusAdvisor;
 	/** Session title; also seeds the session accent. */

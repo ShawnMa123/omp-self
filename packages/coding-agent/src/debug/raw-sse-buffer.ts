@@ -91,8 +91,8 @@ function elideText(text: string, max: number): string {
 	return `${text.slice(0, max)}… (+${text.length - max} chars)`;
 }
 
-// Shrinks one tool definition in place: schemas (`parameters` for OpenAI
-// shapes, `input_schema` for Anthropic) become elided JSON strings and long
+// Shrinks one tool definition in place: schemas (`parameters` for WireApi
+// shapes, `input_schema` for MsgWire) become elided JSON strings and long
 // descriptions are cut, while `name`/`type` survive untouched. Chat-completions
 // nests the payload under `function`.
 function compactToolEntry(tool: unknown): boolean {

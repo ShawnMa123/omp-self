@@ -3108,41 +3108,8 @@ export declare function encodeSixelAsync(bytes: Uint8Array, targetWidthPx: numbe
 export declare enum Encoding {
   /** GPT-4o / o1 / GPT-5 (default). */
   O200kBase = 'O200kBase',
-  /** GPT-3.5 / GPT-4 / older. */
+  /** Standard BPE encoding. */
   Cl100kBase = 'Cl100kBase',
-  /** Claude 3 … Opus 4.6 (ctok v3 reconstruction). */
-  ClaudeV3 = 'ClaudeV3',
-  /** Claude Opus 4.7–4.9 (ctok v4.7 reconstruction). */
-  ClaudeV47 = 'ClaudeV47',
-  /** Claude Opus 5+ (ctok v5 reconstruction). */
-  ClaudeV5 = 'ClaudeV5',
-  /** Claude Sonnet/Fable 5+ (live-measured non-opus v5 frame). */
-  ClaudeV5Sonnet = 'ClaudeV5Sonnet',
-  /** Qwen 3.5 / 3.6 / 3.8 (248k vocabulary). */
-  Qwen3 = 'Qwen3',
-  /** `DeepSeek` V3 … V4 (identical base BPE). */
-  DeepSeekV3 = 'DeepSeekV3',
-  /** Kimi K2 … K3. */
-  KimiK2 = 'KimiK2',
-  /** GLM-5.x exact; GLM-4.x near-exact. */
-  Glm5 = 'Glm5',
-  /** Qwen 2 / 2.5 / 3.0 and Xiaomi `MiMo` (151k vocabulary). */
-  Qwen2 = 'Qwen2',
-  /** `MiniMax` Text-01 … M3.x. */
-  MiniMax = 'MiniMax',
-  /** Llama 4 and Meta's Muse Spark, Wonder, Ember and Glimmer. */
-  Llama4 = 'Llama4',
-  /** Gemma 3 `SentencePiece` (supported Gemini 2.x and 3.0 models). */
-  Gemma3 = 'Gemma3',
-  /** Gemma 4 E4B (supported Gemini 3.1 and 3.5 models, not Gemini 4). */
-  Gemma4 = 'Gemma4',
-  /**
-   * Gemini 4 Argon / Hydrogen / Carbon / Neon, approximate: reconstructed
-   * from billed counts, not Google's tokenizer.
-   */
-  Gemini4 = 'Gemini4',
-  /** `TypeSafe` Jev 1.13 judgment `state` (request frame excluded). */
-  Jev = 'Jev',
 }
 
 /**
@@ -5088,7 +5055,7 @@ export interface ReplayPlan {
   outputFloor?: number
   /**
    * The turn keeps the signatures of tool calls it abandoned (the latest
-   * turn on the Claude API); otherwise they do not make it signed.
+   * turn on the AltCli API); otherwise they do not make it signed.
    */
   keepsAbandonedSignatures: boolean
 }

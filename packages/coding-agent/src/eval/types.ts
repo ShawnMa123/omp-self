@@ -41,7 +41,7 @@ export function evalImageMetadata(value: unknown): Pick<ImageContent, "detail" |
 	}
 	if (typeof value.url === "string") metadata.url = value.url;
 	const file = value.providerFile;
-	if (isRecord(file) && (file.provider === "openai" || file.provider === "anthropic" || file.provider === "google")) {
+	if (isRecord(file) && (file.provider === "wireapi" || file.provider === "msgwire" || file.provider === "google")) {
 		metadata.providerFile = { provider: file.provider };
 		if (typeof file.id === "string") metadata.providerFile.id = file.id;
 		if (typeof file.uri === "string") metadata.providerFile.uri = file.uri;

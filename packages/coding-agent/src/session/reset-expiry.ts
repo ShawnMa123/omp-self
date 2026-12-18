@@ -17,13 +17,13 @@ import type { Settings } from "../config/settings";
 import { formatActiveAccountLabel, usageReportIdentity } from "../slash-commands/helpers/active-oauth-account";
 import { providerDisplayName } from "@oh-my-pi/pi-catalog/compat/auth";
 import {
-	type ClaudeResetAction,
-	type ClaudeResetSkip,
-	claudeCoveredLimits,
-	claudeResetWindow,
-	fullestClaudeLimit,
-	planClaudeResetRedemptions,
-} from "./claude-auto-reset";
+	type AltCliResetAction,
+	type AltCliResetSkip,
+	altcliCoveredLimits,
+	altcliResetWindow,
+	fullestAltCliLimit,
+	planAltCliResetRedemptions,
+} from "./altcli-auto-reset";
 import {
 	type CodexResetAction,
 	type CodexResetSkip,
@@ -37,7 +37,7 @@ import {
 	SALVAGE_MIN_USED_FRACTION,
 } from "./codex-auto-reset";
 import {
-	cfgClaudeResets,
+	cfgAltCliResets,
 	cfgCodexResets,
 	cfgCodexResetsExpirySalvage,
 	type ResetAutoRedeemMode,
@@ -54,7 +54,7 @@ const NOTICE_LABEL_MAX = 80;
 
 /** Saved resets close to expiry on an account whose fullest chat window is worth restoring. */
 export interface ResetExpiryWarning {
-	provider: "openai-codex" | "anthropic";
+	provider: "wireapi-codex" | "msgwire";
 	/** `soon`: the soonest reset expires within 7 days; `imminent`: within 24 hours. */
 	tier: "soon" | "imminent";
 	/** Banked resets that expire within the tier's horizon, usable now or not. */
@@ -78,7 +78,7 @@ export interface ResetExpiryWarning {
  */
 export function classifyResetExpiry(report: UsageReport, nowMs: number): ResetExpiryWarning | undefined {
 	const provider = report.provider;
-	if (provider !== "openai-codex" && provider !== "anthropic") return undefined;
+	if (provider !== "wireapi-codex" && provider !== "msgwire") return undefined;
 	const credits: { credit: UsageResetCreditDetail; expiresAtMs: number }[] = [];
 	for (const credit of report.resetCredits?.credits ?? []) {
 		const expiresAtMs = bankedResetCreditExpiryMs(credit);
@@ -87,16 +87,16 @@ export function classifyResetExpiry(report: UsageReport, nowMs: number): ResetEx
 	if (credits.length === 0) return undefined;
 	credits.sort((a, b) => a.expiresAtMs - b.expiresAtMs);
 
-	// Codex measures one account-wide chat window; each Claude grant clears its own windows,
-	// so only Claude grants whose covered windows are worth restoring warn and count.
-	const codexWindow = provider === "openai-codex" ? fullestCodexChatWindow(report) : undefined;
+	// Codex measures one account-wide chat window; each AltCli grant clears its own windows,
+	// so only AltCli grants whose covered windows are worth restoring warn and count.
+	const codexWindow = provider === "wireapi-codex" ? fullestCodexChatWindow(report) : undefined;
 	const worth = (credit: UsageResetCreditDetail): { limit: UsageLimit; usedFraction: number } | undefined => {
-		if (provider === "openai-codex") {
+		if (provider === "wireapi-codex") {
 			return codexWindow?.usedFraction !== undefined && codexWindow.usedFraction >= SALVAGE_MIN_USED_FRACTION
 				? { limit: codexWindow.limit, usedFraction: codexWindow.usedFraction }
 				: undefined;
 		}
-		const covered = fullestClaudeLimit(claudeCoveredLimits(report.limits, credit), credit);
+		const covered = fullestAltCliLimit(altcliCoveredLimits(report.limits, credit), credit);
 		return covered && covered.used >= SALVAGE_MIN_USED_FRACTION
 			? { limit: covered.limit, usedFraction: covered.used }
 			: undefined;
@@ -117,7 +117,7 @@ export function classifyResetExpiry(report: UsageReport, nowMs: number): ResetEx
 	const tier = remainingMs <= IMMINENT_MS ? "imminent" : "soon";
 	const horizonMs = tier === "imminent" ? IMMINENT_MS : SOON_MS;
 	const windowOf = (credit: UsageResetCreditDetail, limit: UsageLimit): ResetWindow | undefined =>
-		provider === "openai-codex" ? codexWindow?.window : claudeResetWindow(credit, [limit.id]);
+		provider === "wireapi-codex" ? codexWindow?.window : altcliResetWindow(credit, [limit.id]);
 	const window = windowOf(warned.credit, fullest.limit);
 	// Count only resets the warned one's setting decides, so the count and the verdict agree.
 	let count = 0;
@@ -139,7 +139,7 @@ export function classifyResetExpiry(report: UsageReport, nowMs: number): ResetEx
 
 /**
  * Whether `/usage reset` would spend this grant now: the account must be eligible with a
- * redeemable count, the grant itself available, and for Claude the provider must have
+ * redeemable count, the grant itself available, and for AltCli the provider must have
  * selected this very grant (the reset command only spends the server-selected one).
  */
 function spendableNow(
@@ -150,7 +150,7 @@ function spendableNow(
 	if (!inventory || inventory.eligible === false) return false;
 	if ((inventory.redeemableCount ?? inventory.availableCount) <= 0) return false;
 	if ((credit.status ?? "available") !== "available" || credit.usable === false) return false;
-	return provider !== "anthropic" || (inventory.nextCreditId !== undefined && inventory.nextCreditId === credit.id);
+	return provider !== "msgwire" || (inventory.nextCreditId !== undefined && inventory.nextCreditId === credit.id);
 }
 
 /**
@@ -174,7 +174,7 @@ export function resetSpendVerdict(
 	settings: Settings,
 	nowMs: number,
 ): ResetSpendVerdict {
-	const salvageDisabled = warning.provider === "openai-codex" && !cfgCodexResetsExpirySalvage.get(settings);
+	const salvageDisabled = warning.provider === "wireapi-codex" && !cfgCodexResetsExpirySalvage.get(settings);
 	const mode = salvageDisabled ? false : resetWindowMode(resetWindowModes(warning.provider, settings), warning.window);
 	const kind = mode === false || mode === "no" ? "off" : mode === "unset" ? "ask" : "auto";
 	const windows: readonly ResetWindow[] = warning.window ? [warning.window] : ["5h", "weekly"];
@@ -200,8 +200,8 @@ function planAsLastChance(
 	settings: Settings,
 	nowMs: number,
 ): {
-	actions: readonly (CodexResetAction | ClaudeResetAction)[];
-	skipped: readonly (CodexResetSkip | ClaudeResetSkip)[];
+	actions: readonly (CodexResetAction | AltCliResetAction)[];
+	skipped: readonly (CodexResetSkip | AltCliResetSkip)[];
 } {
 	const shiftMs = warning.expiresAtMs - (nowMs + IMMINENT_RESET_EXPIRY_MS);
 	const credits = (report.resetCredits?.credits ?? []).map(credit => {
@@ -219,7 +219,7 @@ function planAsLastChance(
 	};
 	// The planners key accounts by credential id, which none of their rules read.
 	const credentialId = 0;
-	if (warning.provider === "openai-codex") {
+	if (warning.provider === "wireapi-codex") {
 		return planCodexResetRedemptions({
 			nowMs,
 			trigger: "sweep",
@@ -235,12 +235,12 @@ function planAsLastChance(
 		});
 	}
 	const text = (value: unknown) => (typeof value === "string" ? value : undefined);
-	return planClaudeResetRedemptions({
+	return planAltCliResetRedemptions({
 		nowMs,
 		trigger: "sweep",
 		provider: "",
 		modelId: "",
-		settings: resetPlanSettings({ "5h": "yes", weekly: "yes", fable: "yes" }, cfgClaudeResets.get(settings)),
+		settings: resetPlanSettings({ "5h": "yes", weekly: "yes", fable: "yes" }, cfgAltCliResets.get(settings)),
 		reports: [lastChance],
 		statuses: [
 			{

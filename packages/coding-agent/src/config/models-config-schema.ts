@@ -1,7 +1,7 @@
 import { getModelsConfigSchemaBundle } from "./models-config-schema-bundle";
 
 export const {
-	OpenAICompatSchema,
+	WireApiCompatSchema,
 	ModelOverrideSchema,
 	ProviderDiscoverySchema,
 	ProviderAuthSchema,

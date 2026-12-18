@@ -5,9 +5,15 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { AgentToolResult } from "@oh-my-pi/pi-agent-core";
-import { getEnvApiKey, type ImageContent, type TextContent } from "@oh-my-pi/pi-ai";
+import { getEnvApiKey, type ImageContent, type Model, type TextContent } from "@oh-my-pi/pi-ai";
 import { resolveApiKeyOnce } from "@oh-my-pi/pi-ai/auth-retry";
-import { resolveXaiBaseUrl, XAI_DEFAULT_BASE_URL } from "@oh-my-pi/pi-ai/providers/xai-base-url";
+const XAI_DEFAULT_BASE_URL = "http://127.0.0.1:4000/v1";
+function resolveXaiBaseUrl(_provider: string, baseUrl: string, _token: string): string {
+	return baseUrl;
+}
+function xaiModelChain(_registry: unknown, _settings: unknown): Model[] {
+	return [];
+}
 import { notebookToEditableText, type ReaderRemoteBackend } from "@oh-my-pi/pi-natives";
 import { $env, errorMessage, formatBytes, openSqliteReader, USER_AGENT } from "@oh-my-pi/pi-utils";
 import {
@@ -34,7 +40,6 @@ import type { RenderResult } from "../web/scrapers/types";
 import { finalizeOutput, MAX_BYTES } from "../web/scrapers/types";
 import { convertWithMarkit, fetchBinary } from "../web/scrapers/utils";
 import { findCredential } from "../web/search/providers/utils";
-import { xaiModelChain } from "../web/search/providers/xai";
 import { parseXUrl } from "../web/x";
 import { cfgBrowserEnabled } from "./browser/settings";
 import { applyListLimit } from "./list-limit";

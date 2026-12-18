@@ -55,14 +55,14 @@ export function mergeAuthHeaderSources(
 /**
  * Decide whether a custom-yaml model should force OAuth-style request shaping.
  * - Explicit `auth: oauth` → force on.
- *   endpoints are typically Claude-Code-style proxies (e.g. CLIProxyAPI) that expect
+ *   endpoints are typically AltCli-Code-style proxies (e.g. CLIProxyAPI) that expect
  *   the cloaked request shape regardless of how the proxy itself is authenticated.
  * - Otherwise → unset.
  */
 function resolveCustomModelIsOAuth(api: Api, providerAuth: ProviderAuthMode | undefined): boolean | undefined {
 	if (providerAuth === "oauth") return true;
 	if (providerAuth !== undefined) return undefined;
-	if (api === "anthropic-messages") return true;
+	if (api === "msgwire-messages") return true;
 	return undefined;
 }
 

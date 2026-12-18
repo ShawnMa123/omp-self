@@ -1,4 +1,4 @@
-/** Custom OpenAI-compatible remote compaction endpoint helpers (`compaction.remoteEndpoint`). */
+/** Custom WireApi-compatible remote compaction endpoint helpers (`compaction.remoteEndpoint`). */
 
 import type { CompactionSettings as EngineCompactionSettings } from "@oh-my-pi/pi-agent-core/compaction";
 

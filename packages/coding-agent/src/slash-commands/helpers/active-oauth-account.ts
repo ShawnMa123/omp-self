@@ -5,7 +5,7 @@ import { sanitizeText } from "@oh-my-pi/pi-utils";
 
 /** Codex's orgName is the login-time plan, not a workspace name. */
 export function codexUsagePlan(report: UsageReport): string | undefined {
-	if (report.provider !== "openai-codex") return undefined;
+	if (report.provider !== "wireapi-codex") return undefined;
 	const plan = report.metadata?.planType;
 	if (typeof plan !== "string" || !plan.trim()) return undefined;
 	return sanitizeText(plan.trim().replace(/[\r\n\t]+/g, " "));
@@ -89,7 +89,7 @@ export function sessionActiveAccount(
 /**
  * Session marker label for an active OAuth identity: the base identifier
  * (email → accountId → projectId) suffixed with the organization when present
- * and distinct. Same-email Anthropic multi-org accounts share the base, so the
+ * and distinct. Same-email MsgWire multi-org accounts share the base, so the
  * org suffix is the only field that tells the session's quota pool apart.
  * Codex usage labels instead use live report metadata via formatCodexUsageReportLabel.
  * Returns `undefined` when no identifier is recoverable.

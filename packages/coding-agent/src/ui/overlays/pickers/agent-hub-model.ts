@@ -90,7 +90,7 @@ export interface HubModel {
 	readonly fallback: boolean;
 	/**
 	 * The model that served the last turn, when {@link text} is an explicit pick that has not
-	 * answered yet (`gpt-5.6-sol (was claude-sonnet-5)`).
+	 * answered yet (`gpt-5.6-sol (was altcli-sonnet-5)`).
 	 */
 	readonly was?: string;
 }

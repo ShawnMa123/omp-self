@@ -1,0 +1,8 @@
+auth "gateway" {
+	name "Gateway"
+	login "api-key" {
+		auth-url "http://127.0.0.1:4000/v1"
+		instructions "Configure KCODE_BASE_URL (default http://127.0.0.1:4000/v1) and paste your gateway API key"
+		prompt "Paste your gateway API key" placeholder="sk-..."
+	}
+}

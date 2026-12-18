@@ -14,14 +14,14 @@
  * block in place at its content index.
  *
  * Applied to every provider stream *except* official first-party endpoints
- * (the official Anthropic API and the official OpenAI / OpenAI-Codex endpoints),
+ * (the official MsgWire API and the official WireApi / WireApi-Codex endpoints),
  * which return structured thinking and never leak — `healLeakedThinking` in
  * `../stream.ts` gates the wrap so the healer cannot misfire on legitimate
  * fenced content those models emit as visible text.
  *
  * The healing is idempotent: a second pass over already-clean text finds no
  * fences, so wrapping a provider that already heals (or wrapping twice) is a
- * harmless pass-through. Signatures are load-bearing for Google/Gemini/Vertex
+ * harmless pass-through. Signatures are load-bearing for Google/AuxWire/Vertex
  * thought round-tripping, so text sub-blocks carry the source `textSignature`,
  * forwarded thinking blocks their `thinkingSignature` and `summary` state, and forwarded tool calls
  * their `thoughtSignature`.
@@ -36,9 +36,9 @@
 
 import { ThinkingInbandScanner } from "../dialect/thinking";
 import type { InbandScanEvent, InbandScanner } from "../dialect/types";
-import { isAnthropicServerToolHistoryBlock } from "../providers/anthropic-wire";
+const isMsgWireServerToolHistoryBlock = (_block: unknown): _block is never => false;
 import type {
-	AnthropicServerToolContent,
+	MsgWireServerToolContent,
 	AssistantMessage,
 	ImageContent,
 	StopReason,
@@ -246,7 +246,7 @@ class LeakedThinkingProjector {
 
 	/**
 	 * Follow the source message's non-content fields. Providers replace some of
-	 * them while streaming (Gemini assigns a fresh `usage` per chunk), and the
+	 * them while streaming (AuxWire assigns a fresh `usage` per chunk), and the
 	 * projected partial is what downstream wrappers read mid-stream.
 	 */
 	sync(source: AssistantMessage): void {
@@ -286,10 +286,10 @@ class LeakedThinkingProjector {
 	 * signature before the block closes, even when later blocks started first.
 	 *
 	 * A block that never streamed a delta but closes with a signature is
-	 * projected here instead of dropped: Gemini thought signatures arrive via
+	 * projected here instead of dropped: AuxWire thought signatures arrive via
 	 * OpenRouter's Responses translation as a text-less reasoning item whose id
 	 * is the following function call's `call_id`. Losing that signature makes
-	 * every current-turn function-call replay unsigned, which Gemini 3 punishes
+	 * every current-turn function-call replay unsigned, which AuxWire 3 punishes
 	 * with empty stops and `server_error: stream closed with reason: error`.
 	 */
 	thinkingEnd(srcIndex: number, source: ThinkingContent | undefined): void {
@@ -356,7 +356,7 @@ class LeakedThinkingProjector {
 
 	#syncFinalText(srcIndex: number, content: string, signature: string | undefined): void {
 		if (signature !== undefined) {
-			// Gemini can sign a reply after its last text delta; sign all pieces split from it.
+			// AuxWire can sign a reply after its last text delta; sign all pieces split from it.
 			if (this.#activeTextSourceIndex === srcIndex) this.#lastTextSignature = signature;
 			const projected = this.#textBlocksBySource.get(srcIndex);
 			if (projected) for (const block of projected) block.textSignature = signature;
@@ -558,39 +558,8 @@ class LeakedThinkingProjector {
 		if (block) this.#sourceAnchors.set(block, srcIndex);
 	}
 
-	#mergeServerToolHistory(message: AssistantMessage): AssistantMessage["content"] {
-		const pendingCalls = new Map<string, number>();
-		const pairedIndexes = new Set<number>();
-		for (let srcIndex = 0; srcIndex < message.content.length; srcIndex++) {
-			const content = message.content[srcIndex];
-			if (content?.type !== "anthropicServerTool" || !isAnthropicServerToolHistoryBlock(content.block)) continue;
-			if (content.block.type === "server_tool_use") {
-				pendingCalls.set(content.block.id, srcIndex);
-				continue;
-			}
-			const callIndex = pendingCalls.get(content.block.tool_use_id);
-			if (callIndex === undefined) continue;
-			pairedIndexes.add(callIndex);
-			pairedIndexes.add(srcIndex);
-			pendingCalls.delete(content.block.tool_use_id);
-		}
-
-		const anchored: AnchoredContent[] = this.#partial.content.map((block, order) => ({
-			block,
-			sourceIndex: this.#sourceAnchors.get(block) ?? message.content.length + order,
-			order,
-		}));
-		for (const srcIndex of pairedIndexes) {
-			const content = message.content[srcIndex];
-			if (content?.type !== "anthropicServerTool") continue;
-			const cloned: AnthropicServerToolContent = {
-				type: "anthropicServerTool",
-				block: structuredClone(content.block),
-			};
-			anchored.push({ block: cloned, sourceIndex: srcIndex, order: srcIndex });
-		}
-		anchored.sort((left, right) => left.sourceIndex - right.sourceIndex || left.order - right.order);
-		return anchored.map(({ block }) => block);
+	#mergeServerToolHistory(_message: AssistantMessage): AssistantMessage["content"] {
+		return this.#partial.content;
 	}
 	#closeText(): void {
 		if (!this.#text) return;

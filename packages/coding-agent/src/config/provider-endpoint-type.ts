@@ -73,7 +73,7 @@ export function resolveProviderEndpointType(
 /**
  * The base URL to fingerprint a provider's endpoint type at, or `undefined`
  * when it may not be detected: only a custom (non-catalog) provider serving
- * OpenAI chat completions over http(s) whose config, discovery and name imply
+ * WireApi chat completions over http(s) whose config, discovery and name imply
  * no type is probed.
  */
 export function endpointTypeProbeBaseUrl(
@@ -82,11 +82,11 @@ export function endpointTypeProbeBaseUrl(
 ): string | undefined {
 	const { baseUrl } = config;
 	if (!baseUrl || !/^https?:\/\//i.test(baseUrl)) return undefined;
-	if (providerEntry(provider) !== undefined || resolveProviderApi(config) !== "openai-completions") return undefined;
+	if (providerEntry(provider) !== undefined || resolveProviderApi(config) !== "wireapi-completions") return undefined;
 	return resolveProviderEndpointType(provider, config) === undefined ? baseUrl : undefined;
 }
 
-/** Provider-level api; an explicit endpoint `type` defaults it to OpenAI chat completions. */
+/** Provider-level api; an explicit endpoint `type` defaults it to WireApi chat completions. */
 export function resolveProviderApi(config: { api?: Api; type?: string }): Api | undefined {
-	return config.api ?? (config.type ? "openai-completions" : undefined);
+	return config.api ?? (config.type ? "wireapi-completions" : undefined);
 }

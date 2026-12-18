@@ -18,7 +18,7 @@ function normalizeIdleTimeoutMs(value: string | undefined, fallback: number): nu
 /**
  * Returns the idle timeout used for provider streaming transports.
  *
- * `PI_OPENAI_STREAM_IDLE_TIMEOUT_MS` is accepted as a backward-compatible alias.
+ * `PI_WIREAPI_STREAM_IDLE_TIMEOUT_MS` is accepted as a backward-compatible alias.
  * Set `PI_STREAM_IDLE_TIMEOUT_MS=0` to disable the watchdog.
  *
  * Providers that legitimately stream much slower than the global default can pass
@@ -26,20 +26,20 @@ function normalizeIdleTimeoutMs(value: string | undefined, fallback: number): nu
  * Caller options still take precedence; env overrides still trump the fallback.
  */
 export function getStreamIdleTimeoutMs(fallbackMs: number = DEFAULT_STREAM_IDLE_TIMEOUT_MS): number | undefined {
-	return normalizeIdleTimeoutMs($env.PI_STREAM_IDLE_TIMEOUT_MS ?? $env.PI_OPENAI_STREAM_IDLE_TIMEOUT_MS, fallbackMs);
+	return normalizeIdleTimeoutMs($env.PI_STREAM_IDLE_TIMEOUT_MS ?? $env.PI_WIREAPI_STREAM_IDLE_TIMEOUT_MS, fallbackMs);
 }
 
 /**
- * Returns the idle timeout used for OpenAI-family streaming transports.
+ * Returns the idle timeout used for WireApi-family streaming transports.
  *
- * `PI_OPENAI_STREAM_IDLE_TIMEOUT_MS` takes precedence over the generic
- * `PI_STREAM_IDLE_TIMEOUT_MS` because some deployments tune OpenAI-compatible
- * backends separately from Anthropic/Gemini-style transports.
+ * `PI_WIREAPI_STREAM_IDLE_TIMEOUT_MS` takes precedence over the generic
+ * `PI_STREAM_IDLE_TIMEOUT_MS` because some deployments tune WireApi-compatible
+ * backends separately from MsgWire/AuxWire-style transports.
  *
- * Set `PI_OPENAI_STREAM_IDLE_TIMEOUT_MS=0` to disable the watchdog.
+ * Set `PI_WIREAPI_STREAM_IDLE_TIMEOUT_MS=0` to disable the watchdog.
  */
-export function getOpenAIStreamIdleTimeoutMs(fallbackMs: number = DEFAULT_STREAM_IDLE_TIMEOUT_MS): number | undefined {
-	return normalizeIdleTimeoutMs($env.PI_OPENAI_STREAM_IDLE_TIMEOUT_MS ?? $env.PI_STREAM_IDLE_TIMEOUT_MS, fallbackMs);
+export function getWireApiStreamIdleTimeoutMs(fallbackMs: number = DEFAULT_STREAM_IDLE_TIMEOUT_MS): number | undefined {
+	return normalizeIdleTimeoutMs($env.PI_WIREAPI_STREAM_IDLE_TIMEOUT_MS ?? $env.PI_STREAM_IDLE_TIMEOUT_MS, fallbackMs);
 }
 
 /**
@@ -63,13 +63,13 @@ export function getStreamFirstEventTimeoutMs(
 }
 
 /**
- * Returns the first-event timeout used for OpenAI-family streaming transports.
+ * Returns the first-event timeout used for WireApi-family streaming transports.
  *
- * Precedence: explicit `PI_OPENAI_STREAM_FIRST_EVENT_TIMEOUT_MS` (including a
+ * Precedence: explicit `PI_WIREAPI_STREAM_FIRST_EVENT_TIMEOUT_MS` (including a
  * `"0"` disable) wins outright. Otherwise the resolved idle (caller-supplied
  * `idleTimeoutMs` — which itself already encompasses per-call
- * `streamIdleTimeoutMs` or `PI_OPENAI_STREAM_IDLE_TIMEOUT_MS` resolved
- * upstream) floors the first-event budget so slow OpenAI-compatible servers
+ * `streamIdleTimeoutMs` or `PI_WIREAPI_STREAM_IDLE_TIMEOUT_MS` resolved
+ * upstream) floors the first-event budget so slow WireApi-compatible servers
  * are not undercut by a shorter `PI_STREAM_FIRST_EVENT_TIMEOUT_MS` or the
  * global default during prompt processing. A zero per-provider fallback
  * disables the first-event watchdog unless an environment override is set.
@@ -77,13 +77,13 @@ export function getStreamFirstEventTimeoutMs(
  * Returns `0` when an explicit env knob or per-provider fallback disables the
  * watchdog, preserving the sentinel through iterator timeout resolution.
  */
-export function getOpenAIStreamFirstEventTimeoutMs(
+export function getWireApiStreamFirstEventTimeoutMs(
 	idleTimeoutMs?: number,
 	fallbackMs: number = DEFAULT_STREAM_FIRST_EVENT_TIMEOUT_MS,
 ): number | undefined {
-	const openAIFirstEventRaw = $env.PI_OPENAI_STREAM_FIRST_EVENT_TIMEOUT_MS;
-	if (openAIFirstEventRaw !== undefined) {
-		return normalizeIdleTimeoutMs(openAIFirstEventRaw, fallbackMs) ?? 0;
+	const wireApiFirstEventRaw = $env.PI_WIREAPI_STREAM_FIRST_EVENT_TIMEOUT_MS;
+	if (wireApiFirstEventRaw !== undefined) {
+		return normalizeIdleTimeoutMs(wireApiFirstEventRaw, fallbackMs) ?? 0;
 	}
 	const base = normalizeIdleTimeoutMs($env.PI_STREAM_FIRST_EVENT_TIMEOUT_MS, fallbackMs);
 	if (base === undefined || base <= 0) return 0;
@@ -480,7 +480,7 @@ export interface TerminalGraceIteratorOptions {
  * Yields items from an async iterable until the consumer marks the stream
  * logically finished AND the source stays silent past a short grace window.
  *
- * Misbehaving OpenAI-compatible servers deliver the terminal chunk but never
+ * Misbehaving WireApi-compatible servers deliver the terminal chunk but never
  * send `[DONE]` nor close the connection; without this guard the consumer
  * hangs on `iterator.next()` until the idle watchdog converts an
  * already-successful turn into a timeout error. Grace expiry is a clean end

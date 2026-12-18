@@ -4,7 +4,7 @@ import { createRequestDebugSession, isRequestDebugEnabled, type RequestDebugResp
 import { notifyRawSseEvent } from "../utils/sse-debug";
 import {
 	extractWebSocketHandshakeHeaders,
-	isOpenAIResponsesProgressEvent,
+	isResponsesWireProgressEvent,
 	toWebSocketHeaders,
 } from "../utils/websocket";
 
@@ -77,7 +77,7 @@ const InspectableSocket = require("ws") as new (
 ) => UpgradeInspectableWebSocket;
 
 export function isResponsesWebSocketProgressEvent(event: unknown): boolean {
-	if (isOpenAIResponsesProgressEvent(event)) return true;
+	if (isResponsesWireProgressEvent(event)) return true;
 	return typeof event === "object" && event !== null && "type" in event && event.type === "response.done";
 }
 

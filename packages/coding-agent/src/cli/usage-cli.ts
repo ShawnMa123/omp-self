@@ -8,7 +8,6 @@
  * always covers the full credential pool.
  */
 import {
-	ANTHROPIC_OAUTH_GRANT_TTL_MS,
 	type AuthAccountPolicy,
 	type AuthStorage,
 	type DisabledCredentialSummary,
@@ -27,6 +26,7 @@ import {
 import { AuthBrokerClient } from "@oh-my-pi/pi-ai/auth-broker";
 import { AuthBrokerError } from "@oh-my-pi/pi-ai/error";
 import { OAUTH_ORG_POLICY_BLOCK_SCOPE } from "@oh-my-pi/pi-ai/auth-storage";
+const MSGWIRE_OAUTH_GRANT_TTL_MS = 3_600_000;
 import type { ClientUsageClientSummary } from "@oh-my-pi/pi-ai/usage";
 import { providerDisplayName } from "@oh-my-pi/pi-catalog/compat/auth";
 import { peakBuckets, sparkline } from "@oh-my-pi/pi-tui/term/painters/chart";
@@ -56,7 +56,7 @@ import {
 	summarizeUsageResetCredits,
 	usageUnavailable,
 } from "../session/usage-display";
-import { reportMatchesStatus } from "../session/claude-auto-reset";
+import { reportMatchesStatus } from "../session/altcli-auto-reset";
 import {
 	classifyResetExpiry,
 	type ResetExpiryWarning,
@@ -360,7 +360,7 @@ function formatReportIdentity(
 	redaction?: Map<string, string>,
 ): string {
 	const label = reportAccountLabel(report, index);
-	if (report.provider === "openai-codex") return formatQualifiedIdentity(report, peers, label, redaction);
+	if (report.provider === "wireapi-codex") return formatQualifiedIdentity(report, peers, label, redaction);
 	let identity = chalk.bold(redaction?.get(label) ?? label);
 	const metaOrgName = report.metadata?.orgName;
 	const metaOrgId = report.metadata?.orgId;
@@ -508,18 +508,18 @@ export interface ProviderWindowStat {
 
 /**
  * Meter identity for a limit that holds its own quota pool inside a window. A model-scoped
- * allowance is a separate pool from the umbrella window it caps - `claude.ts` marks the Fable
+ * allowance is a separate pool from the umbrella window it caps - `altcli.ts` marks the Fable
  * weekly cap `tier` without `shared` precisely so it cannot gate Opus or Sonnet requests - and
  * reporting it separately keeps a spent scoped cap visible next to the umbrella remainder.
- * Only Anthropic and Codex use `tier` for such a pool; other providers (Copilot, Devin, Muse Code)
+ * Only MsgWire and Codex use `tier` for such a pool; other providers (Copilot, Devin, Muse Code)
  * put the subscription plan there, which must not split one window per plan. Codex meters that
  * carry no tier fall back to the limit-id slug.
  */
 function meterForLimit(report: UsageReport, limit: UsageLimit): string | undefined {
-	if (report.provider !== "anthropic" && report.provider !== "openai-codex") return undefined;
+	if (report.provider !== "msgwire" && report.provider !== "wireapi-codex") return undefined;
 	const tier = limit.scope.tier?.trim().toLowerCase();
 	if (tier) return tier;
-	if (report.provider !== "openai-codex") return undefined;
+	if (report.provider !== "wireapi-codex") return undefined;
 	const slug = limit.id.toLowerCase().split(":")[1];
 	return slug && slug !== "primary" && slug !== "secondary" ? slug : "chat";
 }
@@ -579,7 +579,7 @@ const RELOGIN_WARN_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Re-login deadline line for providers whose OAuth grants expire a fixed
- * period after the interactive login (today: Anthropic). The grant ends when
+ * period after the interactive login (today: MsgWire). The grant ends when
  * the server said at login, else ~30 days after it regardless of refresh
  * rotation. The current access token keeps working past the grant's end, so
  * whichever lasts longer sets the deadline — for a long-lived login, the
@@ -592,11 +592,11 @@ function formatReloginDeadline(
 	nowMs: number,
 	redaction?: Map<string, string>,
 ): string | undefined {
-	if (account.provider !== "anthropic" || account.type !== "oauth") return undefined;
+	if (account.provider !== "msgwire" || account.type !== "oauth") return undefined;
 	const stated = account.refreshExpires !== undefined;
 	const grantEnd =
 		account.refreshExpires ??
-		(account.authorizedAt ? account.authorizedAt + ANTHROPIC_OAUTH_GRANT_TTL_MS : undefined);
+		(account.authorizedAt ? account.authorizedAt + MSGWIRE_OAUTH_GRANT_TTL_MS : undefined);
 	if (grantEnd === undefined) return undefined;
 	const deadline = Math.max(grantEnd, account.expires ?? 0);
 	const tokenBound = deadline > grantEnd;
@@ -608,14 +608,14 @@ function formatReloginDeadline(
 			? "access token expired"
 			: stated
 				? "refresh token expired"
-				: "grant is past Anthropic's ~30d lifetime";
+				: "grant is past MsgWire's ~30d lifetime";
 		return `  ${chalk.red(`${currentTheme().symbols.symbol("status.warning")} ${label} — ${reason}; re-login now`)}`;
 	}
 	const reason = tokenBound
 		? "access token expires"
 		: stated
 			? "refresh token expires"
-			: "Anthropic expires OAuth grants ~30d after login";
+			: "MsgWire expires OAuth grants ~30d after login";
 	return `  ${chalk.yellow(`${currentTheme().symbols.symbol("status.warning")} ${label} — re-login within ${formatDuration(remaining)} (${reason})`)}`;
 }
 
@@ -745,7 +745,7 @@ function computePolicyDiagnostics(
 	const reservePct = Math.max(0, Math.min(100, configuredReservePct ?? options.globalReservePct));
 	// `omp usage` has no model/session context, so report the conservative
 	// account-wide state from the most-consumed account-wide window. Rows
-	// outside those windows (a Claude Fable or Opus weekly counter) gate only
+	// outside those windows (a AltCli Fable or Opus weekly counter) gate only
 	// their own models in AuthStorage, so they are listed separately instead.
 	// A `sharedGroup` row is one subpool's quota and a shared row naming a
 	// `modelId` is one model's meter (Codex Spark), not account-wide windows;
@@ -1155,7 +1155,7 @@ export function formatUsageHistory(
 			`${chalk.bold.cyan(providerDisplayName(provider))} ${chalk.dim(`— ${accounts.size} ${accounts.size === 1 ? "account" : "accounts"}`)}`,
 		);
 		const sortedAccounts = [...accounts.values()].sort((a, b) => a.label.localeCompare(b.label));
-		const reports = provider === "openai-codex" ? sortedAccounts.map(historyIdentityReport) : undefined;
+		const reports = provider === "wireapi-codex" ? sortedAccounts.map(historyIdentityReport) : undefined;
 		for (const [index, account] of sortedAccounts.entries()) {
 			const identity = reports
 				? formatQualifiedIdentity(reports[index], reports, account.label, redaction)
@@ -1480,7 +1480,7 @@ function identityTextMasker(redaction: Map<string, string>): (text: string) => s
 
 /**
  * `omp usage reset [<provider>/<credential id>]`: list every stored Codex and
- * Claude account's saved resets, or spend one on the named account. Both run in
+ * AltCli account's saved resets, or spend one on the named account. Both run in
  * this process with the store's tokens, so a broker client works like the host.
  */
 async function runUsageResetCommand(
@@ -1488,7 +1488,7 @@ async function runUsageResetCommand(
 	settings: Settings,
 	authStorage: AuthStorage,
 ): Promise<void> {
-	let providers = ["openai-codex", "anthropic"];
+	let providers = ["wireapi-codex", "msgwire"];
 	if (cmd.target) {
 		const target = parseResetUsageTarget(cmd.target, RESET_COMMAND);
 		if ("error" in target) {
@@ -1506,7 +1506,7 @@ async function runUsageResetCommand(
 		const provider = normalizeResetProvider(cmd.provider);
 		if (!provider) {
 			failUsageReset(
-				"Saved resets exist only for Codex and Claude accounts. Use --provider openai-codex or anthropic.",
+				"Saved resets exist only for Codex and AltCli accounts. Use --provider wireapi-codex or msgwire.",
 			);
 			return;
 		}
@@ -1514,7 +1514,7 @@ async function runUsageResetCommand(
 	}
 	const modelRegistry = await loadUsageSources(cmd, settings, authStorage);
 	const baseUrlResolver = (provider: string) => modelRegistry.getProviderBaseUrl(provider);
-	// Codex's listing requests carry no timeout of their own (Claude's discovery
+	// Codex's listing requests carry no timeout of their own (AltCli's discovery
 	// bounds each request), so a stalled endpoint cannot hang a script.
 	const statuses = (
 		await Promise.all(
@@ -1522,7 +1522,7 @@ async function runUsageResetCommand(
 				authStorage.resets.list({
 					provider,
 					baseUrlResolver,
-					signal: provider === "openai-codex" ? AbortSignal.timeout(10_000) : undefined,
+					signal: provider === "wireapi-codex" ? AbortSignal.timeout(10_000) : undefined,
 				}),
 			),
 		)
@@ -1622,7 +1622,7 @@ async function runUsageResetCommand(
 		resetLockPath(lockKey),
 		async marker => marker,
 		async markedRedeem => {
-			if (provider === "openai-codex") {
+			if (provider === "wireapi-codex") {
 				const live = await authStorage.resets.list({
 					provider,
 					baseUrlResolver,
@@ -1822,7 +1822,7 @@ export async function runUsageCommand(cmd: UsageCommandArgs): Promise<void> {
 			cmd.provider,
 		);
 		// Tombstones ride alongside the live pool so an auto-disabled account
-		// (e.g. an expired Anthropic grant) is loudly visible instead of just
+		// (e.g. an expired MsgWire grant) is loudly visible instead of just
 		// missing. Best-effort: a broker predating the endpoint yields [].
 		let disabled: DisabledCredentialSummary[] = [];
 		try {

@@ -222,7 +222,7 @@ export const tinyModelsHelp = {
 export const tokenHelp = { description: "Get the API key or OAuth token for a provider" } satisfies CommandMetadata;
 
 export const toksHelp = {
-	description: "Count a file or text with every embedded offline tokenizer (OpenAI, Claude, Qwen, …)",
+	description: "Count a file or text with every embedded offline tokenizer (WireApi, AltCli, Qwen, …)",
 } satisfies CommandMetadata;
 
 export const ttsrHelp = {

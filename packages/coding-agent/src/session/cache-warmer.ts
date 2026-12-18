@@ -22,14 +22,14 @@
  * for prompts past the bridge-compaction threshold, compacting the history
  * before the entry expires and re-writing only the compacted context. The
  * idle phase keeps a fixed continuation probability and a 30-minute window,
- * so an entry whose lifetime outlasts it (Anthropic's 1h tier) is only warmed
+ * so an entry whose lifetime outlasts it (MsgWire's 1h tier) is only warmed
  * while a run is active.
  *
  * A model is warmed only when the catalog declares its refresh: an undeclared
  * provider, an endpoint that refuses its pre-warm, and a request the refresh
  * cannot carry leave the entry to expire. A tier without a declared lifetime
  * (catalog or models.yml `promptCache`) is assumed to last five minutes. While
- * Anthropic's cache keepalive renews the entry's request (`cache_touch`), the
+ * MsgWire's cache keepalive renews the entry's request (`cache_touch`), the
  * entry lives at least until the renewal lapses and the warmer holds its own
  * refreshes off.
  */
@@ -43,10 +43,12 @@ import {
 	type SimpleStreamOptions,
 	type Usage,
 } from "@oh-my-pi/pi-ai";
-import { claudeCacheKeepaliveHeldUntil } from "@oh-my-pi/pi-ai/providers/anthropic-cache-keepalive";
+function altcliCacheKeepaliveHeldUntil(_key?: unknown, _arg2?: unknown): number | undefined {
+	return undefined;
+}
 import { type PromptCacheRefresh, promptCacheRefresh } from "@oh-my-pi/pi-catalog/compat/prompt-cache-refresh";
 import { calculateCost } from "@oh-my-pi/pi-catalog/models";
-import { isAnthropicOAuthToken } from "@oh-my-pi/pi-catalog/utils";
+import { isMsgWireOAuthToken } from "@oh-my-pi/pi-catalog/utils";
 import type { CacheWarmingDecisionEvent, CacheWarmingDecisionEventResult } from "../extensibility/shared-events";
 
 export type { CacheWarmingDecisionEvent, CacheWarmingDecisionEventResult };
@@ -151,7 +153,7 @@ export function getCacheWarmingDelayMs(ttlMs: number): number | undefined {
  */
 function supportsLongCacheRetention(model: Model<Api>): boolean {
 	const compat = model.compat;
-	if (model.api === "anthropic-messages") {
+	if (model.api === "msgwire-messages") {
 		return (
 			compat !== undefined && "supportsLongCacheRetention" in compat && compat.supportsLongCacheRetention === true
 		);
@@ -174,7 +176,7 @@ function supportsLongCacheRetention(model: Model<Api>): boolean {
 /**
  * Retention tier a request writes under, or undefined when caching is off.
  *
- * Mirrors the Anthropic provider's retention default (`getCacheControl`):
+ * Mirrors the MsgWire provider's retention default (`getCacheControl`):
  * OAuth subscriber seats write 1h entries where the model supports them.
  * `resolveCacheRetention` keeps an explicit option or `PI_CACHE_RETENTION`
  * ahead of that fallback.
@@ -184,7 +186,7 @@ export function resolvePromptCacheTier(
 	options: SimpleStreamOptions | undefined,
 	isOAuthToken = false,
 ): PromptCacheTier | undefined {
-	const longByDefault = isOAuthToken && model.api === "anthropic-messages" && supportsLongCacheRetention(model);
+	const longByDefault = isOAuthToken && model.api === "msgwire-messages" && supportsLongCacheRetention(model);
 	const retention = resolveCacheRetention(options?.cacheRetention, longByDefault ? "long" : "short");
 	if (retention === "none") return undefined;
 	return retention === "long" && !supportsLongCacheRetention(model) ? "short" : retention;
@@ -200,12 +202,10 @@ export function promptCacheTtlMs(model: Model<Api>, tier: PromptCacheTier): numb
 
 /**
  * Tier a completed response actually wrote, from the provider's per-TTL
- * cache-write breakdown (Anthropic `usage.cache_creation`). Undefined when the
+ * cache-write breakdown (MsgWire `usage.cache_creation`). Undefined when the
  * response wrote nothing or the provider does not report the split.
  */
-export function observedPromptCacheTier(usage: Usage): PromptCacheTier | undefined {
-	if ((usage.cttl?.ephemeral1h ?? 0) > 0) return "long";
-	if ((usage.cttl?.ephemeral5m ?? 0) > 0) return "short";
+export function observedPromptCacheTier(_usage: Usage): PromptCacheTier | undefined {
 	return undefined;
 }
 
@@ -227,43 +227,21 @@ function answers(message: AssistantMessage, model: Model<Api>): boolean {
 }
 
 /**
- * Whether replaying the request leaves its cache entry untouched. Anthropic
+ * Whether replaying the request leaves its cache entry untouched. MsgWire
  * Messages and Converse budget-based reasoning derive a wire budget from
  * `max_tokens`; lowering the cap can change that budget and the cache key.
  */
-export function isReplayable(model: Model<Api>, options: SimpleStreamOptions | undefined): boolean {
-	if (model.api === "anthropic-messages") {
-		const reasoningRequested = model.reasoning && options?.reasoning !== undefined && !options.forceReasoningOff;
-		return !reasoningRequested || model.thinking?.mode === "anthropic-adaptive";
-	}
-	if (model.api === "bedrock-converse-stream") {
-		const reasoningRequested =
-			model.reasoning &&
-			((options?.reasoning !== undefined && !options.disableReasoning && !options.forceReasoningOff) ||
-				(model.thinking?.requiresEffort === true && !model.thinking.suppressWhenOff));
-		if (!reasoningRequested) return true;
-		return model.thinking?.mode === "anthropic-adaptive";
-	}
+export function isReplayable(_model: Model<Api>, _options: SimpleStreamOptions | undefined): boolean {
 	return true;
 }
 
-/**
- * A replay of `request` capped at one output token. Adaptive Converse ignores thinkingBudgets on the wire, so
- * each supported effort is zeroed: the generic mapper then cannot inflate maxTokens, including after
- * mandatory-effort normalization selects its default.
- */
-function replayOptions({ model, options }: CacheWarmRequest): SimpleStreamOptions {
-	if (model.api !== "bedrock-converse-stream" || model.thinking?.mode !== "anthropic-adaptive") {
-		return { ...options, maxTokens: 1 };
-	}
-	const thinkingBudgets = { ...options.thinkingBudgets };
-	for (const effort of model.thinking.efforts) thinkingBudgets[effort] = 0;
-	return { ...options, maxTokens: 1, thinkingBudgets };
+function replayOptions({ options }: CacheWarmRequest): SimpleStreamOptions {
+	return { ...options, maxTokens: 1 };
 }
 
 function price(
 	model: Model<Api>,
-	tokens: Partial<Pick<Usage, "input" | "output" | "cacheRead" | "cacheWrite" | "cttl">>,
+	tokens: Partial<Pick<Usage, "input" | "output" | "cacheRead" | "cacheWrite">>,
 ): number {
 	const usage: Usage = {
 		input: 0,
@@ -278,12 +256,9 @@ function price(
 }
 
 /** Price of writing `tokens` into the cache under `tier`; models without a write price bill the prompt as input. */
-function writePrice(model: Model<Api>, tier: PromptCacheTier, tokens: number): number {
+function writePrice(model: Model<Api>, _tier: PromptCacheTier, tokens: number): number {
 	if (model.cost.cacheWrite <= 0) return price(model, { input: tokens });
-	return price(model, {
-		cacheWrite: tokens,
-		cttl: tier === "long" ? { ephemeral1h: tokens } : { ephemeral5m: tokens },
-	});
+	return price(model, { cacheWrite: tokens });
 }
 
 function modelKey(model: Model<Api>): string {
@@ -438,7 +413,7 @@ export interface ConfirmedPromptCacheEntry {
 	touchedAt: number;
 	/** Lifetime after the last touch ({@link promptCacheTtlMs}). */
 	ttlMs: number;
-	/** Anthropic's cache keepalive holds the entry at least until then while it renews the entry's request. */
+	/** MsgWire's cache keepalive holds the entry at least until then while it renews the entry's request. */
 	keptAliveUntil?: number;
 	/** Prompt size (input + cacheRead + cacheWrite) of the response that confirmed the entry. */
 	promptTokens: number;
@@ -479,10 +454,10 @@ interface TrackedCacheEntry {
 	requestId?: string;
 }
 
-/** When Anthropic's cache keepalive stops holding `entry` unless it renews again; undefined while it holds nothing. */
+/** When MsgWire's cache keepalive stops holding `entry` unless it renews again; undefined while it holds nothing. */
 function keptAliveUntil(entry: TrackedCacheEntry): number | undefined {
 	return entry.sessionId !== undefined && entry.requestId !== undefined
-		? claudeCacheKeepaliveHeldUntil(entry.sessionId, entry.requestId)
+		? altcliCacheKeepaliveHeldUntil(entry.sessionId, entry.requestId)
 		: undefined;
 }
 
@@ -657,7 +632,7 @@ export class CacheWarmer {
 		// reports having written.
 		const apiKey = request.options.apiKey;
 		const isOAuthToken =
-			request.model.api === "anthropic-messages" && typeof apiKey === "string" && isAnthropicOAuthToken(apiKey);
+			request.model.api === "msgwire-messages" && typeof apiKey === "string" && isMsgWireOAuthToken(apiKey);
 		const tier = resolvePromptCacheTier(request.model, request.options, isOAuthToken);
 		const entry: TrackedCacheEntry | undefined =
 			tier === undefined
@@ -1006,7 +981,7 @@ export class CacheWarmer {
 				outcome = "aborted";
 				return;
 			}
-			// Anthropic answers a pre-warm it does not take with `invalid_request_error`, an HTTP 400.
+			// MsgWire answers a pre-warm it does not take with `invalid_request_error`, an HTTP 400.
 			if (method === "prewarm" && message?.stopReason === "error" && message.errorStatus === 400) {
 				// The endpoint does not take a pre-warm for the model: its entries expire for the rest of the session.
 				this.#prewarmRefused.add(modelKey(run.model));

@@ -29,7 +29,7 @@ export const cfgWorkspaceAdditionalDirectories = register({
 /** Built-in context filenames. Listing them in `contextFiles.extra` would load a second copy or bypass one-per-depth shadowing. */
 const BUILTIN_CONTEXT_FILE_NAMES: Record<string, true> = {
 	"agents.md": true,
-	"claude.md": true,
+	"altcli.md": true,
 };
 
 /** Why `entry` is not a valid `contextFiles.extra` name; undefined for a plain, non-built-in file name. */
@@ -46,7 +46,7 @@ function contextFileNameError(entry: unknown): string | undefined {
 	return undefined;
 }
 
-/** Extra instruction filenames discovered in addition to AGENTS.md / CLAUDE.md. */
+/** Extra instruction filenames discovered in addition to AGENTS.md / ALTCLI.md. */
 export const cfgContextFilesExtra = register({
 	id: "contextFiles.extra",
 	type: "array",
@@ -549,11 +549,11 @@ export const cfgToolsFormat = register({
 		"hermes",
 		"kimi",
 		"xml",
-		"anthropic",
+		"msgwire",
 		"deepseek",
 		"harmony",
 		"qwen3",
-		"gemini",
+		"auxwire",
 		"gemma",
 		"minimax",
 	] as const,
@@ -575,11 +575,11 @@ export const cfgToolsFormat = register({
 			{ value: "hermes", label: "Hermes", description: "Use Hermes-style in-band tool calls." },
 			{ value: "kimi", label: "Kimi", description: "Use Kimi-style in-band tool calls." },
 			{ value: "xml", label: "XML", description: "Use generic XML in-band tool calls." },
-			{ value: "anthropic", label: "Anthropic", description: "Use Anthropic-style in-band tool calls." },
+			{ value: "msgwire", label: "MsgWire", description: "Use MsgWire-style in-band tool calls." },
 			{ value: "deepseek", label: "DeepSeek", description: "Use DeepSeek-style in-band tool calls." },
 			{ value: "harmony", label: "Harmony", description: "Use Harmony-style in-band tool calls." },
 			{ value: "qwen3", label: "Qwen3", description: "Use the Qwen3 owned dialect." },
-			{ value: "gemini", label: "Gemini", description: "Use the Gemini owned dialect." },
+			{ value: "auxwire", label: "AuxWire", description: "Use the AuxWire owned dialect." },
 			{ value: "gemma", label: "Gemma", description: "Use the Gemma owned dialect." },
 			{ value: "minimax", label: "MiniMax", description: "Use the MiniMax owned dialect." },
 		],
@@ -661,12 +661,12 @@ export const cfgSnapcompactShape = register({
 			{
 				value: "8on22-bw",
 				label: "8x22 with extra leading, black",
-				description: "8x22 cells with extra line spacing so rows don't crowd. Default for OpenAI/Google.",
+				description: "8x22 cells with extra line spacing so rows don't crowd. Default for WireApi/Google.",
 			},
 			{
 				value: "11on16-bw",
 				label: "11x16 with extra tracking, black",
-				description: "11x16 cells with extra spacing between characters. Default for Anthropic.",
+				description: "11x16 cells with extra spacing between characters. Default for MsgWire.",
 			},
 			{
 				value: "cjk16-bw",

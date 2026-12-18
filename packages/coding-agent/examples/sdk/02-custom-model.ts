@@ -12,7 +12,7 @@ const authStorage = await discoverAuthStorage();
 const modelRegistry = new ModelRegistry(authStorage);
 
 // Option 1: Find a specific built-in model by provider/id
-const opus = getBundledModel("anthropic", "claude-opus-4-5");
+const opus = getBundledModel("msgwire", "altcli-opus-4-5");
 if (opus) {
 	console.log(`Found model: ${opus.provider}/${opus.id}`);
 }

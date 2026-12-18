@@ -136,7 +136,7 @@ async function normalizeNativeResponsesHistoryPayload(
 	payload: ProviderPayload | undefined,
 	autoResize: boolean,
 ): Promise<ProviderPayload | undefined> {
-	if (payload?.type !== "openaiResponsesHistory" || !Array.isArray(payload.items)) return payload;
+	if (payload?.type !== "wireapiResponsesHistory" || !Array.isArray(payload.items)) return payload;
 	let items: Array<Record<string, unknown>> | undefined;
 	for (let index = 0; index < payload.items.length; index++) {
 		const item = payload.items[index]!;

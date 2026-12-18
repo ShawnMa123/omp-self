@@ -1083,7 +1083,7 @@ export function getAuthBrokerSnapshotCachePath(): string {
 }
 
 /**
- * Get the cached OpenAI Codex client version record
+ * Get the cached WireApi Codex client version record
  * (~/.omp/agent/codex-client-version.json; XDG default: $XDG_CACHE_HOME/omp/codex-client-version.json).
  * It is a refetchable cache, not config, so it belongs under the cache dir.
  */

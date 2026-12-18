@@ -13,7 +13,7 @@ import {
 	getNativesDir,
 	getSessionsDir,
 } from "@oh-my-pi/pi-utils/dirs";
-import { resolveClaudePaths } from "../config/claude-paths";
+import { resolveAltCliPaths } from "../config/altcli-paths";
 import { daemonDir } from "../daemon/paths";
 import type { ResolveContext } from "../internal-urls/types";
 
@@ -95,9 +95,9 @@ export function getFileChangePrivacy({
 	add(path.join(npmCache, "_cacache"));
 	add(path.join(npmCache, "_logs"));
 	add(path.join(env.CODEX_HOME || path.join(home, ".codex"), "auth.json"));
-	const claude = resolveClaudePaths(home, env);
-	add(path.join(claude.configDir, ".credentials.json"));
-	add(claude.configFile);
+	const altcli = resolveAltCliPaths(home, env);
+	add(path.join(altcli.configDir, ".credentials.json"));
+	add(altcli.configFile);
 
 	const config = path.join(home, ".config");
 	for (const dir of new Set([config, env.XDG_CONFIG_HOME || config])) {

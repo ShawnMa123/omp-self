@@ -713,7 +713,7 @@ if "__omp_prelude_loaded__" not in globals():
             )
 
     tool = _ToolProxy()
-    # OpenAI models are trained on `functions.<name>(...)` calls and write them unprompted.
+    # Models may emit `functions.<name>(...)` calls unprompted.
     functions = tool
 
     _HANDLE_UNSET = object()

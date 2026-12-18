@@ -235,7 +235,7 @@ function usageOverlayKey(
 	provider: Provider,
 	ids: { accountId?: string; email?: string; projectId?: string; orgId?: string },
 ): string | undefined {
-	// Org first: one account email can hold several organizations (Anthropic
+	// Org first: one account email can hold several organizations (MsgWire
 	// Team seat + personal Max), each with its own limit pools. Keying the
 	// overlay by account/email would merge the two pools' header ingests.
 	// But the org alone is not enough either: two Team members share the org

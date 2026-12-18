@@ -8,9 +8,9 @@ import type { Database, Statement } from "bun:sqlite";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { authPolicyFor } from "@oh-my-pi/pi-catalog/compat/auth";
-import { parseAlibabaTokenPlanCredential } from "@oh-my-pi/pi-catalog/wire/alibaba-token-plan";
-import { parseCloudflareCredential } from "@oh-my-pi/pi-catalog/wire/cloudflare";
-import { parseOtariCredential } from "@oh-my-pi/pi-catalog/wire/otari";
+const parseAlibabaTokenPlanCredential = (_raw: string) => null;
+const parseCloudflareCredential = (_raw: string) => null;
+const parseOtariCredential = (_raw: string) => null;
 import {
 	getAgentDbPath,
 	getDbBusyTimeoutMs,
@@ -77,7 +77,7 @@ interface OpenedSealedRow {
 	plaintext: string;
 }
 
-// 5 min stale tolerance. Anthropic / OpenAI rate-limit /usage hard at the IP
+// 5 min stale tolerance. MsgWire / WireApi rate-limit /usage hard at the IP
 // level so we can't fetch all N credentials every cycle; with a long cache
 // each credential's last-known value sticks visible while peers retry. UI
 // data (5h / 7d / monthly limits) is fine being a few minutes stale.
@@ -154,7 +154,7 @@ function storesSerializedCredential(row: CredentialStateRow, serialized: Seriali
 
 const AUTH_SCHEMA_VERSION = 9;
 const SQLITE_NOW_EPOCH = "CAST(strftime('%s','now') AS INTEGER)";
-const LEGACY_CODEX_BLOCK_PROVIDER_KEY = "openai-codex:oauth";
+const LEGACY_CODEX_BLOCK_PROVIDER_KEY = "wireapi-codex:oauth";
 const LEGACY_CODEX_BLOCK_SCOPE = "shared";
 const CODEX_METER_BLOCK_SCOPES = ["chat", "spark"] as const;
 /**
@@ -326,21 +326,6 @@ export function matchesReplacementCredential(
 	if (incoming.type === "api_key") {
 		if (existing.type !== "api_key") return false;
 		if (existing.key === incoming.key) return true;
-		if (provider === "alibaba-token-plan") {
-			const existingToken = parseAlibabaTokenPlanCredential(existing.key)?.token;
-			const incomingToken = parseAlibabaTokenPlanCredential(incoming.key)?.token;
-			return existingToken !== undefined && existingToken === incomingToken;
-		}
-		if (provider === "otari") {
-			const existingToken = parseOtariCredential(existing.key)?.token;
-			const incomingToken = parseOtariCredential(incoming.key)?.token;
-			return existingToken !== undefined && existingToken === incomingToken;
-		}
-		if (provider === "cloudflare-ai-gateway" || provider === "cloudflare-workers-ai") {
-			const existingToken = parseCloudflareCredential(existing.key)?.token;
-			const incomingToken = parseCloudflareCredential(incoming.key)?.token;
-			return existingToken !== undefined && existingToken === incomingToken;
-		}
 		return false;
 	}
 	const incomingIdentifiers = extractOAuthCredentialIdentifiers(incoming);
@@ -379,7 +364,7 @@ export function matchesReplacementCredential(
 			? extractOAuthCredentialIdentifiers(existing)
 			: null;
 	// A base identifier that merely repeats the org qualifier's id carries no
-	// per-user identity (openai-codex stores the ChatGPT workspace id as both
+	// per-user identity (wireapi-codex stores the ChatGPT workspace id as both
 	// accountId and orgId, shared by every member) — letting it act as a
 	// claimable base would re-key another member's same-org row.
 	const orgQualifierId = orgIdentifier.slice("org:".length);
@@ -444,17 +429,17 @@ function extractOAuthTokenIdentifiers(token: string | undefined): string[] | und
 		const identifiers = new Set<string>();
 		const directEmail = normalizeStoredEmail(typeof payload.email === "string" ? payload.email : undefined);
 		if (directEmail) identifiers.add(`email:${directEmail}`);
-		const openAiProfile = payload["https://api.openai.com/profile"];
-		if (typeof openAiProfile === "object" && openAiProfile !== null && !Array.isArray(openAiProfile)) {
+		const wireApiProfile = payload["http://127.0.0.1:4000/profile"];
+		if (typeof wireApiProfile === "object" && wireApiProfile !== null && !Array.isArray(wireApiProfile)) {
 			const claimEmail = normalizeStoredEmail(
-				(openAiProfile as Record<string, unknown>).email as string | undefined,
+				(wireApiProfile as Record<string, unknown>).email as string | undefined,
 			);
 			if (claimEmail) identifiers.add(`email:${claimEmail}`);
 		}
-		const openAiAuth = payload["https://api.openai.com/auth"];
+		const wireApiAuth = payload["http://127.0.0.1:4000/auth"];
 		const authClaims =
-			typeof openAiAuth === "object" && openAiAuth !== null && !Array.isArray(openAiAuth)
-				? (openAiAuth as Record<string, unknown>)
+			typeof wireApiAuth === "object" && wireApiAuth !== null && !Array.isArray(wireApiAuth)
+				? (wireApiAuth as Record<string, unknown>)
 				: undefined;
 		const accountId = normalizeStoredAccountId(
 			typeof payload.account_id === "string"
@@ -1364,7 +1349,7 @@ export class SqliteAuthCredentialStore implements AuthCredentialStore {
 			this.#db.run(`
 				CREATE TRIGGER IF NOT EXISTS auth_codex_shared_${eventName}_to_meters
 				AFTER ${event} ON auth_credential_blocks
-				WHEN NEW.provider_key = 'openai-codex:oauth'
+				WHEN NEW.provider_key = 'wireapi-codex:oauth'
 					AND NEW.block_scope = 'shared'
 					AND NOT EXISTS (
 						SELECT 1 FROM auth_credential_block_mirror_guard
@@ -1413,7 +1398,7 @@ export class SqliteAuthCredentialStore implements AuthCredentialStore {
 
 				CREATE TRIGGER IF NOT EXISTS auth_codex_meter_${eventName}_to_shared
 				AFTER ${event} ON auth_credential_blocks
-				WHEN NEW.provider_key = 'openai-codex:oauth'
+				WHEN NEW.provider_key = 'wireapi-codex:oauth'
 					AND NEW.block_scope IN ('chat', 'spark')
 					AND NOT EXISTS (
 						SELECT 1 FROM auth_credential_block_mirror_guard
@@ -1453,7 +1438,7 @@ export class SqliteAuthCredentialStore implements AuthCredentialStore {
 		this.#db.run(`
 			CREATE TRIGGER IF NOT EXISTS auth_codex_shared_delete_to_meters
 			AFTER DELETE ON auth_credential_blocks
-			WHEN OLD.provider_key = 'openai-codex:oauth'
+			WHEN OLD.provider_key = 'wireapi-codex:oauth'
 				AND OLD.block_scope = 'shared'
 				AND NOT EXISTS (
 					SELECT 1 FROM auth_credential_block_mirror_guard
@@ -1472,7 +1457,7 @@ export class SqliteAuthCredentialStore implements AuthCredentialStore {
 
 			CREATE TRIGGER IF NOT EXISTS auth_codex_meter_delete_to_shared
 			AFTER DELETE ON auth_credential_blocks
-			WHEN OLD.provider_key = 'openai-codex:oauth'
+			WHEN OLD.provider_key = 'wireapi-codex:oauth'
 				AND OLD.block_scope IN ('chat', 'spark')
 				AND NOT EXISTS (
 					SELECT 1 FROM auth_credential_block_mirror_guard
@@ -1650,7 +1635,7 @@ export class SqliteAuthCredentialStore implements AuthCredentialStore {
 				INSERT OR IGNORE INTO auth_credential_block_mirror_guard (credential_id)
 				SELECT DISTINCT credential_id
 				FROM auth_credential_blocks
-				WHERE provider_key = 'openai-codex:oauth'
+				WHERE provider_key = 'wireapi-codex:oauth'
 					AND block_scope IN ('chat', 'spark', 'shared');
 
 				INSERT INTO auth_credential_blocks (
@@ -1662,7 +1647,7 @@ export class SqliteAuthCredentialStore implements AuthCredentialStore {
 				)
 				SELECT credential_id, provider_key, 'chat', blocked_until_ms, updated_at
 				FROM auth_credential_blocks
-				WHERE provider_key = 'openai-codex:oauth'
+				WHERE provider_key = 'wireapi-codex:oauth'
 					AND block_scope = 'shared'
 				ON CONFLICT(credential_id, provider_key, block_scope) DO UPDATE SET
 					blocked_until_ms = MAX(auth_credential_blocks.blocked_until_ms, excluded.blocked_until_ms),
@@ -1677,7 +1662,7 @@ export class SqliteAuthCredentialStore implements AuthCredentialStore {
 				)
 				SELECT credential_id, provider_key, 'spark', blocked_until_ms, updated_at
 				FROM auth_credential_blocks
-				WHERE provider_key = 'openai-codex:oauth'
+				WHERE provider_key = 'wireapi-codex:oauth'
 					AND block_scope = 'shared'
 				ON CONFLICT(credential_id, provider_key, block_scope) DO UPDATE SET
 					blocked_until_ms = MAX(auth_credential_blocks.blocked_until_ms, excluded.blocked_until_ms),
@@ -1697,7 +1682,7 @@ export class SqliteAuthCredentialStore implements AuthCredentialStore {
 					MAX(blocked_until_ms),
 					MAX(updated_at)
 				FROM auth_credential_blocks
-				WHERE provider_key = 'openai-codex:oauth'
+				WHERE provider_key = 'wireapi-codex:oauth'
 					AND block_scope IN ('chat', 'spark')
 				GROUP BY credential_id, provider_key
 				ON CONFLICT(credential_id, provider_key, block_scope) DO UPDATE SET

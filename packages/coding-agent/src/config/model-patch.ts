@@ -1,10 +1,8 @@
 import type { Api, Model, ModelSpec, RemoteCompactionConfig, ThinkingConfig } from "@oh-my-pi/pi-ai/types";
 import { buildModel } from "@oh-my-pi/pi-catalog/build";
 import { Effort } from "@oh-my-pi/pi-catalog/effort";
-import { isVertexExpressOpenAIUrl } from "@oh-my-pi/pi-catalog/hosts";
 import { providerEntry } from "@oh-my-pi/pi-catalog/compat/providers";
 import { PROVIDER_DESCRIPTORS } from "@oh-my-pi/pi-catalog/provider-models";
-import { openrouterDecisionsBaseUrl } from "@oh-my-pi/pi-catalog/provider-models/openai-compat";
 import { toModelSpec } from "@oh-my-pi/pi-catalog/provider-models/bundled-references";
 import { apiServesKind, modelKind, type ModelKind, runnerApiKind } from "@oh-my-pi/pi-catalog/types";
 import { isRecord } from "@oh-my-pi/pi-utils";
@@ -50,9 +48,6 @@ export function resolveProviderBaseUrl<TApi extends Api, TUrl extends string | u
 	if (override?.baseUrl === undefined) return modelBaseUrl;
 	if (override.transport === "pi-native") return override.baseUrl;
 	if (override.baseUrlApis !== undefined && !override.baseUrlApis.includes(modelApi)) return modelBaseUrl;
-	if (override.baseUrlApis === undefined && modelApi === "openrouter-decisions") {
-		return openrouterDecisionsBaseUrl(override.baseUrl);
-	}
 	return override.baseUrl;
 }
 
@@ -76,8 +71,8 @@ export function resolveProviderBaseUrl<TApi extends Api, TUrl extends string | u
  * tp- token-plan host and produce 401s on the first stream call.
  * Without explicit transport propagation, an openrouter (or any) entry
  * marked `transport: pi-native` in models.yml silently reverts to the
- * default openai-completions transport after the background catalog
- * refresh — so the first `/model` switch after boot hits the raw OpenAI
+ * default wireapi-completions transport after the background catalog
+ * refresh — so the first `/model` switch after boot hits the raw WireApi
  * chat-completions URL instead of the gateway's `/v1/pi/stream` (#2555).
  *
  * Merged config headers are retained behind an async request-boundary
@@ -126,12 +121,8 @@ export const AUTHORITATIVE_RUNTIME_CATALOG_PROVIDERS = new Set<string>(
 	),
 );
 
-function isAuthoritativeProjectCatalogModel(model: Model<Api>): boolean {
-	return (
-		model.provider === "google-vertex" &&
-		model.api === "openai-completions" &&
-		isVertexExpressOpenAIUrl(model.baseUrl)
-	);
+function isAuthoritativeProjectCatalogModel(_model: Model<Api>): boolean {
+	return false;
 }
 
 export function providersWithAuthoritativeProjectCatalog(models: readonly Model<Api>[]): Set<string> {

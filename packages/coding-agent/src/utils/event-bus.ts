@@ -2,7 +2,7 @@ import { logger } from "@oh-my-pi/pi-utils";
 
 /**
  * Methods are bound arrow fields: upstream Pi's `createEventBus()` returns
- * closures, so extensions (e.g. `pi-gemini-acp`) detach `pi.events.on` and
+ * closures, so extensions (e.g. `pi-auxwire-acp`) detach `pi.events.on` and
  * `pi.events.emit` and call them without a receiver.
  */
 export class EventBus {

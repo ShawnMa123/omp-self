@@ -1,4 +1,8 @@
-import { type AwsCredentials, type SignedHeaders, signRequest } from "@oh-my-pi/pi-ai/providers/aws-sigv4";
+type AwsCredentials = { accessKeyId: string; secretAccessKey: string; sessionToken?: string };
+type SignedHeaders = Record<string, string>;
+async function signRequest(_options: Record<string, unknown>): Promise<SignedHeaders> {
+	throw new Error("Object storage signing is disabled in offline build.");
+}
 import { asStrictBytes } from "@oh-my-pi/pi-utils";
 import type { BlobDestinationId } from "./destinations";
 import type { BlobUploader, RemoteDeleteAction } from "./publication";

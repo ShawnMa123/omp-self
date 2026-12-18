@@ -1,7 +1,7 @@
 /**
  * Agent side of provider live steering ({@link LiveSteering}).
  *
- * A provider that can put user input into the response it is streaming (OpenAI
+ * A provider that can put user input into the response it is streaming (WireApi
  * Responses `response.steer`) pulls queued steering through a
  * {@link LiveSteeringChannel}. The loop records what the provider accepted right
  * after that response, so the transcript matches what the model saw; anything

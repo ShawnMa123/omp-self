@@ -84,7 +84,7 @@ export function parseModelString(
 	if (slashIdx <= 0) return undefined;
 	const id = modelStr.slice(slashIdx + 1);
 	const provider = modelStr.slice(0, slashIdx);
-	// Strip strict thinking level suffixes first (e.g. "claude-sonnet-4-6:high" -> id "claude-sonnet-4-6", thinkingLevel "high").
+	// Strip strict thinking level suffixes first (e.g. "altcli-sonnet-4-6:high" -> id "altcli-sonnet-4-6", thinkingLevel "high").
 	const strict = splitThinkingSuffix(id);
 	if (strict.level) return { provider, id: strict.base, thinkingLevel: strict.level };
 	// `max` is a real thinking level, but real model IDs can also end in
@@ -113,7 +113,7 @@ const UPSTREAM_ROUTING_SLUG = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\/[a-z0-9](?:[
  * A `:thinking` suffix after the slug is kept on the base
  * (`...@cerebras:high` -> base `...:high`). Returns undefined when there is no
  * `@` or the suffix is not a bare provider slug, so model ids that legitimately
- * contain `@` (`claude-opus-4-8@default`, `workers-ai/@cf/...`) are never split.
+ * contain `@` (`altcli-opus-4-8@default`, `workers-ai/@cf/...`) are never split.
  */
 export function splitUpstreamRouting(pattern: string): { base: string; upstream: string } | undefined {
 	const at = pattern.lastIndexOf("@");

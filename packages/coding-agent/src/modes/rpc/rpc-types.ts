@@ -218,13 +218,13 @@ export interface RpcSessionState {
 	autoCompactionEnabled: boolean;
 	fastModeEnabled: boolean;
 	fastModeActive: boolean;
-	/** `/slow` applies to the active model (flex tier on OpenAI/Google, low priority on Claude subscriptions). */
+	/** `/slow` applies to the active model (flex tier on WireApi/Google, low priority on AltCli subscriptions). */
 	slowModeSupported: boolean;
 	/** `/slow` is on for the active model; always `false` when `slowModeSupported` is `false`. */
 	slowModeEnabled: boolean;
 	/**
 	 * Where the active model's `/slow` lives: `global` (persisted config shared by every
-	 * session, e.g. Claude low priority) or `session` (this session's flex tier). Absent when unsupported.
+	 * session, e.g. AltCli low priority) or `session` (this session's flex tier). Absent when unsupported.
 	 */
 	slowModeScope?: "session" | "global";
 	/** Usage-limit stage of the active model's account; absent outside wrap-up and low priority. */

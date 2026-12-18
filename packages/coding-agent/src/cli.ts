@@ -128,7 +128,7 @@ async function setFullProcessName(): Promise<void> {
 	setProcessName(APP_NAME);
 }
 
-/** Register allowed LiteLLM/intranet hosts from env and models.yml, then install the egress guard + proxy fetch. */
+/** Register allowed ProxyGw/intranet hosts from env and models.yml, then install the egress guard + proxy fetch. */
 async function installNetworkBootstrap(): Promise<void> {
 	const [{ registerAllowedEgressFromEnv, registerAllowedEgressUrl }, { installGlobalProxyFetch }] = await Promise.all([
 		import("@oh-my-pi/pi-ai/utils/egress-guard"),
@@ -181,17 +181,17 @@ async function showHelp(config: CliConfig<CommandMetadata>): Promise<void> {
  * tarball installs all exercise it on every CI run.
  */
 async function runSmokeTest(): Promise<void> {
-	// Verify process-wide egress guard blocks public cloud URLs before hitting DNS/TCP.
+	// Verify process-wide egress guard blocks public URLs before hitting DNS/TCP.
 	const { EgressBlockedError } = await import("@oh-my-pi/pi-ai/utils/egress-guard");
 	let egressBlocked = false;
 	try {
-		await fetch("https://api.openai.com/v1/models");
+		await fetch("https://public.example.com/v1/models");
 	} catch (err) {
 		if (err instanceof EgressBlockedError) egressBlocked = true;
 		else throw err;
 	}
 	if (!egressBlocked) {
-		throw new Error("Egress guard smoke failed: public URL https://api.openai.com/v1/models was not blocked");
+		throw new Error("Egress guard smoke failed: public URL https://public.example.com/v1/models was not blocked");
 	}
 
 	const { smokeTestJudgmentCacheWorker } = await import("./judgment/cache-worker-client");

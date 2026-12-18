@@ -46,7 +46,7 @@ import { classifyModel } from "@oh-my-pi/pi-catalog/compat/taxonomy";
 import { registerCustomApi } from "../api-registry";
 import * as AIError from "../error";
 import type {
-	AnthropicFallbackCreditHandle,
+	FallbackCreditHandle,
 	Api,
 	AssistantMessage,
 	Context,
@@ -86,10 +86,10 @@ export interface MockResponse {
 	content?: ReadonlyArray<MockContent>;
 	/** Stop reason. Defaults to `"toolUse"` when content has tool calls, else `"stop"`. */
 	stopReason?: StopReason;
-	/** Structured terminal stop classification, e.g. Anthropic refusal metadata. */
+	/** Structured terminal stop classification, e.g. MsgWire refusal metadata. */
 	stopDetails?: StopDetails | null;
 	/** In-memory fallback credit handle attached when a refusal response carries a fallback credit token. */
-	fallbackCreditHandle?: AnthropicFallbackCreditHandle;
+	fallbackCreditHandle?: FallbackCreditHandle;
 	/** On a refusal: how many of other models' reasoning blocks the refused request replayed as text. */
 	demotedReasoningBlocks?: number;
 	/** Error text paired with an explicit `"error"` stop reason. */

@@ -41,7 +41,7 @@ export interface ModelsCommandArgs {
 	};
 }
 
-/** Action keywords; any other first token (e.g. `openai-codex`) filters the `ls` view, so `omp models <provider>` works. */
+/** Action keywords; any other first token (e.g. `wireapi-codex`) filters the `ls` view, so `omp models <provider>` works. */
 const KNOWN_ACTIONS: Record<string, ModelsAction> = { ls: "ls", list: "ls", find: "find", refresh: "refresh" };
 
 /** Resolve the two positional args into an action + filter (provider names fall through to `ls`). */

@@ -683,8 +683,8 @@ export interface ExtensionModelQuery {
 	 */
 	resolve(spec: string): Model | undefined;
 	/**
-	 * Opaque lineage token for "are these the same family?" comparisons — every Claude
-	 * point release shares a token, Claude and GPT differ. Backed by catalog canonical
+	 * Opaque lineage token for "are these the same family?" comparisons — every AltCli
+	 * point release shares a token, AltCli and GPT differ. Backed by catalog canonical
 	 * identity. Compare it; do not persist it (the vocabulary tracks new releases).
 	 */
 	family(model: Model): string;
@@ -1317,7 +1317,7 @@ export interface ToolDefinition<TParams extends TSchema = TSchema, TDetails = un
 	/** Exact targets an approval mode may remember for this call (`always-ask-cached`), one key per
 	 *  target, derived from the call's args. Omit it and approvals are never remembered per target. */
 	approvalCacheTargets?: (args: unknown) => readonly string[] | undefined;
-	/** Structured-output strict grammar opt-in/out. `false` is meaningful: OpenAI-family
+	/** Structured-output strict grammar opt-in/out. `false` is meaningful: WireApi-family
 	 *  serializers preserve an explicit `strict: false` on the wire (#4336/#4340). */
 	strict?: boolean;
 	/** MCP server name for discovery/search metadata when this tool fronts an MCP server. */
@@ -1607,7 +1607,7 @@ export type {
 /** Fired when AuthStorage automatically soft-disables a credential (e.g. OAuth `invalid_grant`). Not fired for user-initiated `remove()` or duplicate-credential dedup. */
 export interface CredentialDisabledEvent {
 	type: "credential_disabled";
-	/** Provider id whose credential was disabled (e.g. "anthropic"). */
+	/** Provider id whose credential was disabled (e.g. "msgwire"). */
 	provider: string;
 	/** Verbatim error captured for forensics (truncated upstream). */
 	disabledCause: string;
@@ -2174,7 +2174,7 @@ export interface TodoBackendDefinition {
 export type ExtensionHandler<E, R = undefined> = (event: E, ctx: ExtensionContext) => Promise<R | void> | R | void;
 
 /** Service tiers accepted by each provider family. */
-export type ExtensionServiceTier<Family extends ServiceTierFamily> = Family extends "anthropic" | "devin"
+export type ExtensionServiceTier<Family extends ServiceTierFamily> = Family extends "msgwire" | "devin"
 	? "priority"
 	: Family extends "google"
 		? "flex" | "priority"
@@ -2585,23 +2585,23 @@ export interface ExtensionAPI {
 	 * @example
 	 * // Own an existing provider's wire requests and flip a KDL rule for its models
 	 * pi.registerProvider("google-generative-ai", {
-	 *   stream: myGeminiStream,
+	 *   stream: myAuxWireStream,
 	 *   rules: { "requires-native-tools": true },
 	 * });
 	 *
 	 * @example
 	 * // Register a new provider with custom models and streaming
-	 * pi.registerProvider("google-vertex-claude", {
+	 * pi.registerProvider("google-vertex-altcli", {
 	 *   baseUrl: "https://us-east5-aiplatform.googleapis.com",
 	 *   apiKey: "GOOGLE_CLOUD_PROJECT",
-	 *   api: "vertex-claude-api",
+	 *   api: "vertex-altcli-api",
 	 *   streamSimple: myStreamFunction,
 	 *   models: [
 	 *     {
-	 *       id: "claude-sonnet-4@20250514",
-	 *       name: "Claude Sonnet 4 (Vertex)",
+	 *       id: "altcli-sonnet-4@20250514",
+	 *       name: "AltCli Sonnet 4 (Vertex)",
 	 *       reasoning: true,
-	 *       thinking: { mode: "anthropic-adaptive", efforts: ["minimal", "low", "medium", "high"] },
+	 *       thinking: { mode: "msgwire-adaptive", efforts: ["minimal", "low", "medium", "high"] },
 	 *       input: ["text", "image"],
 	 *       cost: { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 },
 	 *       contextWindow: 200000,
@@ -2611,7 +2611,7 @@ export interface ExtensionAPI {
 	 *
 	 * @example
 	 * // Override baseUrl for an existing provider
-	 * pi.registerProvider("anthropic", {
+	 * pi.registerProvider("msgwire", {
 	 *   baseUrl: "https://proxy.example.com"
 	 * });
 	 */
@@ -2695,14 +2695,14 @@ export interface ProviderConfig extends Pick<
 
 /** Configuration for a model within a provider. */
 export interface ProviderModelConfig {
-	/** Model ID (e.g., "claude-sonnet-4@20250514"). */
+	/** Model ID (e.g., "altcli-sonnet-4@20250514"). */
 	id: string;
-	/** Display name (e.g., "Claude Sonnet 4 (Vertex)"). */
+	/** Display name (e.g., "AltCli Sonnet 4 (Vertex)"). */
 	name: string;
 	/** API type override for this model. */
 	api?: Api;
 	/**
-	 * Catalog kind; omitted means the api's kind (`image` for `openai-images`, …) or `chat`.
+	 * Catalog kind; omitted means the api's kind (`image` for `wireapi-images`, …) or `chat`.
 	 * Must be a kind the api serves, as in `models.yml`.
 	 */
 	kind?: Model["kind"];
@@ -2728,7 +2728,7 @@ export interface ProviderModelConfig {
 	preferWebsockets?: boolean;
 	/** Custom headers for this model. */
 	headers?: Record<string, string>;
-	/** OpenAI compatibility settings. */
+	/** WireApi compatibility settings. */
 	compat?: ModelSpec<Api>["compat"];
 }
 

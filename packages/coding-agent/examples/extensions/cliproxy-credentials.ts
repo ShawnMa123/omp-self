@@ -1,8 +1,8 @@
 /**
  * CLIProxyAPI Credentials
  *
- * Lends the Claude and Codex logins a CLIProxyAPI server holds to omp's
- * `anthropic` and `openai-codex` pools, beside the logins omp stores or its
+ * Lends the AltCli and Codex logins a CLIProxyAPI server holds to omp's
+ * `msgwire` and `wireapi-codex` pools, beside the logins omp stores or its
  * auth broker serves. Requests go straight to the provider; CLIProxyAPI only
  * hands out tokens through its management API. omp never refreshes these
  * logins: CLIProxyAPI keeps their refresh tokens, and omp downloads a login
@@ -32,8 +32,8 @@ interface Lending {
 
 const LENDINGS: readonly Lending[] = [
 	{
-		type: "claude",
-		provider: "anthropic",
+		type: "altcli",
+		provider: "msgwire",
 		identity: file => ({
 			accountId: text(file, "account_uuid"),
 			orgId: text(file, "organization_uuid"),
@@ -42,7 +42,7 @@ const LENDINGS: readonly Lending[] = [
 	},
 	{
 		type: "codex",
-		provider: "openai-codex",
+		provider: "wireapi-codex",
 		identity: file => ({ accountId: text(file, "account_id"), orgId: text(file, "account_id") }),
 	},
 ];

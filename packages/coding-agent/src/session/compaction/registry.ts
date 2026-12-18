@@ -26,9 +26,9 @@ export const COMPACTION_METHOD_DEFS: readonly CompactionMethodDef[] = [
 		value: "remote",
 		label: COMPACTION_LABELS.remote.pending,
 		description:
-			"Use provider-native server compaction (OpenAI Responses compact, Anthropic compaction beta, including on Bedrock) when the active route supports it",
+			"Use provider-native server compaction (WireApi Responses compact, MsgWire compaction beta, including on Bedrock) when the active route supports it",
 		modeDescription:
-			"Summarize via OpenAI-compatible or Anthropic server compaction, then fall back to a local summary",
+			"Summarize via WireApi-compatible or MsgWire server compaction, then fall back to a local summary",
 		requiresWarmPrefix: true,
 		autoAction: "remote",
 		engineStrategy: "context-full",

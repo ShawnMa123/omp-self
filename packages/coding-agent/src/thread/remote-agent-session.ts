@@ -233,7 +233,7 @@ function emptyViewState(): SessionViewState {
 		availableEffortSelectors: [],
 		serviceTierByFamily: {},
 		fastModeActive: false,
-		anthropicSlowModeLabel: undefined,
+		msgwireSlowModeLabel: undefined,
 		prewalk: undefined,
 		goalMode: undefined,
 		advisorCost: 0,
@@ -703,8 +703,8 @@ export class RemoteAgentSession implements AgentViewSession {
 		return this.#view.fastModeActive;
 	}
 
-	getAnthropicSlowModeLabel(): string | undefined {
-		return this.#view.anthropicSlowModeLabel;
+	getMsgWireSlowModeLabel(): string | undefined {
+		return this.#view.msgwireSlowModeLabel;
 	}
 
 	getPrewalkState(): Prewalk | undefined {

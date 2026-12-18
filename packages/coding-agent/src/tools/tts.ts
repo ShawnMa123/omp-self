@@ -6,12 +6,12 @@ import type { AgentToolResult } from "@oh-my-pi/pi-agent-core";
 import type { Model } from "@oh-my-pi/pi-ai";
 import { MissingApiKeyError, ProviderHttpError } from "@oh-my-pi/pi-ai/error";
 import {
-	DEFAULT_XAI_VOICE_ID,
 	isSpeechApi,
 	type SpeechApi,
 	speechModelSupportsFormat,
 	synthesizeSpeech,
 } from "@oh-my-pi/pi-ai/speech";
+const DEFAULT_XAI_VOICE_ID: string = "default";
 import { prompt } from "@oh-my-pi/pi-utils";
 import { assertNotHeldOpen } from "@oh-my-pi/pi-utils/held-file";
 import { cfgOffline } from "../config/auxiliary-model-policy";
@@ -91,7 +91,7 @@ function resolveCodecPath(outputPath: string, codec: TtsCodec): string {
 
 /**
  * Container to request from a cloud speech model: the requested codec when the
- * model returns it, else the other codec the tool writes (a wav-only Gemini TTS
+ * model returns it, else the other codec the tool writes (a wav-only AuxWire TTS
  * asked for MP3 returns WAV), else `undefined` when it returns neither.
  */
 function resolveCloudCodec(model: Model, requested: TtsCodec): TtsCodec | undefined {

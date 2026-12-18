@@ -6,7 +6,7 @@ Models are selected through the speech role and its fallback chain:
   - voice set by tts.localVoice — {{localVoices}}
 - xai-tts: xAI Grok Voice; MP3 or WAV
   - built-in voices: {{xaiVoices}}; custom voice IDs accepted
-- openai-speech: the selected model's compatible cloud endpoint; MP3 or WAV
+- wireapi-speech: the selected model's compatible cloud endpoint; MP3 or WAV
   - voice_id is forwarded when set; otherwise the model's configured default voice, if any
 - xiaomi-tts: Xiaomi MiMo TTS; MP3 or WAV
   - voice_id names one of the model's preset voices; omitted uses the endpoint default

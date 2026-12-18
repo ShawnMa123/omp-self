@@ -642,7 +642,7 @@ export const BUILTIN_BLOB_DESTINATIONS = {
 				label: "Provider",
 				type: "select",
 				required: true,
-				choices: ["openai", "anthropic", "google"],
+				choices: ["wireapi", "msgwire", "google"],
 			},
 		],
 		credentials: noFields,

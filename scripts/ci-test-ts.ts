@@ -608,7 +608,7 @@ async function commandsForMode(mode: Mode): Promise<TestCommand[]> {
 // environment, GitHub Actions injects `GITHUB_TOKEN`,
 // and a host may carry provider API keys. Any of these make env-sensitive code
 // non-deterministic in tests — e.g. leaked AWS creds make `amazon-bedrock` look
-// authenticated and win the provider startup fallback over `anthropic`. A run
+// authenticated and win the provider startup fallback over `msgwire`. A run
 // from a Tern pane inherits `TERN_*`, so code under test would talk to the live
 // Tern daemon (e.g. ask it for a Stencil token mid-test). Run the suites in a
 // hermetic environment with all credential / cloud-config / host-terminal
@@ -619,7 +619,7 @@ const SCRUBBED_ENV_NAMES = new Set([
 	"GH_TOKEN",
 	"COPILOT_GITHUB_TOKEN",
 	"GOOGLE_APPLICATION_CREDENTIALS",
-	"ANTHROPIC_OAUTH_TOKEN",
+	"MSGWIRE_OAUTH_TOKEN",
 	"XAI_OAUTH_TOKEN",
 ]);
 
@@ -630,7 +630,7 @@ function isScrubbedEnvVar(key: string): boolean {
 	if (SCRUBBED_ENV_PREFIXES.some(prefix => key.startsWith(prefix))) {
 		return true;
 	}
-	// Any provider credential, e.g. ANTHROPIC_API_KEY / XAI_OAUTH_TOKEN / bedrock bearer.
+	// Any provider credential, e.g. MSGWIRE_API_KEY / XAI_OAUTH_TOKEN / bedrock bearer.
 	return /_(API_KEY|OAUTH_TOKEN)$/.test(key) || key.includes("BEARER_TOKEN");
 }
 

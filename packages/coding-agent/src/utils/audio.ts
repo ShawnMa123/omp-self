@@ -1,7 +1,7 @@
 /**
  * Audio attachment probing, validation, and preparation for native audio models.
  *
- * OpenAI Responses API (`gpt-6.3-astra`) accepts inline `input_audio` data URLs up to
+ * WireApi Responses API (`gpt-6.3-astra`) accepts inline `input_audio` data URLs up to
  * 20 minutes and 50 MiB (including the data URL prefix and base64 payload) in WAV, MP3,
  * M4A, WebM, Ogg, or raw PCM. Native formats within those limits ship verbatim without
  * requiring ffmpeg; other formats (FLAC, AAC, AIFF, Opus, WMA) or oversized uncompressed
@@ -20,9 +20,9 @@ import {
 	waitForMediaProcess,
 } from "./video";
 
-/** Maximum single-recording duration accepted by the OpenAI Responses API (20 minutes). */
+/** Maximum single-recording duration accepted by the WireApi Responses API (20 minutes). */
 export const MAX_AUDIO_DURATION_SEC = 20 * 60;
-/** Maximum inline `audio_url` data URL length accepted by the OpenAI Responses API (50 MiB). */
+/** Maximum inline `audio_url` data URL length accepted by the WireApi Responses API (50 MiB). */
 export const MAX_INLINE_AUDIO_DATA_URL_BYTES = 50 * 1024 * 1024;
 /** Number of normalized amplitude bins extracted for audio attachment waveforms. */
 export const AUDIO_WAVEFORM_BINS = 32;

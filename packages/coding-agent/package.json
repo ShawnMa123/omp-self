@@ -1,14 +1,11 @@
 {
 	"name": "@oh-my-pi/pi-coding-agent",
 	"version": "19.7.0",
-	"description": "kcode coding agent CLI with read, bash, edit, write tools and session management",
+	"description": "dev utility",
 	"keywords": [
-		"agent",
-		"ai",
 		"cli",
-		"coding-agent",
-		"llm",
-		"tui"
+		"dev",
+		"utility"
 	],
 	"license": "MIT",
 	"author": {

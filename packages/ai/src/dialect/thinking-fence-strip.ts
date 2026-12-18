@@ -5,7 +5,7 @@
  * The visible-channel healers ({@link ../utils/leaked-thinking-stream},
  * {@link ./fenced-thinking}) split leaked ` ```thinking ` fences out of the
  * *text* stream. They never run over parts a provider already flags as
- * thinking, so when a model (observed on Gemini thought summaries — issue
+ * thinking, so when a model (observed on AuxWire thought summaries — issue
  * #8719) emits a bare ` ```thinking ` / ` ``````thinking ` opener line between
  * summaries, that delimiter reaches display and persistence verbatim as fence
  * spam inside the reasoning block.

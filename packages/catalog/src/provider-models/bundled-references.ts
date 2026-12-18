@@ -67,7 +67,7 @@ function getGlobalReferences(): Map<string, Model<Api>> {
 				if ((candidate.maxTokens ?? 0) > (existing.maxTokens ?? 0)) {
 					references.set(candidate.id, candidate);
 				}
-			} else if (existing.provider !== "openai" && candidate.provider === "openai") {
+			} else if (existing.provider !== "wireapi" && candidate.provider === "wireapi") {
 				references.set(candidate.id, candidate);
 			}
 		}

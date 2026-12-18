@@ -4,8 +4,8 @@ import { STANDARD_EFFORTS, THINKING_EFFORTS } from "@oh-my-pi/pi-catalog/effort"
 import {
 	MODEL_KINDS,
 	MODEL_TOKENIZERS,
-	type OpenAIReasoningDisableMode,
-	type OpenAIReasoningFormat,
+	type WireReasoningDisableMode,
+	type WireReasoningFormat,
 	RUNNER_API_KINDS,
 	SPEECH_FORMATS,
 } from "@oh-my-pi/pi-catalog/types";
@@ -40,8 +40,8 @@ export function supportedInputModalities(): readonly string[] {
  * `compat.reasoningDisableMode` values the catalog encodes. The file normalizer
  * drops any other value before the schema runs, so both read this list.
  */
-export function reasoningDisableModes(): readonly OpenAIReasoningDisableMode[] {
-	return axisValues<OpenAIReasoningDisableMode>("reasoning-disable-mode");
+export function reasoningDisableModes(): readonly WireReasoningDisableMode[] {
+	return axisValues<WireReasoningDisableMode>("reasoning-disable-mode");
 }
 
 function validateMaxContextWindow(
@@ -89,7 +89,7 @@ export const getModelsConfigSchemaBundle = once(() => {
 		"max?": "string",
 	});
 
-	const OpenAICompatFields = {
+	const WireApiCompatFields = {
 		"supportsStore?": "boolean",
 		"supportsDeveloperRole?": "boolean",
 		"supportsMultipleSystemMessages?": "boolean",
@@ -110,19 +110,19 @@ export const getModelsConfigSchemaBundle = once(() => {
 		"disableReasoningOnForcedToolChoice?": "boolean",
 		"disableReasoningOnToolChoice?": "boolean",
 		"disableReasoningWithTools?": "boolean",
-		"thinkingFormat?": type.enumerated(...axisValues<OpenAIReasoningFormat>("thinking-format")),
+		"thinkingFormat?": type.enumerated(...axisValues<WireReasoningFormat>("thinking-format")),
 		"reasoningDisableMode?": type.enumerated(...reasoningDisableModes()),
 		"qwenTemplateReasoningEffort?": "boolean",
 		"openRouterRouting?": OpenRouterRoutingSchema,
 		"vercelGatewayRouting?": VercelGatewayRoutingSchema,
 		"extraBody?": { "[string]": "unknown" },
-		"cacheControlFormat?": '"anthropic"',
+		"cacheControlFormat?": '"breakpoints"',
 		"promptCacheSessionHeader?": "string",
 		"sessionHeader?": "string",
 		"supportsStrictMode?": "boolean",
 		"toolStrictMode?": '"all_strict" | "none"',
 		"streamIdleTimeoutMs?": "number >= 0",
-		"streamMarkupHealingPattern?": '"kimi" | "dsml" | "qwen" | "thinking"',
+		"streamMarkupHealingPattern?": '"dsml" | "thinking"',
 		"supportsPromptCacheBreakpoints?": "boolean",
 		"supportsLongPromptCacheRetention?": "boolean",
 		"supportsReasoningParams?": "boolean",
@@ -136,22 +136,22 @@ export const getModelsConfigSchemaBundle = once(() => {
 		"uncachedInstructions?": "boolean",
 		"stripImageInput?": "boolean",
 		"neutralizeDeepseekSpecialTokens?": "boolean",
-		// anthropic-messages compat flags (same `compat` slot, per-api interpretation)
+		// msgwire-messages compat flags (same `compat` slot, per-api interpretation)
 		"supportsContextManagement?": "boolean",
 		"supportsNoneToolChoice?": "boolean",
 		"supportsEagerToolInputStreaming?": "boolean",
-		"allowAnthropicHeaderOverrides?": "boolean",
+		"allowMsgWireHeaderOverrides?": "boolean",
 		"requiresToolResultId?": "boolean",
 		"replayUnsignedThinking?": "boolean",
 		"bedrockMessagesApi?": "boolean",
 		"requiresThinkingPresence?": "boolean",
 	} as const;
 
-	const OpenAICompatFieldsSchema = type(OpenAICompatFields);
+	const WireApiCompatFieldsSchema = type(WireApiCompatFields);
 
-	const OpenAICompatSchema = type({
-		...OpenAICompatFields,
-		"whenThinking?": OpenAICompatFieldsSchema,
+	const WireApiCompatSchema = type({
+		...WireApiCompatFields,
+		"whenThinking?": WireApiCompatFieldsSchema,
 	});
 
 	const BedrockCompatSchema = type({
@@ -164,10 +164,10 @@ export const getModelsConfigSchemaBundle = once(() => {
 
 	// Provider-level overrides can target bundled models whose API is not repeated
 	// in models.yml, so preserve the sparse compat shape for each supported API.
-	const ApiCompatSchema = OpenAICompatSchema.and(BedrockCompatSchema);
+	const ApiCompatSchema = WireApiCompatSchema.and(BedrockCompatSchema);
 
 	const ApiSchema = type(
-		'"openai-completions" | "openai-responses" | "openai-codex-responses" | "azure-openai-responses" | "anthropic-messages" | "bedrock-converse-stream" | "google-generative-ai" | "google-vertex" | "openrouter-decisions" | "openai-decisions" | "google-decisions" | "workers-ai-systemone" | "liquid-systemone" | "nace-systemone" | "typesafe"',
+		'"wireapi-completions" | "wireapi-responses" | "wireapi-codex-responses" | "azure-wireapi-responses" | "msgwire-messages" | "bedrock-converse-stream" | "google-generative-ai" | "google-vertex" | "openrouter-decisions" | "wireapi-decisions" | "google-decisions" | "workers-ai-systemone" | "liquid-systemone" | "nace-systemone" | "typesafe"',
 	);
 
 	// Models may also name a runner API (web search is built in). `validateProviderConfiguration`
@@ -185,7 +185,7 @@ export const getModelsConfigSchemaBundle = once(() => {
 	const EffortSchema = type.enumerated(...THINKING_EFFORTS);
 
 	const ThinkingControlModeSchema = type(
-		'"effort" | "budget" | "google-level" | "anthropic-adaptive" | "anthropic-budget-effort"',
+		'"effort" | "budget" | "google-level" | "msgwire-adaptive" | "msgwire-budget-effort"',
 	);
 
 	/**
@@ -394,12 +394,12 @@ export const getModelsConfigSchemaBundle = once(() => {
 	});
 
 	const ProviderDiscoverySchema = type({
-		type: '"ollama" | "llama.cpp" | "lm-studio" | "openai-models-list" | "proxy" | "litellm" | "openrouter" | "apple-foundation-models"',
+		type: '"ollama" | "llama.cpp" | "lm-studio" | "wireapi-models-list" | "proxy" | "proxygw" | "openrouter" | "apple-foundation-models"',
 		"timeoutMs?": "number",
 		/**
 		 * Defaults to `true`. Set `false` to fetch the model list from
 		 * `{baseUrl}/models` without injecting `/v1` — for gateways that root
-		 * their OpenAI-compatible surface at a versioned path (e.g.
+		 * their WireApi-compatible surface at a versioned path (e.g.
 		 * `https://api.opper.ai/v3/compat`) where the forced `/v1/models`
 		 * returns a different, smaller model list.
 		 */
@@ -410,7 +410,7 @@ export const getModelsConfigSchemaBundle = once(() => {
 		 * the bundled catalog reference alone — for endpoints whose advertised
 		 * levels do not match what the route actually accepts.
 		 *
-		 * Only the discovery types that read `/v1/models` rows accept it. LiteLLM
+		 * Only the discovery types that read `/v1/models` rows accept it. ProxyGw
 		 * is rejected rather than accepted-and-ignored: its authoritative
 		 * reasoning metadata comes from `/model_group/info`, so the flag would
 		 * apply only on the `/v1/models` fallback and silently do nothing the rest
@@ -418,12 +418,12 @@ export const getModelsConfigSchemaBundle = once(() => {
 		 */
 		"advertisedReasoning?": "boolean",
 	}).narrow((value, ctx) => {
-		if (value.injectV1 !== undefined && value.type !== "openai-models-list") {
-			return ctx.mustBe("injectV1 only on openai-models-list discovery");
+		if (value.injectV1 !== undefined && value.type !== "wireapi-models-list") {
+			return ctx.mustBe("injectV1 only on wireapi-models-list discovery");
 		}
 		if (
 			value.advertisedReasoning !== undefined &&
-			value.type !== "openai-models-list" &&
+			value.type !== "wireapi-models-list" &&
 			value.type !== "lm-studio" &&
 			value.type !== "proxy"
 		) {
@@ -444,7 +444,7 @@ export const getModelsConfigSchemaBundle = once(() => {
 		/**
 		 * Serving engine or gateway behind this provider (a catalog provider id).
 		 * Its models resolve that provider's catalog rules under this provider's
-		 * name; `api` defaults to `openai-completions`.
+		 * name; `api` defaults to `wireapi-completions`.
 		 */
 		"type?": type.enumerated(...PROVIDER_ENDPOINT_TYPES),
 		"baseUrl?": "string",
@@ -497,7 +497,7 @@ export const getModelsConfigSchemaBundle = once(() => {
 		"providers?": { "[string]": ProviderConfigSchema },
 		/**
 		 * Provider marks in Tern's pickers, by provider id: an icon name (`cpu`,
-		 * `provider:openai` for another provider's logo) or a path to a picture
+		 * `provider:wireapi` for another provider's logo) or a path to a picture
 		 * (`.png`, `.jpg`, `.ico`, …). Kept out of `providers` so a build that
 		 * predates it, which rejects a provider entry holding nothing it knows,
 		 * still loads the file.
@@ -519,7 +519,7 @@ export const getModelsConfigSchemaBundle = once(() => {
 
 	return {
 		ApiCompatSchema,
-		OpenAICompatSchema,
+		WireApiCompatSchema,
 		ModelOverrideSchema,
 		ProviderDiscoverySchema,
 		ProviderAuthSchema,

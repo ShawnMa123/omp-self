@@ -1,6 +1,6 @@
 /**
  * The `web_search` look. A pending call is one line (`⏳ Web Search: query`).
- * A response is a card (`╭─── ⌕ Web Search: Anthropic 8 sources ───╮`) with
+ * A response is a card (`╭─── ⌕ Web Search: MsgWire 8 sources ───╮`) with
  * the query, the answer as markdown (clamped to `maxAnswerLines` while
  * collapsed), the sources as a branch list with excerpts when there is no answer,
  * and the provider metadata, on the status background. A plain-text result

@@ -4,11 +4,11 @@ import type { AuthStorage, Model } from "@oh-my-pi/pi-ai";
 export type ProviderFileCredentialResolver = (model: Model) => Promise<string | undefined>;
 
 /** OAuth scope a provider's Files API needs of a subscription grant. */
-const FILE_UPLOAD_SCOPES: Partial<Record<string, string>> = { anthropic: "user:file_upload" };
+const FILE_UPLOAD_SCOPES: Partial<Record<string, string>> = { msgwire: "user:file_upload" };
 
 /**
  * The model's request credential when it may upload provider files. A stored
- * OAuth login whose recorded grant lacks the provider's file scope (Anthropic's
+ * OAuth login whose recorded grant lacks the provider's file scope (MsgWire's
  * 1-year login has no `user:file_upload`) yields none, so its images take the
  * other backends without a doomed upload. Unrecorded scopes count as granted.
  */

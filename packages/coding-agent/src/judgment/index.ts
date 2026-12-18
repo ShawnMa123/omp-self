@@ -159,7 +159,7 @@ export function journalJudgmentUsage(manager: Partial<ModelUsageLedger> | undefi
 	};
 }
 
-/** One keyword per answer; OpenAI-compatible endpoints reject budgets below 16. */
+/** One keyword per answer; WireApi-compatible endpoints reject budgets below 16. */
 const LOCAL_ANSWER_MAX_TOKENS = 16;
 /** On-device reasoning models need room for the keyword after their `<think>` preamble. */
 const LOCAL_REASONING_MAX_TOKENS = 1024;
@@ -457,7 +457,7 @@ function activeRejection(
 
 /**
  * Whether the `judge` role resolves first to a native judgment backend
- * (TypeSafe jev, OpenRouter or OpenAI Decisions, Workers AI Clef) rather than a
+ * (TypeSafe jev, OpenRouter or WireApi Decisions, Workers AI Clef) rather than a
  * prompted on-device or chat model. Candidates under an active rejection
  * ({@link nativeJudgeRejection}) are skipped, as a judgment would skip them.
  * Judge-heavy features gate on it, e.g. the `find` tool under `find.enabled: auto`.
@@ -1129,7 +1129,7 @@ function nativeJudge(
 				}
 				duration = Date.now() - sentAt;
 				// A routed answer came from whatever model the gateway chose this time; never cache it.
-				if (cache && cached && fresh.gatewayRoute === undefined) cache.record(cacheModel, cached, pending, fresh);
+				if (cache && cached && fresh && fresh.gatewayRoute === undefined) cache.record(cacheModel, cached, pending, fresh);
 			}
 			const usage = fresh?.usage ?? tokenUsage(0, 0);
 			report({

@@ -115,7 +115,7 @@ export interface StoredCredentialBlock {
 /**
  * Identity slice of a disabled (soft-deleted) credential tombstone — cause and
  * account identity only, never token material. Surfaced so auto-disabled
- * accounts (e.g. an expired Anthropic OAuth grant) stay visible in `omp usage`
+ * accounts (e.g. an expired MsgWire OAuth grant) stay visible in `omp usage`
  * instead of silently vanishing until the user notices missing quota.
  */
 export interface DisabledCredentialSummary {
@@ -125,7 +125,7 @@ export interface DisabledCredentialSummary {
 	type: AuthCredential["type"];
 	email?: string;
 	accountId?: string;
-	/** Organization/workspace the credential was scoped to (Anthropic/ChatGPT multi-subscription). */
+	/** Organization/workspace the credential was scoped to (MsgWire/ChatGPT multi-subscription). */
 	orgId?: string;
 	orgName?: string;
 	/** Verbatim disable cause captured when the row was torn down. */
@@ -158,7 +158,7 @@ export interface CredentialHealthResult {
 	email?: string;
 	/** OAuth account id if known. */
 	accountId?: string;
-	/** Organization/workspace the credential is scoped to (Anthropic/ChatGPT multi-subscription). */
+	/** Organization/workspace the credential is scoped to (MsgWire/ChatGPT multi-subscription). */
 	orgId?: string;
 	orgName?: string;
 	/** `true` when the refresh token lives on a remote broker (sentinel was present). */
@@ -329,7 +329,7 @@ export interface CredentialDisabledEvent {
 	/** Account identity recorded on the disabled OAuth credential, when the provider supplied one. */
 	email?: string;
 	accountId?: string;
-	/** Organization/workspace the credential was scoped to (Anthropic/ChatGPT multi-subscription). */
+	/** Organization/workspace the credential was scoped to (MsgWire/ChatGPT multi-subscription). */
 	orgId?: string;
 	orgName?: string;
 }
@@ -564,9 +564,9 @@ export function oauthAccountKey(identity: {
 /** Non-secret identity bound to the OAuth credential selected for one request attempt. */
 export interface OAuthRequestIdentity {
 	/**
-	 * Provider account UUID of the selected credential (Anthropic
+	 * Provider account UUID of the selected credential (MsgWire
 	 * `oauth_account.account_uuid`). Non-secret; lets wire identity such as the
-	 * Claude `device_id` follow the account actually serving the request.
+	 * AltCli `device_id` follow the account actually serving the request.
 	 */
 	accountId?: string;
 	orgId?: string;
@@ -590,7 +590,7 @@ export interface OAuthAccess {
 	projectId?: string;
 	enterpriseUrl?: string;
 	apiEndpoint?: string;
-	/** Organization/workspace the credential is scoped to (Anthropic/ChatGPT multi-subscription). */
+	/** Organization/workspace the credential is scoped to (MsgWire/ChatGPT multi-subscription). */
 	orgId?: string;
 	orgName?: string;
 	region?: string;
@@ -599,7 +599,7 @@ export interface OAuthAccess {
 
 /**
  * Identity slice of the credential a successful {@link AuthStorage.oauth.login}
- * stored — lets callers confirm WHICH account (and for Anthropic, which
+ * stored — lets callers confirm WHICH account (and for MsgWire, which
  * organization/subscription) was added, without exposing tokens.
  */
 export interface OAuthLoginIdentity {
@@ -620,7 +620,7 @@ export interface OAuthAccessFailure {
 	projectId?: string;
 	enterpriseUrl?: string;
 	apiEndpoint?: string;
-	/** Organization/workspace the credential is scoped to (Anthropic/ChatGPT multi-subscription). */
+	/** Organization/workspace the credential is scoped to (MsgWire/ChatGPT multi-subscription). */
 	orgId?: string;
 	orgName?: string;
 	error: string;
@@ -636,7 +636,7 @@ export interface OAuthAccountIdentity {
 	accountId?: string;
 	email?: string;
 	projectId?: string;
-	/** Organization/workspace the credential is scoped to (Anthropic/ChatGPT multi-subscription). */
+	/** Organization/workspace the credential is scoped to (MsgWire/ChatGPT multi-subscription). */
 	orgId?: string;
 	orgName?: string;
 }
@@ -661,7 +661,7 @@ export interface OAuthAccountSummary {
 	email?: string;
 	projectId?: string;
 	enterpriseUrl?: string;
-	/** Organization/workspace the credential is scoped to (Anthropic/ChatGPT multi-subscription). */
+	/** Organization/workspace the credential is scoped to (MsgWire/ChatGPT multi-subscription). */
 	orgId?: string;
 	orgName?: string;
 	/** True when this account is the session-sticky OAuth credential requested by `listOAuthAccounts`. */
@@ -845,7 +845,7 @@ export type MarkServiceTierUnavailableOptions = {
 
 /**
  * How long a credential refused a service tier stays out of tier-preferring
- * selection when the provider states no cooldown. Matches the pause Claude
+ * selection when the provider states no cooldown. Matches the pause AltCli
  * Code applies after a refused fast-mode request before probing again.
  */
 export const SERVICE_TIER_BLOCK_MS = 30 * 60_000;
@@ -899,7 +899,7 @@ export type RedeemResetCreditOptions = {
 export type OAuthLoginController = OAuthController & {
 	/** onAuth is required by auth-storage but optional in OAuthController */
 	onAuth: (info: OAuthAuthInfo) => void;
-	/** onPrompt is required for some providers (github-copilot, openai-codex) */
+	/** onPrompt is required for some providers (github-copilot, wireapi-codex) */
 	onPrompt: (prompt: OAuthPrompt) => Promise<string>;
 };
 
@@ -1229,7 +1229,7 @@ export interface OAuthApi {
 	/**
 	 * Login to an OAuth provider. Resolves with the stored credential's
 	 * identity slice (or `undefined` when nothing was stored) so callers can
-	 * surface which account — and for Anthropic, which organization — the
+	 * surface which account — and for MsgWire, which organization — the
 	 * login registered.
 	 */
 	login(provider: OAuthProviderId, ctrl: OAuthLoginController): Promise<OAuthLoginIdentity | undefined>;
@@ -1618,7 +1618,7 @@ export interface ResetsApi {
 	list(options?: ListResetCreditsOptions): Promise<ResetCreditAccountStatus[]>;
 	/**
 	 * Redeem a stored account's saved reset after checking its live offer.
-	 * Business refusals return a code; transport errors may throw without losing Claude's request ID.
+	 * Business refusals return a code; transport errors may throw without losing AltCli's request ID.
 	 */
 	redeem(options: RedeemResetCreditOptions): Promise<ResetCreditRedeemOutcome>;
 }

@@ -9,10 +9,15 @@ import { providerDisplayName } from "@oh-my-pi/pi-catalog/compat/auth";
 import { resolveCatalogAxis } from "@oh-my-pi/pi-catalog/compat/resolve";
 import {
 	getEffectiveTokenCost,
-	getFactoryDroidCreditRate,
 	getModelPricingStatus,
 	modelsAreEqual,
 } from "@oh-my-pi/pi-catalog/models";
+function getFactoryDroidCreditRate(
+	_model: Model,
+	_now?: number,
+): { rate: number; next?: { rate: number; at: number } } | undefined {
+	return undefined;
+}
 import { type ModelKind, type ModelPricingStatus, modelKind } from "@oh-my-pi/pi-catalog/types";
 import { errorMessage } from "@oh-my-pi/pi-utils";
 import type { TspPickerColumn, TspPickerMark } from "@oh-my-pi/pi-wire";
@@ -438,7 +443,7 @@ export function recentBlockLength(
 
 // ─── Display order ──────────────────────────────────────────────────────────
 
-/** The first version number of a model id (`gemini-2.5-pro` → 2.5, `claude-sonnet-4-6` → 4.6, `gpt-4o` → 4). */
+/** The first version number of a model id (`auxwire-2.5-pro` → 2.5, `altcli-sonnet-4-6` → 4.6, `gpt-4o` → 4). */
 function versionNumber(id: string): number {
 	const dotted = id.match(/(?:^|[-_])(\d+\.\d+)/);
 	if (dotted) return Number.parseFloat(dotted[1]!);
@@ -816,7 +821,7 @@ export class ModelSearchIndex {
 		const raw = modelSearchText(item);
 		if (entry?.dynamicText === raw) return entry;
 		const fresh: ModelSearchEntry = { text: new FuzzyText(raw) };
-		if (item.model.cost?.timeBased || item.model.factoryDroidCreditCards?.length) fresh.dynamicText = raw;
+		if (item.model.cost?.timeBased) fresh.dynamicText = raw;
 		this.#entries.set(item, fresh);
 		return fresh;
 	}
@@ -1051,13 +1056,10 @@ export function formatCostDetail(model: Model): string {
  */
 export function nextPriceChange(model: Model): number {
 	const rates = model.cost?.timeBased?.effectiveRates;
-	const credits = model.factoryDroidCreditCards;
-	if (!rates?.length && !credits?.length) return Number.POSITIVE_INFINITY;
+	if (!rates?.length) return Number.POSITIVE_INFINITY;
 	const now = Date.now();
 	let next = Number.POSITIVE_INFINITY;
-	for (const card of rates ?? []) if (card.effectiveFrom > now && card.effectiveFrom < next) next = card.effectiveFrom;
-	for (const card of credits ?? [])
-		if (card.effectiveFrom > now && card.effectiveFrom < next) next = card.effectiveFrom;
+	for (const card of rates) if (card.effectiveFrom > now && card.effectiveFrom < next) next = card.effectiveFrom;
 	return next;
 }
 
@@ -1100,7 +1102,7 @@ export function providerMark(providerId: string): TspPickerMark {
 	return configured ? { ...mark, ...configured } : mark;
 }
 
-/** A provider's built-in picker mark: the terminal's logo, else its initials (`amazon-bedrock` → `AB`, `anthropic` → `An`). */
+/** A provider's built-in picker mark: the terminal's logo, else its initials (`amazon-bedrock` → `AB`, `msgwire` → `An`). */
 export function defaultProviderMark(providerId: string): TspPickerMark {
 	let text = markTexts.get(providerId);
 	if (text === undefined) {

@@ -103,7 +103,7 @@ export interface RuntimeOptions {
 
 // Strict base64: characters from the standard alphabet plus optional `=` padding, and a
 // length that is a multiple of four. URL-safe base64 and embedded whitespace are not
-// accepted — the Anthropic API only honors strict base64 in image sources.
+// accepted — the MsgWire API only honors strict base64 in image sources.
 const BASE64_STRICT_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 const DECIMAL_CSV_RE = /^\d{1,3}(?:,\d{1,3})*$/;
 

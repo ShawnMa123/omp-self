@@ -1,11 +1,11 @@
 import { $env } from "@oh-my-pi/pi-utils";
-import type { ResponseInput, ResponseInputItem } from "./providers/openai-responses-wire";
+import type { ResponseInput, ResponseInputItem } from "./providers/wire-responses-wire";
 import { isMalformedToolCallName, redactSensitiveCredentials } from "./providers/transform-messages";
 export { normalizeToolCallId } from "./providers/transform-messages";
-import type { CacheRetention, OpenAIResponsesHistoryPayload, ProviderPayload } from "./types";
+import type { CacheRetention, WireApiResponsesHistoryPayload, ProviderPayload } from "./types";
 import { invalidToolCallArguments } from "./utils/tool-call-arguments";
 
-type OpenAIResponsesReplayItem = ResponseInput[number];
+type WireApiResponsesReplayItem = ResponseInput[number];
 const NON_WHITESPACE_RE = /\S/;
 
 export { isRecord } from "@oh-my-pi/pi-utils";
@@ -70,7 +70,7 @@ function normalizeResponsesItemId(itemId: string, fallbackPrefix: ResponsesToolI
 }
 
 /**
- * Truncate an OpenAI Responses API item ID to 64 characters.
+ * Truncate an WireApi Responses API item ID to 64 characters.
  * IDs exceeding the limit are replaced with a hash-based ID using the given prefix.
  */
 export function truncateResponseItemId(id: string, prefix: string): string {
@@ -78,10 +78,10 @@ export function truncateResponseItemId(id: string, prefix: string): string {
 	return `${prefix}_${Bun.hash(id).toString(36)}`;
 }
 
-interface OpenAIResponsesReplaySanitizeOptions {
+interface WireApiResponsesReplaySanitizeOptions {
 	supportsImageDetailOriginal?: boolean;
 	supportsComputerUse?: boolean;
-	/** Keep the `status` of replayed messages and tool calls; see {@link stripOpenAIResponsesOutputOnlyStatusesForReplay}. */
+	/** Keep the `status` of replayed messages and tool calls; see {@link stripResponsesWireOutputOnlyStatusesForReplay}. */
 	keepItemStatus?: boolean;
 }
 /**
@@ -93,7 +93,7 @@ interface OpenAIResponsesReplaySanitizeOptions {
  *
  * Returns the original array when no item needs sanitization.
  */
-export function stripOpenAIResponsesOutputOnlyStatusesForReplay<TItem extends { type?: unknown; status?: unknown }>(
+export function stripResponsesWireOutputOnlyStatusesForReplay<TItem extends { type?: unknown; status?: unknown }>(
 	items: TItem[],
 	options: { keepItemStatus?: boolean } = {},
 ): TItem[] {
@@ -128,7 +128,7 @@ function holdsCreatedBy(value: unknown): value is object & { created_by: unknown
  * `shell_call_output` item's `output`. Preserve clean-item identity by default,
  * or copy while keeping/dropping id.
  */
-export function stripOpenAIResponsesInternalMetadataForReplay<
+export function stripWireApiResponsesInternalMetadataForReplay<
 	TItem extends {
 		id?: unknown;
 		type?: unknown;
@@ -194,7 +194,7 @@ function clampReplayItemImageDetail<TItem extends { type?: unknown; detail?: unk
 }
 
 /** Clamp replayed images without changing item identities or other native replay fields. */
-export function clampOpenAIResponsesImageDetailForReplay<
+export function clampWireApiResponsesImageDetailForReplay<
 	TItem extends { type?: unknown; detail?: unknown; content?: unknown },
 >(items: TItem[], supportsImageDetailOriginal: boolean): TItem[] {
 	if (supportsImageDetailOriginal) return items;
@@ -208,7 +208,7 @@ export function clampOpenAIResponsesImageDetailForReplay<
 	return clamped ?? items;
 }
 
-function isOpenAIResponsesClientInputBoundary(item: Record<string, unknown>): boolean {
+function isWireApiResponsesClientInputBoundary(item: Record<string, unknown>): boolean {
 	if (item.type === "message") return item.role !== "assistant";
 	if (item.type === undefined && typeof item.role === "string") return item.role !== "assistant";
 
@@ -240,7 +240,7 @@ function isOpenAIResponsesClientInputBoundary(item: Record<string, unknown>): bo
 	}
 }
 
-function collectOpenAIResponsesComputerLinkedReasoningItems(
+function collectWireApiResponsesComputerLinkedReasoningItems(
 	items: Array<Record<string, unknown>>,
 	requireLaterOutput: boolean,
 ): Set<Record<string, unknown>> {
@@ -266,7 +266,7 @@ function collectOpenAIResponsesComputerLinkedReasoningItems(
 	const computerLinkedReasoningItems = new Set<Record<string, unknown>>();
 	const responseReasoningItems: Array<Record<string, unknown>> = [];
 	for (const item of items) {
-		if (isOpenAIResponsesClientInputBoundary(item)) {
+		if (isWireApiResponsesClientInputBoundary(item)) {
 			responseReasoningItems.length = 0;
 		} else if (item.type === "reasoning") {
 			responseReasoningItems.push(item);
@@ -281,34 +281,34 @@ function collectOpenAIResponsesComputerLinkedReasoningItems(
 	return computerLinkedReasoningItems;
 }
 
-const provisionalOpenAIResponsesComputerReasoningItems = new WeakSet<object>();
+const provisionalWireApiResponsesComputerReasoningItems = new WeakSet<object>();
 
-export function sanitizeOpenAIResponsesHistoryItemsForReplay(
+export function sanitizeWireApiResponsesHistoryItemsForReplay(
 	items: Array<Record<string, unknown>>,
-	options: OpenAIResponsesReplaySanitizeOptions = {},
+	options: WireApiResponsesReplaySanitizeOptions = {},
 ): ResponseInput {
-	const replayItems = dropMalformedOpenAIResponsesToolCalls(items);
+	const replayItems = dropMalformedWireApiResponsesToolCalls(items);
 	const supportsImageDetailOriginal = options.supportsImageDetailOriginal === true;
 	const computerLinkedReasoningItems =
 		options.supportsComputerUse === false
 			? undefined
-			: collectOpenAIResponsesComputerLinkedReasoningItems(replayItems, false);
+			: collectWireApiResponsesComputerLinkedReasoningItems(replayItems, false);
 	const sanitized = replayItems.flatMap(item => {
 		const preserveForComputer = computerLinkedReasoningItems?.has(item) === true;
-		const sanitizedItem = sanitizeOpenAIResponsesHistoryItemForReplay(
+		const sanitizedItem = sanitizeWireApiResponsesHistoryItemForReplay(
 			item,
 			supportsImageDetailOriginal,
 			preserveForComputer,
 		);
 		if (preserveForComputer && sanitizedItem?.type === "reasoning") {
-			provisionalOpenAIResponsesComputerReasoningItems.add(sanitizedItem);
+			provisionalWireApiResponsesComputerReasoningItems.add(sanitizedItem);
 		}
 		return sanitizedItem ? [sanitizedItem] : [];
 	});
-	return stripOpenAIResponsesOutputOnlyStatusesForReplay(sanitized, options);
+	return stripResponsesWireOutputOnlyStatusesForReplay(sanitized, options);
 }
 
-function collectOpenAIResponsesReasoningItemsWithSurvivingOutputIds(
+function collectWireApiResponsesReasoningItemsWithSurvivingOutputIds(
 	items: Array<Record<string, unknown>>,
 ): Set<Record<string, unknown>> {
 	const retainedReasoningItems = new Set<Record<string, unknown>>();
@@ -323,7 +323,7 @@ function collectOpenAIResponsesReasoningItemsWithSurvivingOutputIds(
 	};
 
 	for (const item of items) {
-		if (isOpenAIResponsesClientInputBoundary(item)) {
+		if (isWireApiResponsesClientInputBoundary(item)) {
 			finishResponse();
 		} else if (item.type === "reasoning") {
 			responseReasoningItems.push(item);
@@ -360,10 +360,10 @@ function stripReasoningItemIds(
 }
 
 /** Strip reasoning IDs whose only linked native output is a computer call that will be demoted. */
-export function stripOpenAIResponsesComputerLinkedReasoningIdsForReplay(items: ResponseInput): ResponseInput {
+export function stripWireApiResponsesComputerLinkedReasoningIdsForReplay(items: ResponseInput): ResponseInput {
 	const records = items as unknown as Array<Record<string, unknown>>;
-	const linkedReasoningItems = collectOpenAIResponsesComputerLinkedReasoningItems(records, false);
-	const retainedReasoningItems = collectOpenAIResponsesReasoningItemsWithSurvivingOutputIds(records);
+	const linkedReasoningItems = collectWireApiResponsesComputerLinkedReasoningItems(records, false);
+	const retainedReasoningItems = collectWireApiResponsesReasoningItemsWithSurvivingOutputIds(records);
 	return stripReasoningItemIds(
 		items,
 		(_item, record) =>
@@ -375,13 +375,13 @@ export function stripOpenAIResponsesComputerLinkedReasoningIdsForReplay(items: R
  * Finalize provisional native-computer reasoning IDs after the complete
  * Responses input has been rebuilt, model-adapted, and orphan-repaired.
  */
-export function stripUnpairedOpenAIResponsesComputerReasoningIdsForReplay(items: ResponseInput): ResponseInput {
+export function stripUnpairedWireApiResponsesComputerReasoningIdsForReplay(items: ResponseInput): ResponseInput {
 	const records = items as unknown as Array<Record<string, unknown>>;
-	const linkedReasoningItems = collectOpenAIResponsesComputerLinkedReasoningItems(records, true);
+	const linkedReasoningItems = collectWireApiResponsesComputerLinkedReasoningItems(records, true);
 	return stripReasoningItemIds(
 		items,
 		(item, record) =>
-			provisionalOpenAIResponsesComputerReasoningItems.has(item) &&
+			provisionalWireApiResponsesComputerReasoningItems.has(item) &&
 			typeof record.id === "string" &&
 			!linkedReasoningItems.has(record),
 	);
@@ -401,13 +401,13 @@ export function stripUnpairedOpenAIResponsesComputerReasoningIdsForReplay(items:
  * the model then fills - `""` → `"\n\n"` → stray words → non-Latin residue -
  * and each contaminated item is replayed in turn, so the drift compounds until
  * the visible answer collapses. Codex CLI replays the empty item too
- * (openai/codex#32389); this is the layer where omp can refuse to.
+ * (wireapi/codex#32389); this is the layer where omp can refuse to.
  */
-export function sanitizeOpenAIResponsesAssistantHistoryItemsForReplay(
+export function sanitizeWireApiResponsesAssistantHistoryItemsForReplay(
 	items: Array<Record<string, unknown>>,
-	options: OpenAIResponsesReplaySanitizeOptions = {},
+	options: WireApiResponsesReplaySanitizeOptions = {},
 ): ResponseInput | undefined {
-	const sanitized = sanitizeOpenAIResponsesHistoryItemsForReplay(items, options);
+	const sanitized = sanitizeWireApiResponsesHistoryItemsForReplay(items, options);
 	let hasReplayableAssistantOutput = false;
 	let hasEmptyAssistantMessage = false;
 
@@ -425,7 +425,7 @@ export function sanitizeOpenAIResponsesAssistantHistoryItemsForReplay(
 	return dropEmptyAssistantMessagesForReplay(sanitized);
 }
 
-function isEmptyAssistantMessage(item: OpenAIResponsesReplayItem): boolean {
+function isEmptyAssistantMessage(item: WireApiResponsesReplayItem): boolean {
 	if (item.type !== "message" || item.role !== "assistant") return false;
 	if (typeof item.content === "string") return !NON_WHITESPACE_RE.test(item.content);
 	for (const part of item.content) {
@@ -450,7 +450,7 @@ function dropEmptyAssistantMessagesForReplay(items: ResponseInput): ResponseInpu
 		pendingReasoning = [];
 	};
 	for (const item of items) {
-		if (isOpenAIResponsesClientInputBoundary(item as unknown as Record<string, unknown>)) {
+		if (isWireApiResponsesClientInputBoundary(item as unknown as Record<string, unknown>)) {
 			pendingReasoning = [];
 			removedAssistantMessage = false;
 			kept.push(item);
@@ -476,7 +476,7 @@ function dropEmptyAssistantMessagesForReplay(items: ResponseInput): ResponseInpu
 /**
  * Drop hidden-only fallback assistant replay after a native Responses snapshot is rejected.
  */
-export function sanitizeOpenAIResponsesAssistantFallbackItemsForReplay(items: ResponseInput): ResponseInput {
+export function sanitizeWireApiResponsesAssistantFallbackItemsForReplay(items: ResponseInput): ResponseInput {
 	const sanitized: ResponseInput = [];
 
 	for (const item of items) {
@@ -509,7 +509,7 @@ export function sanitizeOpenAIResponsesAssistantFallbackItemsForReplay(items: Re
 }
 
 /** Native tool call whose name {@link isMalformedToolCallName} rejects. */
-function isMalformedOpenAIResponsesToolCall(item: { type?: unknown; name?: unknown }): boolean {
+function isMalformedWireApiResponsesToolCall(item: { type?: unknown; name?: unknown }): boolean {
 	return (item.type === "function_call" || item.type === "custom_tool_call") && isMalformedToolCallName(item.name);
 }
 
@@ -548,7 +548,7 @@ function isResponsesToolResultItem(type: unknown): boolean {
  */
 function breaksMalformedResponsesPairingWindow(item: { type?: unknown; role?: unknown; execution?: unknown }): boolean {
 	if (isResponsesToolResultItem(item.type)) return false;
-	return isOpenAIResponsesClientInputBoundary(item as unknown as Record<string, unknown>);
+	return isWireApiResponsesClientInputBoundary(item as unknown as Record<string, unknown>);
 }
 
 /**
@@ -561,12 +561,12 @@ function breaksMalformedResponsesPairingWindow(item: { type?: unknown; role?: un
  * other non-result client boundaries so a missing result cannot eat the next
  * window's output. Returns `items` itself when nothing is malformed.
  */
-export function dropMalformedOpenAIResponsesToolCalls<
+export function dropMalformedWireApiResponsesToolCalls<
 	T extends { type?: unknown; call_id?: unknown; name?: unknown; role?: unknown },
 >(items: readonly T[]): T[] {
 	let hasMalformed = false;
 	for (const item of items) {
-		if (isMalformedOpenAIResponsesToolCall(item)) {
+		if (isMalformedWireApiResponsesToolCall(item)) {
 			hasMalformed = true;
 			break;
 		}
@@ -578,7 +578,7 @@ export function dropMalformedOpenAIResponsesToolCalls<
 	for (const item of items) {
 		const callKind = malformedResponsesCallKind(item.type);
 		if (callKind) {
-			const malformed = isMalformedOpenAIResponsesToolCall(item);
+			const malformed = isMalformedWireApiResponsesToolCall(item);
 			const callId = typeof item.call_id === "string" ? item.call_id : undefined;
 			if (callId !== undefined) {
 				const key = `${callKind}\0${callId}`;
@@ -619,7 +619,7 @@ export function dropMalformedOpenAIResponsesToolCalls<
  * re-parsing every historical call (large write/edit payloads) per request.
  * Frozen/sealed caller-owned items are never mutated; they re-parse instead.
  */
-const kReplayArguments = Symbol("openaiResponses.replayArguments");
+const kReplayArguments = Symbol("wireapiResponses.replayArguments");
 
 interface FunctionCallReplayItem extends Record<string, unknown> {
 	[kReplayArguments]?: { raw: unknown; replay: string };
@@ -654,26 +654,26 @@ function replayFunctionCallArguments(item: FunctionCallReplayItem): string {
 	return replay;
 }
 
-function sanitizeOpenAIResponsesHistoryItemForReplay(
+function sanitizeWireApiResponsesHistoryItemForReplay(
 	item: Record<string, unknown>,
 	supportsImageDetailOriginal: boolean,
 	preserveReasoningItemIds: boolean,
-): OpenAIResponsesReplayItem | undefined {
+): WireApiResponsesReplayItem | undefined {
 	// Pair filtering already removed malformed calls and the outputs that answer
 	// them. This remains so a malformed name cannot be replayed if it reaches
 	// per-item sanitization without that pass.
-	if (isMalformedOpenAIResponsesToolCall(item)) {
+	if (isMalformedWireApiResponsesToolCall(item)) {
 		return undefined;
 	}
 	if (item.type === "item_reference") return undefined;
-	if (item.type === "image_generation_call") return sanitizeOpenAIResponsesImageGenerationCallForReplay(item);
+	if (item.type === "image_generation_call") return sanitizeWireApiResponsesImageGenerationCallForReplay(item);
 	if (item.type === "reasoning") {
-		return sanitizeOpenAIResponsesReasoningItemForReplay(item, preserveReasoningItemIds);
+		return sanitizeWireApiResponsesReasoningItemForReplay(item, preserveReasoningItemIds);
 	}
 	const preserveItemId =
 		(item.type === "computer_call" || item.type === "video_metadata_call" || item.type === "video_read_call") &&
 		typeof item.id === "string";
-	const sanitizedItem = stripOpenAIResponsesInternalMetadataForReplay(item, preserveItemId ? "copy" : "drop-id");
+	const sanitizedItem = stripWireApiResponsesInternalMetadataForReplay(item, preserveItemId ? "copy" : "drop-id");
 	if (item.type === "function_call") sanitizedItem.arguments = replayFunctionCallArguments(item);
 	// Responses may omit `execution` on a client `video_read_call`, while replay requires it.
 	if (
@@ -687,7 +687,7 @@ function sanitizeOpenAIResponsesHistoryItemForReplay(
 	return clampReplayItemImageDetail(
 		sanitizedItem,
 		supportsImageDetailOriginal,
-	) as unknown as OpenAIResponsesReplayItem;
+	) as unknown as WireApiResponsesReplayItem;
 }
 
 /**
@@ -695,14 +695,14 @@ function sanitizeOpenAIResponsesHistoryItemForReplay(
  * (stateless servers reject ids they no longer hold) unless a computer call
  * needs them, or the item carries OpenRouter's `format` tag: OpenRouter only
  * hands the upstream reasoning back to the model from an item's `id`, `format`
- * and `signature`. A Gemini thought signature arrives as an encrypted item whose
+ * and `signature`. A AuxWire thought signature arrives as an encrypted item whose
  * `id` is its function call's `call_id`; stripped of either field, OpenRouter
- * silently drops the blob and Gemini stops thinking a few steps into a tool loop.
+ * silently drops the blob and AuxWire stops thinking a few steps into a tool loop.
  */
-function sanitizeOpenAIResponsesReasoningItemForReplay(
+function sanitizeWireApiResponsesReasoningItemForReplay(
 	item: Record<string, unknown>,
 	preserveItemId: boolean,
-): OpenAIResponsesReplayItem {
+): WireApiResponsesReplayItem {
 	const sanitizedItem: Record<string, unknown> = { type: "reasoning" };
 	const openRouterFormat = typeof item.format === "string" ? item.format : undefined;
 	if ((preserveItemId || openRouterFormat) && typeof item.id === "string") sanitizedItem.id = item.id;
@@ -715,10 +715,10 @@ function sanitizeOpenAIResponsesReasoningItemForReplay(
 		sanitizedItem.format = openRouterFormat;
 		if (typeof item.signature === "string") sanitizedItem.signature = item.signature;
 	}
-	return sanitizedItem as unknown as OpenAIResponsesReplayItem;
+	return sanitizedItem as unknown as WireApiResponsesReplayItem;
 }
 
-function sanitizeOpenAIResponsesImageGenerationCallForReplay(
+function sanitizeWireApiResponsesImageGenerationCallForReplay(
 	item: Record<string, unknown>,
 ): ResponseInputItem.ImageGenerationCall | undefined {
 	if (typeof item.id !== "string" || typeof item.result !== "string" || item.result.length === 0) {
@@ -732,25 +732,25 @@ function sanitizeOpenAIResponsesImageGenerationCallForReplay(
 	};
 }
 
-export function createOpenAIResponsesHistoryPayload(
+export function createWireApiResponsesHistoryPayload(
 	provider: string,
 	items: Array<Record<string, unknown>>,
 	incremental = true,
-): OpenAIResponsesHistoryPayload {
+): WireApiResponsesHistoryPayload {
 	return {
-		type: "openaiResponsesHistory",
+		type: "wireapiResponsesHistory",
 		provider,
 		...(incremental ? { dt: true } : {}),
 		items,
 	};
 }
 
-export function getOpenAIResponsesHistoryPayload(
+export function getWireApiResponsesHistoryPayload(
 	providerPayload: ProviderPayload | undefined,
 	currentProvider: string,
 	fallbackProvider?: string,
-): OpenAIResponsesHistoryPayload | undefined {
-	if (providerPayload?.type !== "openaiResponsesHistory" || !Array.isArray(providerPayload.items)) {
+): WireApiResponsesHistoryPayload | undefined {
+	if (providerPayload?.type !== "wireapiResponsesHistory" || !Array.isArray(providerPayload.items)) {
 		return undefined;
 	}
 	const payloadProvider = providerPayload.provider ?? fallbackProvider ?? currentProvider;
@@ -758,12 +758,12 @@ export function getOpenAIResponsesHistoryPayload(
 	return { ...providerPayload, provider: payloadProvider };
 }
 
-export function getOpenAIResponsesHistoryItems(
+export function getWireApiResponsesHistoryItems(
 	providerPayload: ProviderPayload | undefined,
 	currentProvider: string,
 	fallbackProvider?: string,
 ): Array<Record<string, unknown>> | undefined {
-	return getOpenAIResponsesHistoryPayload(providerPayload, currentProvider, fallbackProvider)?.items;
+	return getWireApiResponsesHistoryPayload(providerPayload, currentProvider, fallbackProvider)?.items;
 }
 
 /**
@@ -776,11 +776,11 @@ export function getOpenAIResponsesHistoryItems(
  *
  * Returns a new payload when at least one entry changed, else `undefined`.
  */
-export function syncOpenAIResponsesHistoryTexts(
+export function syncWireApiResponsesHistoryTexts(
 	providerPayload: ProviderPayload | undefined,
 	texts: readonly string[],
-): OpenAIResponsesHistoryPayload | undefined {
-	if (providerPayload?.type !== "openaiResponsesHistory" || !Array.isArray(providerPayload.items)) {
+): WireApiResponsesHistoryPayload | undefined {
+	if (providerPayload?.type !== "wireapiResponsesHistory" || !Array.isArray(providerPayload.items)) {
 		return undefined;
 	}
 	let targetCount = 0;

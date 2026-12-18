@@ -30,7 +30,7 @@ export class NativeCompactionError extends Error {
 	override readonly name = "NativeCompactionError" as const;
 	/**
 	 * @param transportRetried The failing protocol's transport already retried
-	 * transient failures (Anthropic Messages provider loop, V2 stream), so
+	 * transient failures (MsgWire Messages provider loop, V2 stream), so
 	 * replaying the request multiplies that budget; a single-shot transport (V1
 	 * `/responses/compact`) leaves retrying to the caller.
 	 */

@@ -286,7 +286,7 @@ function appendRawMessage(lines: string[], message: AgentMessage, includeThinkin
 					// Opaque provider-encrypted reasoning: keep a marker for the
 					// block's presence, not the undecipherable blob.
 					lines.push(`[redacted thinking: ${block.data.length} chars omitted]`);
-				} else if (block.type === "anthropicServerTool") {
+				} else if (block.type === "msgwireServerTool") {
 					// Serialize the complete retained server block. Reconstructing a
 					// projected subset silently drops metadata (e.g. `caller`) that
 					// recovery may need, and server-side search results can hold the
@@ -497,7 +497,7 @@ function liveTranscriptMessages(session: AgentSessionHandle): readonly AgentMess
  * durable session-entry id, making references unambiguous across compactions
  * and branch rewinds. `includeThinking: false` leaves assistant reasoning out,
  * for a reader whose classifier refuses its own reasoning quoted back as text
- * (`classifier-cot-extraction`, Claude's `reasoning_extraction`).
+ * (`classifier-cot-extraction`, AltCli's `reasoning_extraction`).
  */
 export function formatCurrentBranchFullHistory(
 	entries: readonly SessionEntry[],

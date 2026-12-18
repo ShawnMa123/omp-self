@@ -12,7 +12,7 @@
  * While the TUI owns the terminal, save a copy of each descriptor and dup2 a
  * redirect target over it; restore the saved copies whenever terminal
  * ownership is released (external editor, Ctrl+Z suspend, shutdown, crash
- * restore). This mirrors openai/codex#24459, but redirects to the omp log file
+ * restore). This mirrors wireapi/codex#24459, but redirects to the omp log file
  * instead of /dev/null so diagnostics stay greppable and Bun native-crash
  * reports (which abort before any JS cleanup can restore fd 2) are preserved.
  *

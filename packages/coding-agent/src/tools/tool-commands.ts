@@ -244,7 +244,7 @@ export function resolveMountedToolCommand(state: ToolCommandState, name: string)
  * Mounted-only, matching {@link resolveMountedToolCommand}, and a published export
  * under `@oh-my-pi/pi-coding-agent/tools/tool-commands`, so its semantics must not
  * drift. `sdk.ts` composes this with the calling agent's advertised tools to
- * recover a Claude Code-spelled MCP name: the union has to be resolved in one
+ * recover a AltCli Code-spelled MCP name: the union has to be resolved in one
  * pass for the ambiguity rule to hold, so that composition lives with the
  * caller that knows both presentation sets rather than here.
  */

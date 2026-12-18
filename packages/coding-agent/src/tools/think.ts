@@ -7,7 +7,7 @@ export function supportsExternalThinking(model: Model | null | undefined): boole
 	if (!model) return false;
 	const compat = model.compat;
 	const requiresThinking =
-		model.api === "anthropic-messages" &&
+		model.api === "msgwire-messages" &&
 		compat !== undefined &&
 		"requiresThinkingEnabled" in compat &&
 		compat.requiresThinkingEnabled === true;
@@ -28,10 +28,10 @@ export function supportsExternalThinking(model: Model | null | undefined): boole
 		return !model.reasoning || model.thinking?.mode === "budget" || model.thinking?.suppressWhenOff === true;
 	}
 	return (
-		model.api === "openai-responses" ||
-		model.api === "azure-openai-responses" ||
-		model.api === "openai-codex-responses" ||
-		model.api === "anthropic-messages"
+		model.api === "wireapi-responses" ||
+		model.api === "azure-wireapi-responses" ||
+		model.api === "wireapi-codex-responses" ||
+		model.api === "msgwire-messages"
 	);
 }
 

@@ -28,7 +28,7 @@ import {
 	type SimpleStreamOptions,
 	streamSimple,
 } from "@oh-my-pi/pi-ai";
-import { streamAnthropic } from "@oh-my-pi/pi-ai/providers/register-builtins";
+import { streamChatWire } from "@oh-my-pi/pi-ai/providers/register-builtins";
 import type { Effort } from "@oh-my-pi/pi-catalog/effort";
 import { clampThinkingLevelForModel, getSupportedEfforts } from "@oh-my-pi/pi-catalog/model-thinking";
 import {
@@ -149,23 +149,23 @@ export { calculateCost, getBundledModel, getBundledModels, getBundledProviders, 
 export const getModel = getBundledModel;
 export const getModels = getBundledModels;
 
-const ANTHROPIC_MESSAGES_API = {
-	// Loads the Anthropic transport on first invocation, not extension setup.
-	stream: streamAnthropic,
-	streamSimple: (model: Model<"anthropic-messages">, context: Context, options?: SimpleStreamOptions) =>
+const MSGWIRE_MESSAGES_API = {
+	// Loads the MsgWire transport on first invocation, not extension setup.
+	stream: streamChatWire,
+	streamSimple: (model: Model<"msgwire-messages">, context: Context, options?: SimpleStreamOptions) =>
 		streamSimple(model, context, options),
 };
 
 /**
- * Expose OMP's Anthropic transport through the legacy `/compat` provider
+ * Expose OMP's MsgWire transport through the legacy `/compat` provider
  * factory used by extensions such as `pi-background-tasks`.
  */
-export function anthropicMessagesApi() {
-	return ANTHROPIC_MESSAGES_API;
+export function msgwireMessagesApi() {
+	return MSGWIRE_MESSAGES_API;
 }
 
 /**
- * Stream OpenAI Responses through the historical simple-options contract.
+ * Stream WireApi Responses through the historical simple-options contract.
  *
  * Legacy `/compat` callers pass {@link SimpleStreamOptions}; routing through
  * `streamSimple` preserves option normalization before provider dispatch.
@@ -174,8 +174,8 @@ export function anthropicMessagesApi() {
  * responsibility**. Oneshot callers that collect the full result before acting
  * should wrap with `retryTransientCompletion` from `@oh-my-pi/pi-ai`.
  */
-export function streamSimpleOpenAIResponses(
-	model: Model<"openai-responses">,
+export function streamSimpleWireApiResponses(
+	model: Model<"wireapi-responses">,
 	context: Context,
 	options?: SimpleStreamOptions,
 ): AssistantMessageEventStream {

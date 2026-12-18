@@ -3,7 +3,7 @@ import { resolveCatalogPolicy } from "./catalog-policy";
 import type { ResolveRoute } from "./resolve";
 
 /**
- * Ordered model ids for Anthropic's server-side refusal `fallbacks` chain,
+ * Ordered model ids for MsgWire's server-side refusal `fallbacks` chain,
  * authored on the `server-side-fallback-models` catalog axis, on `route`'s
  * upstream when it names one. Empty when no rule assigns a chain (the model,
  * host or upstream does not support the feature).

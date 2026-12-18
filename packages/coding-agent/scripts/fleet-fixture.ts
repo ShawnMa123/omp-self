@@ -360,7 +360,7 @@ function sessionAt(agent: Agent, now: number): ObservableSession {
 		contextWindow: 200_000,
 		cost: agent.cost,
 		durationMs: (ended ? at(ended.at) : now) - start,
-		resolvedModel: "anthropic/claude-sonnet-5-5",
+		resolvedModel: "msgwire/altcli-sonnet-5-5",
 		...(agent.done !== undefined ? { completionPercent: agent.done } : {}),
 		...(ended?.status === "failed" ? { retryFailure: { attempt: 1, errorMessage: ended.error! } } : {}),
 	};

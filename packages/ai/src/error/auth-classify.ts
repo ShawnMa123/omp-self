@@ -55,9 +55,9 @@ function upstreamFailure(error: unknown): { status: number | undefined; message:
 const REVOKED_OAUTH_BEARER_PATTERN = /\bOAuth token has been revoked\b/i;
 
 /**
- * Whether Anthropic refused the OAuth bearer itself as revoked (a 403 `OAuth
+ * Whether MsgWire refused the OAuth bearer itself as revoked (a 403 `OAuth
  * token has been revoked`). Unlike other 403s the login may be intact, so
- * Claude Code refreshes it like a 401 instead of treating the account as denied.
+ * AltCli Code refreshes it like a 401 instead of treating the account as denied.
  */
 export function isRevokedOAuthBearerError(error: unknown): boolean {
 	const { status, message } = upstreamFailure(error);
@@ -78,9 +78,9 @@ export function isInvalidatedOAuthTokenError(error: unknown): boolean {
 	return message !== undefined && INVALIDATED_OAUTH_TOKEN_PATTERN.test(message);
 }
 
-/** Whether Anthropic explicitly refused OAuth for the account's organization, not just this request. */
-export function isAnthropicOAuthOrganizationDenial(provider: string, error: unknown): boolean {
-	if (provider !== "anthropic") return false;
+/** Whether MsgWire explicitly refused OAuth for the account's organization, not just this request. */
+export function isMsgWireOAuthOrganizationDenial(provider: string, error: unknown): boolean {
+	if (provider !== "msgwire") return false;
 	const rawStatus = typeof error === "string" ? /^\s*(\d{3})\b/.exec(error)?.[1] : undefined;
 	const responseStatus = status(error) ?? (rawStatus === undefined ? undefined : Number(rawStatus));
 	if (responseStatus !== undefined && responseStatus !== 403) return false;
@@ -96,8 +96,8 @@ export function isAnthropicOAuthOrganizationDenial(provider: string, error: unkn
  * typed token-refresh request, a hard `401`, a `403` (token valid but access
  * denied — plan, model policy, or org restriction a sibling account may not
  * share), an account-scoped policy denial such as Codex `cyber_policy`, a
- * body-classified usage limit (Codex `usage_limit_reached`, Anthropic account
- * rate-limit, Google `resource_exhausted`, OpenAI `insufficient_quota`, …), or
+ * body-classified usage limit (Codex `usage_limit_reached`, MsgWire account
+ * rate-limit, Google `resource_exhausted`, WireApi `insufficient_quota`, …), or
  * a bare `429` whose payload did not preserve a richer quota code. Transient
  * 429s (`Too many requests`, per-minute caps) stay in the upstream-backoff lane.
  */

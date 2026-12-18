@@ -358,7 +358,7 @@ function validation(node: KdlNodeView): CompiledAuthValidation {
 			if (maxTokens !== undefined) result.maxTokens = maxTokens;
 			return result;
 		}
-		case "anthropic-messages":
+		case "msgwire-messages":
 			leaf(node, ["base-url", "model", "label", "optional", "trust-forbidden"]);
 			return { kind, ...common, baseUrl: requiredProp(node, "base-url"), model: requiredProp(node, "model") };
 		case "models-endpoint": {

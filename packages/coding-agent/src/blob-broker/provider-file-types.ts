@@ -6,7 +6,7 @@ import { errorMessage, isEnoent } from "@oh-my-pi/pi-utils";
 import type { RemoteDeleteAction } from "./publication";
 
 /** Model providers whose official APIs support reusable uploaded-file references. */
-export type ProviderFileProvider = "openai" | "anthropic" | "google";
+export type ProviderFileProvider = "wireapi" | "msgwire" | "google";
 
 /** Immutable bytes supplied to a provider-native file client. */
 export interface ProviderFileUploadRequest {
@@ -24,7 +24,7 @@ export interface ProviderFileUploadRequest {
 export interface ProviderFileHandle {
 	/** Provider that owns the remote file. */
 	readonly provider: ProviderFileProvider;
-	/** Provider-assigned identifier, used by OpenAI and Anthropic. */
+	/** Provider-assigned identifier, used by WireApi and MsgWire. */
 	readonly id?: string;
 	/** Provider-assigned URI, used by Google. */
 	readonly uri?: string;
@@ -114,7 +114,7 @@ const PersistedDeleteActionSchema = type({
 	"body?": "string",
 });
 const PersistedHandleSchema = type({
-	provider: "'openai' | 'anthropic' | 'google'",
+	provider: "'wireapi' | 'msgwire' | 'google'",
 	"id?": "string > 0",
 	"uri?": "string > 0",
 	mimeType: "string > 0",
@@ -123,7 +123,7 @@ const PersistedHandleSchema = type({
 	delete: PersistedDeleteActionSchema,
 });
 const PersistedEntrySchema = type({
-	provider: "'openai' | 'anthropic' | 'google'",
+	provider: "'wireapi' | 'msgwire' | 'google'",
 	credentialHash: "string > 0",
 	contentHash: "string > 0",
 	handle: PersistedHandleSchema,
@@ -338,7 +338,7 @@ export class ProviderFileCache {
 	/** Return current counts and persistence state for CLI presentation. */
 	status(): ProviderFileCacheStatus {
 		this.purgeExpired();
-		const providers: Record<ProviderFileProvider, number> = { openai: 0, anthropic: 0, google: 0 };
+		const providers: Record<ProviderFileProvider, number> = { wireapi: 0, msgwire: 0, google: 0 };
 		let bytes = 0;
 		for (const entry of this.#entries.values()) {
 			providers[entry.provider]++;

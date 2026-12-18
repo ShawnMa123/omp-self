@@ -1,9 +1,9 @@
 /**
- * Local client-side decoder for OpenAI Responses `video_read` tool calls.
+ * Local client-side decoder for WireApi Responses `video_read` tool calls.
  *
  * Implements the client-execution wire contract documented in
- * https://developers.openai.com/api/docs/guides/tools-video-understanding and
- * OpenAI's reference `client_side_video_understanding` implementation using
+ * https://developers.wireapi.com/api/docs/guides/tools-video-understanding and
+ * WireApi's reference `client_side_video_understanding` implementation using
  * system `ffprobe` and `ffmpeg`.
  *
  * All returned failure diagnostics are sanitized so local filesystem paths and
@@ -24,7 +24,7 @@ export const MAX_VIDEO_FRAMES = 16_384;
 export const MAX_VIDEO_JPEG_BYTES = 50 * 1024 * 1024;
 /** Maximum inline audio data URL size including prefix and base64 payload (50 MiB). */
 export const MAX_VIDEO_AUDIO_URL_BYTES = 50 * 1024 * 1024;
-/** Mono PCM sample rate used for WAV audio slices (matches OpenAI reference client). */
+/** Mono PCM sample rate used for WAV audio slices (matches WireApi reference client). */
 export const VIDEO_READ_AUDIO_RATE = 24_000;
 /** Minimum audio clip length in samples at 24 kHz (12.5 ms). */
 const MIN_VIDEO_AUDIO_SAMPLES = 300;
@@ -381,7 +381,7 @@ async function extractVideoReadAudio(
 
 	const tmp = TempDir.createSync("@pi-video-read-audio-");
 	try {
-		// Preroll before `-i` avoids dropping AAC priming packets near `start` (matching OpenAI's reference).
+		// Preroll before `-i` avoids dropping AAC priming packets near `start` (matching WireApi's reference).
 		const fastSeek = start > 0.5 ? start - 0.5 : 0;
 		const postSeek = start - fastSeek;
 		const seekArgs = [

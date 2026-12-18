@@ -285,7 +285,7 @@ const pkg = (scope: string, name: string) => `/api/v1/skills/@${scope}/${name}`;
  * - `report` POST `{ reason: string }`
  * - `takedown` POST `{ reason: string }` (admins)
  * - `orgs` POST `{ name }`; `orgMember` PUT `{ role }` / DELETE
- * - `importSkill` POST body = Claude `.skill` zip (bearer) → {@link SkillPublishResponse}
+ * - `importSkill` POST body = AltCli `.skill` zip (bearer) → {@link SkillPublishResponse}
  */
 export const SKILLS_ROUTES = {
 	home: "/api/v1/home",

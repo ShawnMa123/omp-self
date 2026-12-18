@@ -5,8 +5,20 @@
  * by providing authorization URL, token URL, and client credentials.
  */
 
-import type { OAuthCallbackFlowOptions } from "@oh-my-pi/pi-ai/oauth/callback-server";
-import { OAuthCallbackFlow } from "@oh-my-pi/pi-ai/oauth/callback-server";
+interface OAuthCallbackFlowOptions {
+	signal?: AbortSignal;
+	[key: string]: unknown;
+}
+
+class OAuthCallbackFlow {
+	protected readonly ctrl: OAuthController;
+	constructor(ctrl: OAuthController, _options?: OAuthCallbackFlowOptions) {
+		this.ctrl = ctrl;
+	}
+	async login(): Promise<OAuthCredentials> {
+		throw new Error("OAuth callback flow is disabled in offline build.");
+	}
+}
 import type { OAuthController, OAuthCredentials } from "@oh-my-pi/pi-ai/oauth/types";
 import type { FetchImpl } from "@oh-my-pi/pi-ai/types";
 import { getActiveProfile } from "@oh-my-pi/pi-utils/dirs";

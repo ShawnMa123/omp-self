@@ -136,7 +136,7 @@ const TITLE_DRIFT_TURN_CHARS = 1000;
 export function sanitizeAssistantForReparentedHistory(message: AssistantMessage): AssistantMessage {
 	const content: AssistantMessage["content"] = [];
 	for (const block of message.content) {
-		if (block.type === "redactedThinking" || block.type === "anthropicServerTool") continue;
+		if (block.type === "redactedThinking" || block.type === "msgwireServerTool") continue;
 		if (block.type === "thinking") {
 			// Signatures are replay-bound and go; summary and narration state are provenance and stay.
 			content.push({
@@ -388,7 +388,7 @@ function normalizeSessionMessageForProviderReplay(message: AgentMessage): unknow
 			};
 		case "assistant": {
 			const isResponsesFamilyMessage =
-				message.api === "openai-responses" || message.api === "openai-codex-responses";
+				message.api === "wireapi-responses" || message.api === "wireapi-codex-responses";
 			return {
 				role: message.role,
 				content:
@@ -512,8 +512,8 @@ export interface DemotedInterruptedThinking {
  * message — reasoning that was still streaming when the user aborted.
  *
  * A block joins the run only when it is a non-empty `thinking` block with no
- * `thinkingSignature`. A signed/complete thinking block (Anthropic signature,
- * OpenAI reasoning item id) is safely replayable, so it ends the run and stays
+ * `thinkingSignature`. A signed/complete thinking block (MsgWire signature,
+ * WireApi reasoning item id) is safely replayable, so it ends the run and stays
  * in place — as do `redactedThinking` encrypted blobs, text, tool calls,
  * empty-thinking blocks, and trailing empty text placeholders.
  */
@@ -602,7 +602,7 @@ function hasText(content: { text?: unknown }): boolean {
  * A block that is real output from the model.
  *
  * Everything the assistant can emit counts except two: unsigned thinking, which
- * is not provider-authenticated and not actionable, and Anthropic's `fallback`
+ * is not provider-authenticated and not actionable, and MsgWire's `fallback`
  * marker, which records that the request was routed elsewhere rather than
  * carrying any output. A native image response often arrives with no text and
  * no tool call at all, so recognising only those would call it nothing.
@@ -612,7 +612,7 @@ function isActionableContent(content: AssistantMessage["content"][number] | unde
 		case "toolCall":
 		case "image":
 		case "redactedThinking":
-		case "anthropicServerTool":
+		case "msgwireServerTool":
 			return true;
 		case "text":
 			return hasText(content);
@@ -636,7 +636,7 @@ export function isEmptyAssistantStop(message: Pick<AssistantMessage, "stopReason
 		case "stop":
 			return !message.content.some(isActionableContent);
 		case "toolUse":
-			// An orphaned toolUse stop (no tool_use block) corrupts Anthropic history:
+			// An orphaned toolUse stop (no tool_use block) corrupts MsgWire history:
 			// a later tool_result has nothing to anchor to. Thinking alone cannot anchor
 			// a tool_result, so it does not rescue a toolUse stop here.
 			return !message.content.some(
@@ -1047,13 +1047,13 @@ export function pythonExecutionToText(msg: PythonExecutionMessage): string {
 	return text;
 }
 
-export function sanitizeRehydratedOpenAIResponsesAssistantMessage(message: AssistantMessage): AssistantMessage {
-	if (message.providerPayload?.type !== "openaiResponsesHistory") {
+export function sanitizeRehydratedWireApiResponsesAssistantMessage(message: AssistantMessage): AssistantMessage {
+	if (message.providerPayload?.type !== "wireapiResponsesHistory") {
 		return message;
 	}
 	// Only GitHub Copilot rejects replayed assistant-side native history on a
 	// warmed (resumed) session with HTTP 401 — that is the sole reason this strip
-	// exists. For every other Responses-family provider (OpenAI, OpenAI-Codex,
+	// exists. For every other Responses-family provider (WireApi, WireApi-Codex,
 	// Azure) the encrypted reasoning and native response items are self-contained
 	// and MUST survive rehydration: remote compaction replays them to rebuild
 	// faithful native history (user + assistant turns + encrypted reasoning), and
@@ -1263,7 +1263,7 @@ function convertOne(m: AgentMessage, interruptedNext: boolean, obfuscator?: Secr
 			// single message). Splitting by image presence keeps text-only mentions on
 			// the higher-priority `developer` slot while routing image attachments
 			// through `user`, the only Responses content slot that legitimately accepts
-			// `input_image` (Codex chatgpt.com /codex/responses rejects everything else
+			// `input_image` (Codex gateway.internal /codex/responses rejects everything else
 			// with `Invalid value: 'input_image'`, #3443).
 			const wrap = (file: FileMentionMessage["files"][number]): string => {
 				const inner = file.content ? `\n${file.content}\n` : "\n";
@@ -1361,7 +1361,7 @@ function convertOne(m: AgentMessage, interruptedNext: boolean, obfuscator?: Secr
 			const userInterrupted = m.stopReason === "aborted" && isUserInterruptAbort(m);
 			const source = interruptedNext || userInterrupted ? stripDemotedThinkingForLlm(m) : m;
 			// An empty interrupted response still carries the controls its request
-			// sent (e.g. an Anthropic `tool_removal`); later requests replay them from it.
+			// sent (e.g. an MsgWire `tool_removal`); later requests replay them from it.
 			if (userInterrupted && !interruptedNext && source.content.length === 0 && m.requestControls === undefined) {
 				return [];
 			}

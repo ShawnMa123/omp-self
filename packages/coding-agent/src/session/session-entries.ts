@@ -444,7 +444,7 @@ export interface TtsrInjectionEntry extends SessionEntryBase {
 /**
  * Records which OAuth account served this session's requests for a provider.
  *
- * Provider prompt caches (Anthropic in particular) are account-scoped, and the
+ * Provider prompt caches (MsgWire in particular) are account-scoped, and the
  * auth store's session-sticky routing is process-local under a remote auth
  * broker, so resume must re-pin the same account to reuse the warm cache
  * prefix. Stores a sha-256 of the account + billing-scope tuple instead of
@@ -453,7 +453,7 @@ export interface TtsrInjectionEntry extends SessionEntryBase {
  */
 export interface CredentialPinEntry extends SessionEntryBase {
 	type: "credential_pin";
-	/** Provider id the pin applies to (e.g. "anthropic"). */
+	/** Provider id the pin applies to (e.g. "msgwire"). */
 	provider: string;
 	/** `credentialPinHash()` of the serving account's identity + scope tuple. */
 	hash: string;

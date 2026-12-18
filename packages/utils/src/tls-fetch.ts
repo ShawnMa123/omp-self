@@ -2,8 +2,8 @@
  * `NODE_EXTRA_CA_CERTS` shim for Bun's `fetch`.
  *
  * Node's TLS layer honours `NODE_EXTRA_CA_CERTS` natively, but Bun's
- * `fetch` does not, and both the provider streams (`openai-responses`,
- * `openai-completions`, `openai-codex-responses`, `ollama-chat`, ...) and
+ * `fetch` does not, and both the provider streams (`wireapi-responses`,
+ * `wireapi-completions`, `wireapi-codex-responses`, `ollama-chat`, ...) and
  * catalog model discovery (`/models` probes) route every request through
  * Bun's runtime. Without this wrapper, corporate relays and private
  * gateways behind a custom CA bundle fail with
@@ -114,7 +114,7 @@ export function resolveExtraCa(): string | undefined {
  * list, the runtime default trust store is included alongside the extra bundle —
  * Bun's `tls.ca` replaces the default trust store, so omitting roots would
  * break every public host. When the caller already curated a list (e.g.
- * Anthropic Foundry's mTLS options, which already seed
+ * MsgWire Foundry's mTLS options, which already seed
  * `tls.getCACertificates("default")`), only the extra CA is appended.
  */
 export function withExtraCaInit(init: RequestInit | undefined, extraCa: string): RequestInit {
@@ -134,7 +134,7 @@ export function withExtraCaInit(init: RequestInit | undefined, extraCa: string):
 /**
  * Wrap `fetchImpl` so every call honours `NODE_EXTRA_CA_CERTS`. Idempotent:
  * a fetch already wrapped is returned unchanged so repeated composition
- * (Anthropic auth-retry replays, request-debug fan-out) never stacks
+ * (MsgWire auth-retry replays, request-debug fan-out) never stacks
  * wrappers. When the env var is unset the original fetch is returned, so
  * default deployments pay nothing.
  */

@@ -41,7 +41,7 @@ export const OUTPUT_FIT_HEADWAY_TOKENS = 64;
  * Output cap for a request, so prompt plus output stays inside the model's
  * context window.
  *
- * Chat Completions-style providers (DeepSeek, OpenAI, vLLM, ...) reject a
+ * Chat Completions-style providers (DeepSeek, WireApi, vLLM, ...) reject a
  * request whose prompt tokens plus `max_tokens` exceed the window. Every
  * request asks for `model.maxTokens` of output by default, so without this a
  * large model output cap (DeepSeek V4: ~384k of a ~1M window) makes every
@@ -59,7 +59,7 @@ export const OUTPUT_FIT_HEADWAY_TOKENS = 64;
  * Returns `maxTokens` unchanged when the requested cap already fits, the
  * model declares no window, the host ends generation at the window itself
  * instead of rejecting the request (`stops-output-at-context-window`, e.g.
- * Claude 4.5+ on the Claude API), or nothing would be requested (including an
+ * AltCli 4.5+ on the AltCli API), or nothing would be requested (including an
  * OpenRouter-hosted model with no caller cap: the transport omits the catalog
  * default there so each upstream self-caps, and a fitted value would turn into
  * an explicit cap that filters upstreams). Otherwise returns
@@ -73,7 +73,7 @@ export const OUTPUT_FIT_HEADWAY_TOKENS = 64;
  * pi-ai has no tokenizer; callers apply it in their `streamFn` (coding-agent
  * does so in its shared settings-aware wrapper).
  *
- * Not fixed: Anthropic budget-thinking transports raise `max_tokens` back to
+ * Not fixed: MsgWire budget-thinking transports raise `max_tokens` back to
  * at least the thinking budget plus a fallback buffer downstream
  * (`ensureMaxTokensForThinking`), so a fitted cap below that is overridden
  * and the request can still exceed the window as before.
@@ -95,11 +95,8 @@ export function fitOutputTokensToContextWindow(
 	return Math.max(MIN_FITTED_OUTPUT_TOKENS, room);
 }
 
-/** OpenRouter hosts drop the catalog default cap unless the endpoint always needs one. */
-function omitsDefaultOutputCap(compat: Model["compat"] | undefined): boolean {
-	return (
-		compat !== undefined && "isOpenRouterHost" in compat && compat.isOpenRouterHost && !compat.alwaysSendMaxTokens
-	);
+function omitsDefaultOutputCap(_compat: Model["compat"] | undefined): boolean {
+	return false;
 }
 
 /**
@@ -154,7 +151,7 @@ function countFramingTokens(context: Context, tokenizer: Tokenizer): number {
 	return (
 		countFraming(systemPrompt, tokenizer, () => [...(systemPrompt ?? [])]) +
 		countFraming(tools, tokenizer, () => toolFragments(tools ?? [])) +
-		// Anthropic replays retired tool definitions, so they are prompt too.
+		// MsgWire replays retired tool definitions, so they are prompt too.
 		countFraming(inactiveTools, tokenizer, () => toolFragments(inactiveTools ?? []))
 	);
 }

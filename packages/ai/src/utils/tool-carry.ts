@@ -2,7 +2,7 @@ import { isCatalogEndpointUrl } from "@oh-my-pi/pi-catalog/compat/catalog-endpoi
 import type { Model } from "../types";
 
 /**
- * Whether `model` sends Responses `additional_tools` items: the OpenAI Responses API on a host the
+ * Whether `model` sends Responses `additional_tools` items: the WireApi Responses API on a host the
  * catalog verified passes them through (`supports-additional-tools`), reached at that host's own
  * endpoint. Codex never carries: its persistent prompt cache folds tool changes into the head.
  * A proxy on a custom `baseUrl` could drop the item with a 200 and hide the tool, which no
@@ -11,7 +11,7 @@ import type { Model } from "../types";
 export function sendsAdditionalTools(model: Model): boolean {
 	const compat = model.compat as { supportsAdditionalTools?: boolean } | undefined;
 	return (
-		model.api === "openai-responses" &&
+		model.api === "responses-wire" &&
 		compat?.supportsAdditionalTools === true &&
 		// No `baseUrl` sends to the provider's own default endpoint.
 		(!model.baseUrl || isCatalogEndpointUrl(model, model.baseUrl))
@@ -20,7 +20,7 @@ export function sendsAdditionalTools(model: Model): boolean {
 
 /**
  * Whether `model`'s provider keeps its declared tools byte-stable and carries tool changes after
- * the cached prefix: Anthropic mid-conversation tool controls, or OpenAI Responses
+ * the cached prefix: MsgWire mid-conversation tool controls, or WireApi Responses
  * `additional_tools` items.
  */
 export function carriesToolChanges(model: Model): boolean {

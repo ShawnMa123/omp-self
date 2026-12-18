@@ -2,8 +2,8 @@
 
 import { resolveCatalogPolicy } from "@oh-my-pi/pi-catalog/compat/catalog-policy";
 import type { CatalogPolicyInputs } from "@oh-my-pi/pi-catalog/types";
-import { OPENAI_HEADERS } from "@oh-my-pi/pi-catalog/wire/codex";
 import { APP_NAME, APP_URL, USER_AGENT } from "@oh-my-pi/pi-utils";
+const WIRE_HEADERS = { ORIGINATOR: "originator" } as const;
 
 /** Options controlling provider and protocol inference headers. */
 export interface InferenceHeaderOptions {
@@ -21,7 +21,7 @@ export interface InferenceHeaderOptions {
 	 * {@link provider}.
 	 */
 	providerType?: string;
-	protocol: "anthropic" | "google" | "openai";
+	protocol: "msgwire" | "google" | "wireapi";
 	sessionId?: string;
 	/**
 	 * Session the request routes under for prompt-cache affinity
@@ -147,31 +147,13 @@ export function applyInferenceHeaders(headers: Record<string, string>, options: 
 
 	if (sessionId) {
 		const routingSessionId = options.affinitySessionId ?? sessionId;
-		// A host with its own session header gets only that. Every other OpenAI-
-		// or Anthropic-protocol host also gets `x-session-id`, which most
+		// A host with its own session header gets only that. Every other WireApi-
+		// or MsgWire-protocol host also gets `x-session-id`, which most
 		// gateways and proxies route on; a caller-set value wins.
-		let hostHeader = isOpenCode || declaresSessionHeader(options.compat);
-		if (options.protocol === "anthropic") {
-			setHeader(headers, "X-Claude-Code-Session-Id", sessionId);
-			// Official Anthropic keeps Claude Code's exact header set.
-			hostHeader ||= backend === "anthropic";
-		} else if (options.protocol === "openai" && backend === "openai") {
-			// codex-rs `build_session_headers` sends hyphenated ids on every auth
-			// path, API key included; a root thread's session and thread ids coincide.
-			// Gateways route prompt-cache affinity by `session-id`, so a side request
-			// shares its parent's while keeping its own thread and request ids.
-			setHeader(headers, OPENAI_HEADERS.SESSION_ID, routingSessionId);
-			setHeader(headers, OPENAI_HEADERS.THREAD_ID, sessionId);
-			setHeader(headers, "x-client-request-id", sessionId);
-			hostHeader = true;
-		} else if (backend === "openai-codex") {
-			// The Codex transport sets codex-rs's session headers itself.
-			hostHeader = true;
-		}
-		if (!hostHeader && options.protocol !== "google") {
+		const hostHeader = isOpenCode || declaresSessionHeader(options.compat);
+		if (!hostHeader) {
 			setHeaderIfAbsent(headers, GENERIC_SESSION_HEADER, routingSessionId);
 		}
-		// e.g. Copilot's `/v1/messages` answers `msg_blocked` without `X-Client-Session-Id` (#20678).
 		const additive = additiveSessionHeader(options.compat);
 		if (additive) setHeaderIfAbsent(headers, additive, sessionId);
 	}
@@ -194,7 +176,7 @@ function isHeaderRecord(headers: RequestInit["headers"]): headers is Record<stri
 
 /**
  * Return `init` with omp's process-wide inference User-Agent default applied.
- * Any explicit header, including Anthropic and Codex OAuth fingerprints,
+ * Any explicit header, including MsgWire and Codex OAuth fingerprints,
  * remains authoritative. Called per request by `transportFetch`.
  *
  * Plain-object headers stay plain objects: custom `fetch` implementations

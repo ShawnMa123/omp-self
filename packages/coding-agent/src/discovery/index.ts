@@ -21,15 +21,10 @@ import "../capability/tool";
 // Import providers (each registers itself on import)
 import "./agent-plugins";
 import "./agents-md";
-import "./claude-md";
 import "./custom-context-files";
 import "./builtin";
 import "./builtin-defaults";
-import "./claude";
-import "./claude-plugins";
 import "./agents";
-import "./codex";
-import "./opencode";
 import "./mcp-json";
 import "./omp-plugins";
 import "./skillshare";

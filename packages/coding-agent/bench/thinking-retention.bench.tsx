@@ -24,8 +24,8 @@ const env = staticEnvironment(loadThemeSync("dark"), { now: 0 });
 const base: AssistantMessage = {
 	role: "assistant",
 	content: [],
-	api: "anthropic-messages",
-	provider: "anthropic",
+	api: "msgwire-messages",
+	provider: "msgwire",
 	model: "benchmark",
 	usage: {
 		input: 0,

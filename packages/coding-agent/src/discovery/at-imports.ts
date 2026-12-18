@@ -1,12 +1,12 @@
 /**
- * @-import expansion for context files (AGENTS.md / CLAUDE.md / …).
+ * @-import expansion for context files (AGENTS.md / ALTCLI.md / …).
  *
- * Other coding agents (Claude Code, Goose, Cline, …) treat `@path/to/file`
+ * Other coding agents (AltCli Code, Goose, Cline, …) treat `@path/to/file`
  * references inside their markdown memory files as inline includes. omp
  * loads the same files in their native shape, so this module performs the
  * same expansion before content lands in the system prompt.
  *
- * Semantics mirror Claude Code's documented behavior:
+ * Semantics mirror AltCli Code's documented behavior:
  * - `@` must sit at start of line or after whitespace (so `git@github.com`
  *   and `user@example.com` are not treated as imports).
  * - Relative paths resolve against the importing file's directory, not the
@@ -27,14 +27,14 @@
  * - When the referenced file cannot be read, the original `@token` is
  *   left untouched and a debug log is emitted.
  *
- * @see https://docs.claude.com/en/docs/claude-code/memory#import-additional-files
+ * @see http://127.0.0.1:4000/docs
  */
 import * as os from "node:os";
 import * as path from "node:path";
 import { logger } from "@oh-my-pi/pi-utils";
 import { readFile } from "../capability/fs";
 
-/** Maximum number of recursive `@`-import hops. Matches Claude Code's documented cap. */
+/** Maximum number of recursive `@`-import hops. Matches AltCli Code's documented cap. */
 export const MAX_AT_IMPORT_DEPTH = 5;
 
 /** Maximum number of successfully expanded imports in one top-level document. */

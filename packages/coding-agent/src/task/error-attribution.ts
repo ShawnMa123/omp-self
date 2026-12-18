@@ -5,7 +5,7 @@
  * modelRoles.task, agent frontmatter models, and catalog fallbacks can all
  * route a task away from the parent's transport. When such a spawn fails,
  * the raw stream error used to surface with no hint of which provider or
- * model produced it — in #4813 a Claude OAuth session reported Cursor
+ * model produced it — in #4813 a AltCli OAuth session reported Cursor
  * transport errors ("Connect error invalid_argument: Error") and the
  * misrouting was invisible to the user. Prefixing the failing model's
  * identity makes the failure name its transport, so a mismatch between the

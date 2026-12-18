@@ -12,16 +12,16 @@ export function allowsForcedToolChoice({ compat }: Model): boolean {
 	);
 }
 
-/** OpenAI Completions API tool choice format */
-export type OpenAICompletionsToolChoice =
+/** WireApi Completions API tool choice format */
+export type WireApiCompletionsToolChoice =
 	| "auto"
 	| "none"
 	| "required"
 	| { type: "function"; function: { name: string } }
 	| undefined;
 
-/** OpenAI Responses API tool choice format (flat structure) */
-export type OpenAIResponsesToolChoice =
+/** WireApi Responses API tool choice format (flat structure) */
+export type WireApiResponsesToolChoice =
 	| "auto"
 	| "none"
 	| "required"
@@ -46,11 +46,11 @@ function extractFunctionName(choice: ToolChoice): string | undefined {
 }
 
 /**
- * Map unified ToolChoice to OpenAI Completions API format.
+ * Map unified ToolChoice to WireApi Completions API format.
  * - "any" → "required"
  * - { type: "tool", name } → { type: "function", function: { name } }
  */
-export function mapToOpenAICompletionsToolChoice(choice?: ToolChoice): OpenAICompletionsToolChoice {
+export function mapToWireApiCompletionsToolChoice(choice?: ToolChoice): WireApiCompletionsToolChoice {
 	if (!choice) return undefined;
 	if (typeof choice === "string") {
 		if (choice === "any") return "required";
@@ -62,10 +62,10 @@ export function mapToOpenAICompletionsToolChoice(choice?: ToolChoice): OpenAICom
 }
 
 /**
- * Returns true when an OpenAI-completions `tool_choice` value forces a tool
+ * Returns true when an WireApi-completions `tool_choice` value forces a tool
  * call (`"required"` or a function-name pin), as opposed to leaving it open
  * (`"auto"`, `"none"`, or unset). Accepts `unknown` because the param shape
- * pulled from the OpenAI SDK (`ChatCompletionToolChoiceOption`) widens with
+ * pulled from the WireApi SDK (`ChatCompletionToolChoiceOption`) widens with
  * each release; this check only needs the open/forced bit.
  */
 export function isForcedToolChoice(choice: unknown): boolean {
@@ -74,11 +74,11 @@ export function isForcedToolChoice(choice: unknown): boolean {
 }
 
 /**
- * Map unified ToolChoice to OpenAI Responses API format.
+ * Map unified ToolChoice to WireApi Responses API format.
  * - "any" → "required"
  * - { type: "tool", name } → { type: "function", name } (flat structure)
  */
-export function mapToOpenAIResponsesToolChoice(choice?: ToolChoice): OpenAIResponsesToolChoice {
+export function mapToWireApiResponsesToolChoice(choice?: ToolChoice): WireApiResponsesToolChoice {
 	if (!choice) return undefined;
 	if (typeof choice === "string") {
 		if (choice === "any") return "required";

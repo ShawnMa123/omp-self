@@ -1,32 +1,19 @@
 {
 	"name": "@oh-my-pi/pi-ai",
 	"version": "19.7.0",
-	"description": "Unified LLM API with automatic model discovery and provider configuration",
+	"description": "Local streaming wire client for gateway endpoints",
 	"keywords": [
-		"ai",
-		"anthropic",
-		"api",
-		"gemini",
-		"llm",
-		"openai",
-		"unified"
+		"cli",
+		"dev",
+		"utility",
+		"streaming"
 	],
 	"license": "MIT",
 	"author": {
 		"name": "ShawnMa123"
 	},
-	"contributors": [
-		"Mario Zechner"
-	],
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/can1357/oh-my-pi.git",
-		"directory": "packages/ai"
-	},
 	"files": [
-		"src",
-		"README.md",
-		"CHANGELOG.md"
+		"src"
 	],
 	"type": "module",
 	"main": "./src/index.ts",
@@ -59,6 +46,10 @@
 		"./images": {
 			"types": "./src/images/index.ts",
 			"import": "./src/images/index.ts"
+		},
+		"./images/shared": {
+			"types": "./src/images/shared.ts",
+			"import": "./src/images/shared.ts"
 		},
 		"./transcription": {
 			"types": "./src/transcription/index.ts",
@@ -93,14 +84,6 @@
 			"import": "./src/providers/*.ts"
 		},
 		"./providers/*.js": "./src/providers/*.ts",
-		"./providers/openai-codex/*": {
-			"types": "./src/providers/openai-codex/*.ts",
-			"import": "./src/providers/openai-codex/*.ts"
-		},
-		"./usage/*": {
-			"types": "./src/usage/*.ts",
-			"import": "./src/usage/*.ts"
-		},
 		"./utils/harmony-leak": {
 			"types": "./src/utils/harmony-leak.ts",
 			"import": "./src/utils/harmony-leak.ts"

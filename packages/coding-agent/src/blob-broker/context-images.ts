@@ -5,18 +5,18 @@
  *
  * All functions are structural and allocation-shy: untouched messages and
  * content arrays keep their identity so provider-side caches keyed on block
- * identity (e.g. Anthropic's resize memo) stay warm.
+ * identity (e.g. MsgWire's resize memo) stay warm.
  */
 
 import type { Context, ImageContent, Message, Model, UserContentBlock } from "@oh-my-pi/pi-ai";
 import { rejectsRemoteImageUrls } from "@oh-my-pi/pi-catalog/compat/remote-image-urls";
 
 /** Responses/Chat APIs whose `image_url` accepts arbitrary https URLs. */
-const URL_CAPABLE_OPENAI_APIS: Record<string, true> = {
-	"openai-responses": true,
-	"openai-codex-responses": true,
-	"azure-openai-responses": true,
-	"openai-completions": true,
+const URL_CAPABLE_WIREAPI_APIS: Record<string, true> = {
+	"wireapi-responses": true,
+	"wireapi-codex-responses": true,
+	"azure-wireapi-responses": true,
+	"wireapi-completions": true,
 	openrouter: true,
 };
 
@@ -33,9 +33,9 @@ export function supportsRemoteImageUrls(model: Model): boolean {
 	// Hosts that 400 on remote URLs and want inline data URLs (KDL `remote-image-urls #false`),
 	// e.g. Moonshot/Kimi, whose catalog api would otherwise pass the shape check below.
 	if (rejectsRemoteImageUrls(model)) return false;
-	if (URL_CAPABLE_OPENAI_APIS[model.api]) return true;
-	if (model.api === "anthropic-messages") return model.provider === "anthropic";
-	// Vertex documents public https URLs for Gemini fileData.
+	if (URL_CAPABLE_WIREAPI_APIS[model.api]) return true;
+	if (model.api === "msgwire-messages") return model.provider === "msgwire";
+	// Vertex documents public https URLs for AuxWire fileData.
 	return model.api === "google-vertex";
 }
 

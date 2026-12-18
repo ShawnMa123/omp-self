@@ -5,7 +5,7 @@ export * from "./provider-types";
 
 /** One provider that failed before another answered, or before the search gave up. */
 export interface SearchFailureDetail {
-	/** Provider id (`brave`, `openai`, …), or the catalog model id when the provider never loaded. */
+	/** Provider id (`brave`, `wireapi`, …), or the catalog model id when the provider never loaded. */
 	provider: string;
 	label: string;
 	/** Flattened, length-capped reason, as the LLM-facing fallback note quotes it. */
@@ -42,8 +42,8 @@ export class SearchProviderError extends Error {
 	}
 }
 
-/** Anthropic API response types */
-export interface AnthropicSearchResult {
+/** MsgWire API response types */
+export interface MsgWireSearchResult {
 	type: "web_search_result";
 	title: string;
 	url: string;
@@ -51,7 +51,7 @@ export interface AnthropicSearchResult {
 	page_age: string | null;
 }
 
-export interface AnthropicCitation {
+export interface MsgWireCitation {
 	type: "web_search_result_location";
 	url: string;
 	title: string;
@@ -59,39 +59,39 @@ export interface AnthropicCitation {
 	encrypted_index: string;
 }
 
-export interface AnthropicContentBlock {
+export interface MsgWireContentBlock {
 	type: string;
 	/** Text content (for type="text") */
 	text?: string;
 	/** Citations in text block */
-	citations?: AnthropicCitation[];
+	citations?: MsgWireCitation[];
 	/** Tool name (for type="server_tool_use") */
 	name?: string;
 	/** Tool input (for type="server_tool_use") */
 	input?: { query: string };
 	/** Search results (for type="web_search_tool_result"); a single error object when the search failed. */
-	content?: AnthropicSearchResult[] | AnthropicSearchToolError;
+	content?: MsgWireSearchResult[] | MsgWireSearchToolError;
 }
 
 /** `web_search_tool_result` content when a search failed (still an HTTP 200). */
-export interface AnthropicSearchToolError {
+export interface MsgWireSearchToolError {
 	type: "web_search_tool_result_error";
 	error_code: string;
 }
 
 /** Present when `stop_reason` is `"refusal"` (safety classifier decline). */
-export interface AnthropicStopDetails {
+export interface MsgWireStopDetails {
 	type: "refusal";
 	category: string | null;
 	explanation: string | null;
 }
 
-export interface AnthropicApiResponse {
+export interface MsgWireApiResponse {
 	id: string;
 	model: string;
-	content: AnthropicContentBlock[];
+	content: MsgWireContentBlock[];
 	stop_reason?: string | null;
-	stop_details?: AnthropicStopDetails | null;
+	stop_details?: MsgWireStopDetails | null;
 	usage: {
 		input_tokens: number;
 		output_tokens: number;

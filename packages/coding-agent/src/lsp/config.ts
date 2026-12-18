@@ -10,7 +10,7 @@ import {
 	type WhichOptions,
 } from "@oh-my-pi/pi-utils";
 import { YAML } from "bun";
-import type { ClaudePluginRoot } from "../discovery/helpers";
+import type { AltCliPluginRoot } from "../discovery/helpers";
 import {
 	type ConfigFileAdapter,
 	type ConfigFileSource,
@@ -418,10 +418,10 @@ function selectTypescriptServer(servers: Record<string, ServerConfig>, cwd: stri
 	};
 }
 
-function readMarketplaceLspConfig(root: ClaudePluginRoot): NormalizedConfig | null {
+function readMarketplaceLspConfig(root: AltCliPluginRoot): NormalizedConfig | null {
 	const catalogPaths = [
 		path.resolve(root.path, "..", "..", "marketplace.json"),
-		path.resolve(root.path, "..", "..", ".claude-plugin", "marketplace.json"),
+		path.resolve(root.path, "..", "..", ".altcli-plugin", "marketplace.json"),
 	];
 
 	for (const catalogPath of catalogPaths) {
@@ -449,7 +449,7 @@ function readMarketplaceLspConfig(root: ClaudePluginRoot): NormalizedConfig | nu
 	return null;
 }
 
-function marketplaceConfigSource(root: ClaudePluginRoot): ConfigFileSource<NormalizedConfig> {
+function marketplaceConfigSource(root: AltCliPluginRoot): ConfigFileSource<NormalizedConfig> {
 	return {
 		read: () => readMarketplaceLspConfig(root),
 	};
@@ -460,8 +460,8 @@ function marketplaceConfigSource(root: ClaudePluginRoot): ConfigFileSource<Norma
  *
  * Priority (highest to lowest):
  * 1. Project root: lsp.json/.lsp.json/lsp.yml/.lsp.yml/lsp.yaml/.lsp.yaml
- * 2. Project config dirs: .omp/lsp.*, .pi/lsp.*, .claude/lsp.* (+ hidden variants)
- * 3. User config dirs: ~/.omp/agent/lsp.*, ~/.pi/agent/lsp.*, ~/.claude/lsp.* (+ hidden variants)
+ * 2. Project config dirs: .omp/lsp.*, .pi/lsp.*, .altcli/lsp.* (+ hidden variants)
+ * 3. User config dirs: ~/.omp/agent/lsp.*, ~/.pi/agent/lsp.*, ~/.altcli/lsp.* (+ hidden variants)
  * 4. User home root: ~/lsp.*, ~/.lsp.*
  * 5. Auto-detect from project markers + available binaries
  *

@@ -54,7 +54,7 @@ export function diagnosticTranscriptMessage(message: AgentMessage): AgentMessage
 				break;
 			case "image":
 			case "fallback":
-			case "anthropicServerTool":
+			case "msgwireServerTool":
 				content.push(block);
 				break;
 		}

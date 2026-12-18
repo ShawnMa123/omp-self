@@ -14,7 +14,7 @@ const AUDIO_MIME_BY_EXT: Record<string, string> = {
 	".wma": "audio/x-ms-wma",
 };
 
-/** Media types accepted natively as inline `input_audio` data URLs on the OpenAI Responses API. */
+/** Media types accepted natively as inline `input_audio` data URLs on the WireApi Responses API. */
 const NATIVE_RESPONSES_AUDIO_MIMES: Record<string, true> = {
 	"audio/wav": true,
 	"audio/mpeg": true,
@@ -36,7 +36,7 @@ export function audioMimeForPath(filePath: string): string | undefined {
 	return AUDIO_MIME_BY_EXT[ext];
 }
 
-/** True when `mimeType` is accepted natively by the OpenAI Responses API without transcoding. */
+/** True when `mimeType` is accepted natively by the WireApi Responses API without transcoding. */
 export function isNativeResponsesAudioMime(mimeType: string | undefined): boolean {
 	return mimeType !== undefined && Object.hasOwn(NATIVE_RESPONSES_AUDIO_MIMES, mimeType.toLowerCase());
 }

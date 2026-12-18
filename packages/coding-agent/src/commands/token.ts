@@ -50,7 +50,7 @@ export default class Token extends Command {
 	static description = commandHelp.description;
 	static args = {
 		provider: Args.string({
-			description: "Provider ID (e.g. anthropic, openai)",
+			description: "Provider ID (e.g. msgwire, wireapi)",
 			required: true,
 		}),
 	};
@@ -76,11 +76,11 @@ export default class Token extends Command {
 	};
 
 	static examples = [
-		"# Get API key for Anthropic\n  omp token anthropic",
+		"# Get API key for MsgWire\n  omp token msgwire",
 		"# Get raw Copilot credential JSON\n  omp token github-copilot --raw",
-		"# Force refresh and get a Codex token\n  omp token openai-codex --force-refresh",
-		"# List Anthropic OAuth accounts\n  omp token anthropic --list",
-		"# Get the 2nd Anthropic OAuth account's token\n  omp token anthropic --account 2",
+		"# Force refresh and get a Codex token\n  omp token wireapi-codex --force-refresh",
+		"# List MsgWire OAuth accounts\n  omp token msgwire --list",
+		"# Get the 2nd MsgWire OAuth account's token\n  omp token msgwire --account 2",
 	];
 
 	async run(): Promise<void> {

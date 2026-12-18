@@ -1372,8 +1372,8 @@ const LIST_SLASH = /\s+\/\s+/;
 const LISTED_NUMBER = new RegExp(String.raw`^[~≈]?[$€£¥]?(?:${INTEGER})(?:\.\d+)?\s*(?:%|\p{L}+)?$`, "u");
 
 /**
- * Rows folding several rows into one (`response anthropic / chat / responses /
- * gemini → 3 wires | 12 / 12 / 12 / 9 | 6 / 0 / 0 / 0`), split back into one
+ * Rows folding several rows into one (`response msgwire / chat / responses /
+ * auxwire → 3 wires | 12 / 12 / 12 / 9 | 6 / 0 / 0 / 0`), split back into one
  * row per item: a name cell listing {@link MIN_LISTED} or more items (a pair
  * only when the name cell comes before every list: `pager 24×80 / 48×120 |
  * 25.0 / 27.8 | 12.6 / 9.4`), {@link MIN_LISTS} or more numeric cells each

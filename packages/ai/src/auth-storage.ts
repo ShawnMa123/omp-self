@@ -22,7 +22,7 @@
  * @example
  * const auth = await AuthStorage.create(getAgentDbPath());
  * await auth.credentials.reload();
- * const apiKey = await auth.keys.get("anthropic", sessionId, { modelId });
+ * const apiKey = await auth.keys.get("msgwire", sessionId, { modelId });
  */
 import { logger } from "@oh-my-pi/pi-utils";
 import type { AuthAccountPolicyConfig } from "./auth-broker/discover";

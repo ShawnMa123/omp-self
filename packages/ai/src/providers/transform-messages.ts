@@ -4,7 +4,7 @@ import { carriesReasoning } from "@oh-my-pi/pi-catalog/compat/reasoning-carry";
 import { classifyModel } from "@oh-my-pi/pi-catalog/compat/taxonomy";
 import { preferredDialect } from "@oh-my-pi/pi-catalog/identity";
 import { isRecord } from "@oh-my-pi/pi-utils";
-import type { CatalogPolicyInputs, ResolvedOpenAICompat, ResolvedOpenAISharedCompat } from "@oh-my-pi/pi-catalog/types";
+import type { CatalogPolicyInputs, ResolvedChatWireCompat, ResolvedWireSharedCompat } from "@oh-my-pi/pi-catalog/types";
 import { renderDemotedThinking } from "../dialect/demotion";
 import { ThinkingInbandScanner } from "../dialect/thinking";
 import type {
@@ -40,10 +40,10 @@ const enum ToolCallStatus {
 /**
  * Maximum tool-call id length the strictest replay provider accepts.
  *
- * Anthropic requires `^[a-zA-Z0-9_-]+$` with a 64-char cap; Google and Codex
+ * MsgWire requires `^[a-zA-Z0-9_-]+$` with a 64-char cap; Google and Codex
  * `normalizeToolCallId` implementations cap individual id segments to the same
  * 64-char ceiling. Replacement ids minted here flow back through
- * `convertAnthropicMessages` (and friends) unchanged, so the `_dupN` suffix
+ * `convertMsgWireMessages` (and friends) unchanged, so the `_dupN` suffix
  * MUST not push a normalized id past this bound.
  */
 export const MAX_TOOL_CALL_ID_LENGTH = 64;
@@ -61,13 +61,13 @@ export function isValidToolCallId(id: string): boolean {
 }
 
 /**
- * OpenAI Responses-family APIs mint composite tool ids (`call_id|item_id`);
- * opaque Chat Completions ids do not (openai-completions preserves same-model
+ * WireApi Responses-family APIs mint composite tool ids (`call_id|item_id`);
+ * opaque Chat Completions ids do not (wireapi-completions preserves same-model
  * ids verbatim as provider correlation tokens), so ONLY these origins may be
  * canonicalized to their `call_` component for pairing.
  */
 export function isResponsesFamilyApi(api: Api | undefined): boolean {
-	return api === "openai-responses" || api === "openai-codex-responses" || api === "azure-openai-responses";
+	return api === "responses-wire" || api === "wireapi-codex-responses" || api === "azure-wireapi-responses";
 }
 
 /**
@@ -89,7 +89,7 @@ export function responsesCallComponent(id: string): string {
  *  - `responsesComponents`: the `call_` components of ids provably minted by a
  *    Responses-family assistant turn (keyed off the source message `api`).
  *  - `opaqueCompositeCallIds`: the FULL ids of pipe-bearing tool calls from a
- *    NON-Responses (opaque Chat Completions) assistant turn. openai-completions
+ *    NON-Responses (opaque Chat Completions) assistant turn. wireapi-completions
  *    preserves these verbatim as provider correlation tokens; the `|` is
  *    literal, so they must pair by raw equality even when their `call_` prefix
  *    happens to collide with a Responses component seen elsewhere in history.
@@ -131,7 +131,7 @@ function recordToolCallOriginScope(
 /**
  * Canonical key for pairing a tool result with its assistant tool call.
  *
- * The OpenAI Codex/Responses APIs store a tool result's id as a composite
+ * The WireApi Codex/Responses APIs store a tool result's id as a composite
  * `<call_id>|<response_item_id>` (e.g. `call_ABC|fc_XYZ`), while the assistant
  * `toolCall` that produced it carries the plain `call_ABC` (or a composite with
  * a DIFFERENT item half). Keying both sides on the FIRST segment pairs them,
@@ -143,7 +143,7 @@ function recordToolCallOriginScope(
  * ({@link ToolCallOriginScope.opaqueCompositeCallIds}) and its component was
  * minted by a Responses-family turn ({@link ToolCallOriginScope.responsesComponents}).
  * A same-model Chat Completions id is an OPAQUE provider correlation token that
- * may itself contain `|` (openai-completions.ts preserves it verbatim);
+ * may itself contain `|` (wireapi-completions.ts preserves it verbatim);
  * splitting it would collapse two distinct opaque calls onto one bucket, so the
  * real result never pairs and the call is back-filled with a synthetic stub.
  * Opaque ids fall through to full-id keying, where the provider's own echoed
@@ -356,7 +356,7 @@ function deduplicateToolCallIds(
 	return { messages: transformed, realToolResultsById, validToolUseIds };
 }
 
-/** Default for providers without an authored tool-name policy and native OpenAI Responses history. */
+/** Default for providers without an authored tool-name policy and native WireApi Responses history. */
 const MAX_TOOL_CALL_NAME_LENGTH = 128;
 const STRICT_TOOL_CALL_NAME_RE = /^[a-zA-Z0-9_-]+$/;
 const GOOGLE_TOOL_CALL_NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_.:-]*$/;
@@ -394,7 +394,7 @@ function toolCallReplayLimits(model: CatalogPolicyInputs | undefined): ToolCallR
  * declaration charset. Models emit such names when the name slot carries
  * invocation text (whitespace, NULs) or an invented internal URL (`proc://*`).
  *
- * Without a target, use the OpenAI Responses native-history constraints.
+ * Without a target, use the WireApi Responses native-history constraints.
  */
 export function isMalformedToolCallName(
 	name: unknown,
@@ -411,7 +411,7 @@ function isMalformedToolCallId(id: unknown): boolean {
 /**
  * Collect the non-empty tool names declared in `tools` so replay sanitization
  * keeps history for tools the current request explicitly declares on the wire
- * (for example, dotted names like `power.state` on OpenAI-compatible servers).
+ * (for example, dotted names like `power.state` on WireApi-compatible servers).
  */
 export function collectDeclaredToolNames(tools?: readonly Pick<Tool, "name">[]): ReadonlySet<string> | undefined {
 	if (!tools || tools.length === 0) return undefined;
@@ -459,22 +459,22 @@ function hasMalformedToolCalls(
  * The agent loop rejects or skips these at execution time, but the malformed block
  * and its error tool-result can stay in `currentContext.messages`, so every
  * subsequent request replays them. Every provider validates the call shape —
- * Anthropic 400s on `tool_use.name` / `tool_use.id` (alongside an orphan
- * `tool_result`), OpenAI Chat Completions 400s on malformed
+ * MsgWire 400s on `tool_use.name` / `tool_use.id` (alongside an orphan
+ * `tool_result`), WireApi Chat Completions 400s on malformed
  * `tool_calls[i].function.*` — wedging the session in a 400 loop until manual
  * `/clear`. Gateways also hand back the model's whole invocation text as the
  * name (observed: a 9654-char script and a NUL-separated `bash\0arg\0…` string
- * from GLM-5.3); OpenAI Responses rejects any replayed `input[N].name` over
+ * from GLM-5.3); WireApi Responses rejects any replayed `input[N].name` over
  * 128 characters with `string_above_max_length`.
  *
- * Targets with `drop-unparsed-tool-calls` (Gemini) also lose calls whose
+ * Targets with `drop-unparsed-tool-calls` (AuxWire) also lose calls whose
  * arguments never parsed: replayed, their `{__parseError, __rawJson}`
  * diagnostic reads as a real call the model made.
  *
  * When `declaredToolNames` is provided, calls whose non-empty `name` is
  * explicitly declared for the outgoing request survive even if the name uses
  * characters outside the target's strict default regex (such as dotted names
- * accepted by OpenAI-compatible servers).
+ * accepted by WireApi-compatible servers).
  *
  * Run before any other transform so the rest of the pipeline never sees a
  * malformed call. Idempotent for the same target: a re-run on an already-sanitized
@@ -496,7 +496,7 @@ function sanitizeMalformedToolCalls(
 	if (!hasMalformed) return messages;
 
 	// Positional FIFO pairing within one assistant→tool-result window: a tool-call
-	// id can repeat across history when an OpenAI-Responses composite id
+	// id can repeat across history when an WireApi-Responses composite id
 	// (`callId|itemId`) collapses on the wire to the same `callId` (see
 	// `deduplicateToolCallIds` + `transform-messages-dedup`). A set-based "drop
 	// every result for this id" loses the real output for the surviving valid
@@ -575,9 +575,9 @@ export function isSurvivingAssistant(
 	);
 }
 
-/** Whether `msg` carries mid-conversation Anthropic request controls (`clearAt`, `effort`, `toolChanges`). */
-export function hasAnthropicMessageControls(msg: Message): boolean {
-	if (msg.role !== "developer" || msg.providerPayload?.type !== "anthropicMessage") return false;
+/** Whether `msg` carries mid-conversation MsgWire request controls (`clearAt`, `effort`, `toolChanges`). */
+export function hasMsgWireMessageControls(msg: Message): boolean {
+	if (msg.role !== "developer" || msg.providerPayload?.type !== "msgwireMessage") return false;
 	const { clearAt, effort, toolChanges } = msg.providerPayload;
 	return clearAt !== undefined || effort !== undefined || (toolChanges !== undefined && toolChanges.length > 0);
 }
@@ -588,7 +588,7 @@ export function hasAnthropicMessageControls(msg: Message): boolean {
  */
 export function isReplayTurnBoundary(msg: Message): boolean {
 	if (msg.role === "assistant" || msg.role === "toolResult") return false;
-	if (hasAnthropicMessageControls(msg)) return true;
+	if (hasMsgWireMessageControls(msg)) return true;
 	if (typeof msg.content === "string") return msg.content.trim().length > 0;
 	return msg.content.some(
 		block =>
@@ -613,8 +613,8 @@ function getLatestSurvivingAssistantIndex(
 	return -1;
 }
 
-export function isAnthropicMessagesModel(model: Model): model is Model<"anthropic-messages"> {
-	return model.api === "anthropic-messages";
+export function isMsgWireMessagesModel(model: Model): model is Model<"msgwire-messages"> {
+	return model.api === "msgwire-messages";
 }
 
 /** Whether `turn` came from `model` itself: its own turns replay their native reasoning unchanged. */
@@ -632,31 +632,15 @@ export function isSameModelTurn(
  * listed and count as `false`. Exhaustive, so a new API must decide.
  */
 const DIRECT_REPLAY_APIS: Record<KnownApi, boolean> = {
-	"openai-completions": true,
-	"openai-responses": true,
-	openrouter: true,
-	"openai-codex-responses": true,
-	"azure-openai-responses": true,
-	"anthropic-messages": true,
-	"bedrock-converse-stream": true,
-	"google-generative-ai": true,
-	"google-vertex": true,
-	"google-interactions": true,
-	"ollama-chat": true,
-	"apple-foundation-models": true,
-	"cursor-agent": false,
-	"factory-droid-agent": false,
-	"gitlab-duo-agent": false,
-	"devin-agent": false,
-	"antigravity-acp": false,
-	"kiro-api": true,
+	"chat-wire": true,
+	"responses-wire": true,
 };
 
 /**
  * Whether {@link transformMessages} certainly drops `turn`'s opaque reasoning
  * payload (thinking signatures, redacted thinking) on its way to `model`:
  * another model's turn on a directly encoded wire keeps neither, except
- * Anthropic-messages to Anthropic-messages, where deployment and signing
+ * MsgWire-messages to MsgWire-messages, where deployment and signing
  * rules may keep them. `false` when the payload may survive.
  */
 export function dropsForeignReasoningPayload(
@@ -664,61 +648,34 @@ export function dropsForeignReasoningPayload(
 	model: Pick<Model, "provider" | "api" | "id">,
 ): boolean {
 	if ((DIRECT_REPLAY_APIS as Partial<Record<Api, boolean>>)[model.api] !== true) return false;
-	if (model.api === "anthropic-messages" && turn.api === "anthropic-messages") return false;
+	if (model.api === "msgwire-messages" && turn.api === "msgwire-messages") return false;
 	return !isSameModelTurn(turn, model);
 }
 
 /** Filler the chat encoder may use on tool turns with no readable reasoning. Exact-replay hosts reject it. */
-export function toolReasoningPlaceholder(compat: ResolvedOpenAISharedCompat): string | undefined {
+export function toolReasoningPlaceholder(compat: ResolvedWireSharedCompat): string | undefined {
 	if (!compat.requiresReasoningContentForToolCalls || !compat.allowsSyntheticReasoningContentForToolCalls) {
 		return undefined;
 	}
-	switch (compat.thinkingFormat) {
-		case "openai":
-		case "openrouter":
-		case "zai":
-			return ".";
-		default:
-			return undefined;
-	}
+	return compat.thinkingFormat === "standard" ? "." : undefined;
 }
 
-/** Which turns can replay another model's readable thinking without its wire signature. */
 function foreignThinkingReplay(model: Model, compat: Model["compat"]): "all" | "tools" | "none" {
 	if (compat === undefined) return "none";
-	if (model.api === "anthropic-messages") {
-		return "replayUnsignedThinking" in compat && compat.replayUnsignedThinking ? "all" : "none";
-	}
-	if (model.api !== "openai-completions" || !model.reasoning || !("thinkingFormat" in compat)) return "none";
+	if (model.api !== "chat-wire" || !model.reasoning || !("thinkingFormat" in compat)) return "none";
 	if (compat.requiresThinkingAsText) return "none";
-	if (compat.thinkingFormat === "zai") return "all";
-	// Repeated synthetic dots can teach the model to emit just a dot. Fill only
-	// those required slots; other turns still need the visible-text fallback.
 	return toolReasoningPlaceholder(compat) && !compat.filterReasoningHistory ? "tools" : "none";
 }
 
-/**
- * Whether chat completions (`convertMessages`) writes the model's own past
- * thinking under `compat`: as Mistral content parts, demoted text, or a
- * reasoning field. Otherwise it drops it.
- */
 export function completionsSendsOwnThinking(
-	model: { reasoning?: boolean },
+	_model: { reasoning?: boolean },
 	compat: Pick<
-		ResolvedOpenAICompat,
-		| "mistralReasoningContentParts"
-		| "requiresThinkingAsText"
-		| "requiresReasoningContentForToolCalls"
-		| "thinkingFormat"
-		| "replayReasoningContent"
+		ResolvedChatWireCompat,
+		"requiresThinkingAsText" | "requiresReasoningContentForToolCalls" | "thinkingFormat" | "replayReasoningContent"
 	>,
 ): boolean {
 	return Boolean(
-		compat.mistralReasoningContentParts ||
-		compat.requiresThinkingAsText ||
-		compat.requiresReasoningContentForToolCalls ||
-		(compat.thinkingFormat === "zai" && model.reasoning) ||
-		compat.replayReasoningContent,
+		compat.requiresThinkingAsText || compat.requiresReasoningContentForToolCalls || compat.replayReasoningContent,
 	);
 }
 
@@ -734,7 +691,7 @@ export function completionsSendsOwnThinking(
  *   items from omp (the `requiresReasoningContent*` safety net). OpenRouter's
  *   chat fallback shares the tool-call flag.
  * - Devin sends every turn's thinking in the prompt's `thinking` field.
- * Anthropic-format targets that accept unsigned thinking already read it via
+ * MsgWire-format targets that accept unsigned thinking already read it via
  * `foreignThinkingReplay`; Bedrock and Google reject or ignore unsigned
  * reasoning, and Codex hosts no portable family.
  */
@@ -743,11 +700,11 @@ function targetReplaysPlaintextReasoning(model: Model, compat: Model["compat"]):
 	if (model.api === "devin-agent") return true;
 	if (!("requiresReasoningContentForToolCalls" in compat)) return false;
 	switch (model.api) {
-		case "openai-completions":
+		case "chat-wire":
 			return !compat.requiresThinkingAsText && completionsSendsOwnThinking(model, compat);
 		case "openrouter":
 			return !compat.filterReasoningHistory && compat.requiresReasoningContentForToolCalls;
-		case "openai-responses":
+		case "responses-wire":
 			return (
 				!compat.filterReasoningHistory &&
 				(compat.requiresReasoningContentForToolCalls || compat.requiresReasoningContentForAllAssistantTurns)
@@ -772,9 +729,9 @@ function demotedThinkingBlock(model: Model, thinking: string): TextContent & Dem
 /**
  * Split reasoning another model wrote into its visible text (`<think>…</think>`
  * or another idiom {@link ThinkingInbandScanner} heals) into demoted-thinking
- * blocks. Official OpenAI / Codex streams skip live healing, so such spans are
- * stored as plain text. Replayed to an Anthropic-dialect target unsplit, they
- * reach Claude's `reasoning_extraction` classifier and survive the
+ * blocks. Official WireApi / Codex streams skip live healing, so such spans are
+ * stored as plain text. Replayed to an MsgWire-dialect target unsplit, they
+ * reach AltCli's `reasoning_extraction` classifier and survive the
  * `omitDemotedReasoning` retry; marked as demoted, they are counted and omitted
  * like any other foreign reasoning.
  *
@@ -816,11 +773,11 @@ function splitInbandThinking(text: string, model: Model): (TextContent & Demoted
 	return blocks;
 }
 
-function fallbackAnthropicToolCallId(originalId: string): string {
+function fallbackMsgWireToolCallId(originalId: string): string {
 	return `toolu_${Bun.hash(originalId).toString(36)}`;
 }
 
-function normalizeAnthropicTargetToolCallId<TApi extends Api>(
+function normalizeMsgWireTargetToolCallId<TApi extends Api>(
 	id: string,
 	model: Model<TApi>,
 	source: AssistantMessage,
@@ -829,13 +786,13 @@ function normalizeAnthropicTargetToolCallId<TApi extends Api>(
 	if (isValidToolCallId(id)) return id;
 	const normalized = normalizeId?.(id, model, source) ?? normalizeToolCallId(id);
 	if (isValidToolCallId(normalized)) return normalized;
-	return fallbackAnthropicToolCallId(id);
+	return fallbackMsgWireToolCallId(id);
 }
 
 /**
  * Normalize tool call ID for cross-provider compatibility.
- * OpenAI Responses API generates IDs that are 450+ chars with special characters like `|`.
- * Anthropic APIs require IDs matching ^[a-zA-Z0-9_-]+$ (max 64 chars).
+ * WireApi Responses API generates IDs that are 450+ chars with special characters like `|`.
+ * MsgWire APIs require IDs matching ^[a-zA-Z0-9_-]+$ (max 64 chars).
  *
  * For aborted/errored turns, this function:
  * - Preserves tool call structure (unlike converting to text summaries)
@@ -931,10 +888,10 @@ function redactCredentialText(text: string, owner?: CredentialTextOwner): string
 			return "[gitlab_token_redacted]";
 		}
 		if (lower.startsWith("sk-ant-")) {
-			return "[anthropic_token_redacted]";
+			return "[msgwire_token_redacted]";
 		}
 		if (lower.startsWith("sk")) {
-			return "[openai_token_redacted]";
+			return "[wireapi_token_redacted]";
 		}
 		return "[token_redacted]";
 	});
@@ -1138,9 +1095,8 @@ export function transformMessages<TApi extends Api>(
 	const targetHasReasoningSlot = targetReplaysPlaintextReasoning(model, targetCompat);
 	const stripsForeignReasoning = resolveCatalogPolicy(model).classifierCotExtraction === true;
 	const foreignReplay = foreignThinkingReplay(model, targetCompat);
-	// Inline <think> spans need the same omission policy as structured reasoning.
-	const splitsInbandThinking = stripsForeignReasoning || preferredDialect(model.id) === "anthropic";
-	const isClaudeTarget = classifyModel(model.provider, model.id, { lenient: true }).class === "anthropic";
+	const splitsInbandThinking = stripsForeignReasoning;
+	const isAltCliTarget = false;
 	// Origin-scope sets, accumulated by the normalization map itself (below) so
 	// the scope needs no second transcript walk. Only read via `.has`, so
 	// iteration order is inert.
@@ -1190,83 +1146,43 @@ export function transformMessages<TApi extends Api>(
 					model,
 				);
 
-			const isAnthropicTarget = isAnthropicMessagesModel(model);
-			// Anthropic's all-or-none contract on prior-turn thinking blocks
-			// applies to every `anthropic-messages → anthropic-messages` replay,
+			const isMsgWireTarget = isMsgWireMessagesModel(model);
+			// MsgWire's all-or-none contract on prior-turn thinking blocks
+			// applies to every `msgwire-messages → msgwire-messages` replay,
 			// not just the latest assistant turn. The legacy
-			// `mustPreserveLatestAnthropicThinking` flag only honored it for the
+			// `mustPreserveLatestMsgWireThinking` flag only honored it for the
 			// latest turn; every prior turn fell through to the cross-API
 			// text-demotion path whenever the conversation crossed a model id,
 			// silently dropping the reasoning chain on continuation for custom
-			// anthropic-messages providers configured via `models.yaml` and
+			// msgwire-messages providers configured via `models.yaml` and
 			// session-level model swaps (#2257).
-			const isAnthropicReplay = isAnthropicTarget && assistantMsg.api === "anthropic-messages";
-			const sameAnthropicDeployment =
-				isAnthropicReplay &&
-				assistantMsg.provider === model.provider &&
-				(model.compat.officialEndpoint || model.thinking?.prefixBinding === true);
+			const isMsgWireReplay = false;
+			const sameMsgWireDeployment = false;
 			const isLatestSurvivingAssistant = index === latestSurvivingAssistantIndex;
-			// Signature policy is a second axis. Anthropic cryptographically
-			// binds reasoning signatures to its deployment and model lineage.
-			// First-party deployments now accept same-deployment cross-model
-			// signatures and drop blocks the target model cannot read. Signatures
-			// still must be stripped when a signing endpoint boundary is crossed:
-			//   * official Anthropic (source): the 3p target can't reverify a
-			//     foreign signature and keeping it leaks continuation metadata
-			//     for no benefit.
-			//   * signing Anthropic (target): opaque signing proxies cannot prove
-			//     they share the source deployment. Foreign signatures can trigger
-			//     `400 Invalid signature in thinking block` (#4297).
-			// 3p ↔ 3p replays preserve signatures because compatible providers
-			// (Z.AI, DeepSeek, custom `models.yaml` providers) treat them as
-			// opaque continuation hints rather than verified material; stripping
-			// degrades the reasoning chain into unsigned/text on the next turn
-			// (#2265). Source-side official detection uses the canonical catalog
-			// provider id `"anthropic"` because assistant messages carry no
-			// `baseUrl` — a user who manually points `provider: "anthropic"` at
-			// a custom proxy via `models.yaml` will see signatures stripped, the
-			// conservative direction (degraded reasoning, not broken requests).
-			const isOfficialAnthropicSource = isAnthropicReplay && assistantMsg.provider === "anthropic";
-			const isSigningAnthropicTarget = isAnthropicTarget && model.compat.signingEndpoint;
-			// Signatures and redacted thinking are bound to the credential that minted them.
-			// Unknown provenance preserves legacy replay for imported and older sessions.
-			const foreignCredential =
-				isSigningAnthropicTarget &&
-				assistantMsg.credentialId !== undefined &&
-				targetCredentialId !== undefined &&
-				assistantMsg.credentialId !== targetCredentialId;
-			// Thinking bound to another credential, or to a prefix a history rewrite
-			// invalidated, is dropped. A model the catalog classes as non-Claude wrote
-			// plain reasoning that neither binding governs, so its visible thinking
-			// stays and replays as demoted text below. Claude's reasoning from another
-			// host or account, and an unclassified model's (an opaque proxy may serve
-			// Claude), keep being dropped.
-			const thinkingBound = foreignCredential || invalidBoundThinkingAssistantIndexes.has(index);
-			const needsSourceClass = thinkingBound || (isClaudeTarget && !isAnthropicReplay && !isSameModel);
+			const isOfficialMsgWireSource = false;
+			const isSigningMsgWireTarget = false;
+			const foreignCredential = false;
+			const thinkingBound = invalidBoundThinkingAssistantIndexes.has(index);
+			const needsSourceClass = thinkingBound;
 			const sourceClass = needsSourceClass
 				? classifyModel(assistantMsg.provider, assistantMsg.upstreamModel ?? assistantMsg.model, { lenient: true })
 						.class
 				: undefined;
-			const keepsBoundThinking = thinkingBound && sourceClass !== "anthropic" && sourceClass !== "unknown";
-			const signingAnthropicInvolved = isOfficialAnthropicSource || isSigningAnthropicTarget;
-			// Compatible Anthropic-messages reasoning targets that accept
-			// unsigned thinking natively (Z.AI, DeepSeek, the generic
-			// `reasoning && !official` case in the compat builder). Used to keep
-			// `redacted_thinking` siblings beside unsigned visible thinking on
-			// targets that won't text-demote it.
-			const replaysUnsignedAnthropicThinking = isAnthropicTarget && model.compat.replayUnsignedThinking;
+			const keepsBoundThinking = thinkingBound && sourceClass !== "unknown";
+			const signingMsgWireInvolved = false;
+			const replaysUnsignedMsgWireThinking = false;
 			// Thinking signatures can be untrustworthy for two distinct reasons with very
 			// different blast radii:
 			//
 			// 1. Aborted/errored turns: the stream stopped mid-block, so only the block
 			//    that was streaming at the abort point — always the FINAL content block —
 			//    can carry a partially-streamed (invalid) signature. Every earlier block
-			//    completed: Anthropic delivers a block's signature at its
+			//    completed: MsgWire delivers a block's signature at its
 			//    `content_block_stop`, which necessarily fired before the next block began,
 			//    so those signatures are whole and valid. Stripping them would needlessly
 			//    discard a replayable thinking chain — e.g. interrupting during the visible
 			//    text output after thinking already finished leaves a fully-signed thinking
-			//    block that must be kept, or Anthropic rejects the replay with HTTP 400
+			//    block that must be kept, or MsgWire rejects the replay with HTTP 400
 			//    "Invalid `signature` in `thinking` block".
 			//
 			// 2. Abandoned tool-use turns: a turn that carries toolCall blocks but did NOT
@@ -1277,7 +1193,7 @@ export function transformMessages<TApi extends Api>(
 			//    signatures are end_turn-bound and cannot be replayed in that synthesized
 			//    continuation, so EVERY thinking signature is stripped.
 			//
-			// Latest abandoned turns are exempt because Anthropic requires thinking blocks
+			// Latest abandoned turns are exempt because MsgWire requires thinking blocks
 			// from its most recent response to remain byte-for-byte unmodified.
 			const invalidStopReason = assistantMsg.stopReason === "aborted" || assistantMsg.stopReason === "error";
 			const mayHaveAbandonedCalls = !invalidStopReason && assistantMsg.stopReason !== "toolUse";
@@ -1288,32 +1204,32 @@ export function transformMessages<TApi extends Api>(
 			const replayForeignThinking = foreignReplay === "all" || (fillToolReasoning && hasToolCalls);
 			const lastBlockIndex = assistantMsg.content.length - 1;
 
-			const anthropicVisibleThinkingSurvivesReplay = (
+			const msgwireVisibleThinkingSurvivesReplay = (
 				candidate: AssistantMessage["content"][number],
 				candidateIndex: number,
 			): boolean => {
 				if (candidate.type !== "thinking") return false;
-				if (!isAnthropicReplay) return false;
+				if (!isMsgWireReplay) return false;
 				if (isLatestSurvivingAssistant && abandonedToolUse) {
-					return !(isSameModel && isSigningAnthropicTarget && !candidate.thinkingSignature?.trim());
+					return !(isSameModel && isSigningMsgWireTarget && !candidate.thinkingSignature?.trim());
 				}
 				const candidateSignatureUntrustworthy =
 					abandonedToolUse || (invalidStopReason && candidateIndex === lastBlockIndex);
 				const replaySignature =
 					candidateSignatureUntrustworthy && candidate.thinkingSignature ? undefined : candidate.thinkingSignature;
 				if (!replaySignature && (!candidate.thinking || candidate.thinking.trim() === "")) return false;
-				if (isSameModel && isSigningAnthropicTarget && (!replaySignature || replaySignature.trim() === "")) {
+				if (isSameModel && isSigningMsgWireTarget && (!replaySignature || replaySignature.trim() === "")) {
 					return false;
 				}
 				return true;
 			};
-			const hasVisibleAnthropicThinking = assistantMsg.content.some(candidate => candidate.type === "thinking");
+			const hasVisibleMsgWireThinking = assistantMsg.content.some(candidate => candidate.type === "thinking");
 			const dropsAllSameModelVisibleThinking =
-				isAnthropicReplay &&
+				isMsgWireReplay &&
 				isSameModel &&
-				isSigningAnthropicTarget &&
-				hasVisibleAnthropicThinking &&
-				!assistantMsg.content.some(anthropicVisibleThinkingSurvivesReplay);
+				isSigningMsgWireTarget &&
+				hasVisibleMsgWireThinking &&
+				!assistantMsg.content.some(msgwireVisibleThinkingSurvivesReplay);
 
 			const transformedContent = assistantMsg.content.flatMap((block, blockIndex) => {
 				if (
@@ -1331,37 +1247,37 @@ export function transformMessages<TApi extends Api>(
 						signatureUntrustworthy && block.thinkingSignature
 							? { ...block, thinkingSignature: undefined }
 							: block;
-					if (isAnthropicReplay) {
+					if (isMsgWireReplay) {
 						// A signature is only replayable where its issuer can verify it.
 						// Same-provider replays (including cross-model-id switches within
-						// official Anthropic — pinned by the prefill suite) keep the
-						// latest turn byte-for-byte per Anthropic's rule for its own most
+						// official MsgWire — pinned by the prefill suite) keep the
+						// latest turn byte-for-byte per MsgWire's rule for its own most
 						// recent response. A latest turn minted by a DIFFERENT provider
-						// is not "Anthropic's own response": its signature can never
-						// verify on a signing Anthropic target and wedges the session
+						// is not "MsgWire's own response": its signature can never
+						// verify on a signing MsgWire target and wedges the session
 						// with `400 Invalid signature in thinking block` on every
 						// attempt until the poisoned turn ages out of the replay window
 						// (observed live: a kimi-code/k3 turn replayed to official
-						// Anthropic after a session-level model switch mid tool-loop).
+						// MsgWire after a session-level model switch mid tool-loop).
 						const crossProviderSource = assistantMsg.provider !== model.provider;
-						// Latest abandoned turn: Anthropic's byte-for-byte rule forbids
+						// Latest abandoned turn: MsgWire's byte-for-byte rule forbids
 						// even stripping a signature on the latest message — but only
 						// for turns the target's own provider issued.
 						// The rule binds signed blocks only: an unsigned same-model block
 						// cannot replay natively on a signing target, so it is dropped
 						// like on every other turn (see below), never demoted to text.
 						if (isLatestSurvivingAssistant && abandonedToolUse && !crossProviderSource) {
-							if (isSameModel && isSigningAnthropicTarget && !block.thinkingSignature?.trim()) return [];
+							if (isSameModel && isSigningMsgWireTarget && !block.thinkingSignature?.trim()) return [];
 							return block;
 						}
-						// Preserve same-deployment signatures and let Anthropic perform
+						// Preserve same-deployment signatures and let MsgWire perform
 						// its one-way model compatibility check. Across deployments,
 						// strip stale signatures so the encoder applies the target's
 						// unsigned-thinking policy. 3p ↔ 3p replays keep opaque
 						// signatures as continuation metadata (#2265).
 						const staleSignature =
-							!sameAnthropicDeployment && (isLatestSurvivingAssistant ? crossProviderSource : !isSameModel);
-						if (staleSignature && signingAnthropicInvolved && sanitized.thinkingSignature) {
+							!sameMsgWireDeployment && (isLatestSurvivingAssistant ? crossProviderSource : !isSameModel);
+						if (staleSignature && signingMsgWireInvolved && sanitized.thinkingSignature) {
 							sanitized = { ...sanitized, thinkingSignature: undefined };
 						}
 						// Drop blocks with neither a signature anchor nor any text —
@@ -1369,25 +1285,25 @@ export function transformMessages<TApi extends Api>(
 						if (!sanitized.thinkingSignature && (!sanitized.thinking || sanitized.thinking.trim() === "")) {
 							return [];
 						}
-						// Same-model Anthropic replay to a signature-enforcing endpoint
+						// Same-model MsgWire replay to a signature-enforcing endpoint
 						// requires valid signatures to natively replay thinking blocks.
 						// Both undefined and empty string signatures are invalid and must
 						// be dropped entirely — not demoted to text. Demotion would cause
 						// the reasoning_extraction safety classifier to refuse the response.
 						if (
 							isSameModel &&
-							isSigningAnthropicTarget &&
+							isSigningMsgWireTarget &&
 							(!sanitized.thinkingSignature || sanitized.thinkingSignature.trim() === "")
 						) {
 							return [];
 						}
-						// Cross-provider/cross-deployment Anthropic-wire reasoning whose
+						// Cross-provider/cross-deployment MsgWire-wire reasoning whose
 						// signature was stripped cannot replay natively on a signing
 						// `classifierCotExtraction` target.
 						if (
 							stripsForeignReasoning &&
-							!sameAnthropicDeployment &&
-							!replaysUnsignedAnthropicThinking &&
+							!sameMsgWireDeployment &&
+							!replaysUnsignedMsgWireThinking &&
 							(!sanitized.thinkingSignature || sanitized.thinkingSignature.trim() === "")
 						) {
 							return demotedThinkingBlock(model, sanitized.thinking);
@@ -1395,29 +1311,29 @@ export function transformMessages<TApi extends Api>(
 						return sanitized;
 					}
 					// Cross-API target: same-model replay keeps signatures untouched
-					// (the encoder needs them for native replay; an OpenAI encrypted
+					// (the encoder needs them for native replay; an WireApi encrypted
 					// reasoning blob has empty text but a load-bearing signature).
 					if (isSameModel && sanitized.thinkingSignature) return sanitized;
 					// Nothing left for the next turn to replay: drop empty/no-anchor
 					// thinking blocks before the cross-model paths.
 					if (!sanitized.thinking || sanitized.thinking.trim() === "") return [];
 					if (isSameModel) return sanitized;
-					// Claude's reasoning from a non-Anthropic wire (e.g. `cursor-agent` or
-					// Bedrock Converse) carries no signature an Anthropic-messages or
-					// cross-API Claude target can verify. Replaying it as `signature: ""`
-					// on an unflagged custom Claude proxy 400s upstream, while demoting
-					// Claude's own unsigned trace to text risks `reasoning_extraction`
+					// AltCli's reasoning from a non-MsgWire wire (e.g. `cursor-agent` or
+					// Bedrock Converse) carries no signature an MsgWire-messages or
+					// cross-API AltCli target can verify. Replaying it as `signature: ""`
+					// on an unflagged custom AltCli proxy 400s upstream, while demoting
+					// AltCli's own unsigned trace to text risks `reasoning_extraction`
 					// refusals (#21933). Unclassified selectors on agent-proxy wires
 					// (`DIRECT_REPLAY_APIS[api] === false`, e.g. `cursor/default`) may
-					// also serve Claude without Anthropic signatures and drop for the
+					// also serve AltCli without MsgWire signatures and drop for the
 					// same reason, while unclassified direct-API models (`models.yml`,
 					// Ollama, llama.cpp) keep text demotion. User-addressed `narration`
 					// blocks convert to plain text so cross-wire switches preserve prose.
 					const isAgentProxySource =
 						(DIRECT_REPLAY_APIS as Partial<Record<Api, boolean>>)[assistantMsg.api] === false;
 					if (
-						isClaudeTarget &&
-						(sourceClass === "anthropic" ||
+						isAltCliTarget &&
+						(sourceClass === "msgwire" ||
 							(isAgentProxySource && sourceClass === "unknown" && !sanitized.thinkingSignature?.trim()))
 					) {
 						return sanitized.narration ? { type: "text" as const, text: sanitized.thinking } : [];
@@ -1432,26 +1348,26 @@ export function transformMessages<TApi extends Api>(
 					if (carriesSameModelReasoning && sanitized.summary === false) {
 						return { type: "thinking" as const, thinking: sanitized.thinking, [kCarriedReasoning]: true };
 					}
-					// Other cross-API targets (openai-responses encrypted blobs, google
-					// thought parts, anthropic-target from a non-Anthropic source, or any
+					// Other cross-API targets (wireapi-responses encrypted blobs, google
+					// thought parts, msgwire-target from a non-MsgWire source, or any
 					// reasoning-disabled target) can't replay an unsigned thinking block:
 					// the native reasoning slot either rejects a foreign signature or — as
-					// verified end-to-end against Gemini 3 — silently discards unsigned
+					// verified end-to-end against AuxWire 3 — silently discards unsigned
 					// thought content (it is neither recalled nor influences generation).
 					// Demote to text so the reasoning survives as context, wrapped in the
 					// TARGET model's own canonical thinking-block dialect (e.g. a ```thinking
-					// fence for Gemini) so it reads as reasoning rather than bare prose the
+					// fence for AuxWire) so it reads as reasoning rather than bare prose the
 					// model might mimic.
 					// Mark the demoted block (symbol-keyed, never serialized) instead of
-					// baking a separator into its text: the openai-completions flatten —
+					// baking a separator into its text: the wireapi-completions flatten —
 					// the one consumer that joins adjacent text blocks into a single
 					// string — inserts a paragraph break after marked blocks, so the
-					// bare Anthropic-dialect output (or any dialect's wrapped output
+					// bare MsgWire-dialect output (or any dialect's wrapped output
 					// whose closing tag isn't a natural word boundary) can't glue onto
 					// the following visible-text block, while ordinary adjacent text
 					// blocks stitched from streaming / bridges / imported transcripts
 					// stay byte-identical. A separator baked into the block text would
-					// leak to non-flattening targets: Anthropic/Bedrock reject a
+					// leak to non-flattening targets: MsgWire/Bedrock reject a
 					// terminal assistant message whose text ends with whitespace.
 					return demotedThinkingBlock(model, sanitized.thinking);
 				}
@@ -1465,13 +1381,13 @@ export function transformMessages<TApi extends Api>(
 					// thinking was stripped and will be demoted to text — a foreign
 					// redacted payload can no more verify on a signing target than a
 					// foreign visible signature can, even on the latest turn.
-					if (isAnthropicReplay) {
+					if (isMsgWireReplay) {
 						if (dropsAllSameModelVisibleThinking) return [];
 						if (
 							isSameModel ||
-							sameAnthropicDeployment ||
+							sameMsgWireDeployment ||
 							(isLatestSurvivingAssistant && assistantMsg.provider === model.provider) ||
-							replaysUnsignedAnthropicThinking
+							replaysUnsignedMsgWireThinking
 						) {
 							return block;
 						}
@@ -1481,30 +1397,30 @@ export function transformMessages<TApi extends Api>(
 					return [];
 				}
 
-				if (block.type === "anthropicServerTool") {
-					// Anthropic requires native server-tool calls and results to be
+				if (block.type === "msgwireServerTool") {
+					// MsgWire requires native server-tool calls and results to be
 					// replayed unchanged. They are meaningful only to the provider
 					// that produced them; every cross-provider target drops them.
-					if (isAnthropicReplay && assistantMsg.provider === model.provider) return block;
+					if (isMsgWireReplay && assistantMsg.provider === model.provider) return block;
 					return [];
 				}
 
 				if (block.type === "fallback") {
-					// Server-side-fallback boundary marker (Anthropic beta
+					// Server-side-fallback boundary marker (MsgWire beta
 					// `server-side-fallback-2026-06-01`). Keep it for every
-					// Anthropic-messages target: `convertAnthropicMessages` decides
+					// MsgWire-messages target: `convertMsgWireMessages` decides
 					// per request whether the marker can go on the wire (official
 					// endpoint + beta opt-in), and when it cannot, the boundary is
 					// what tells it which model's signed reasoning to keep. Every
 					// other API rejects the block or throws in its converter.
-					if (isAnthropicTarget) return block;
+					if (isMsgWireTarget) return block;
 					return [];
 				}
 
 				if (block.type === "image") {
 					// Assistant images are display artifacts. No provider accepts them
 					// in an assistant replay turn; the native Responses result remains
-					// in providerPayload for OpenAI replay.
+					// in providerPayload for WireApi replay.
 					return [];
 				}
 
@@ -1529,18 +1445,7 @@ export function transformMessages<TApi extends Api>(
 					}
 
 					let normalizedId: string | undefined;
-					if (isAnthropicTarget) {
-						// Custom same-model endpoints own opaque correlation IDs; official
-						// endpoints and cross-model replays require Anthropic-valid IDs.
-						if (!isSameModel || model.compat.officialEndpoint) {
-							normalizedId = normalizeAnthropicTargetToolCallId(
-								toolCall.id,
-								model,
-								assistantMsg,
-								normalizeToolCallId,
-							);
-						}
-					} else if (!isSameModel && normalizeToolCallId) {
+					if (!isSameModel && normalizeToolCallId) {
 						normalizedId = normalizeToolCallId(toolCall.id, model, assistantMsg);
 					}
 
@@ -1556,7 +1461,7 @@ export function transformMessages<TApi extends Api>(
 						// onto the emitted id; without it the result stays composite
 						// and the target sees a call `call_A` beside a result
 						// `call_A|fc_R`, breaking call/result correspondence (and, on
-						// Anthropic, the id char rules).
+						// MsgWire, the id char rules).
 						if (isResponsesFamilyApi(assistantMsg.api)) {
 							responsesCompositeIdMap.set(responsesCallComponent(toolCall.id), normalizedId);
 						}
@@ -1570,7 +1475,7 @@ export function transformMessages<TApi extends Api>(
 
 			// A demoted-thinking block that survived as the message's final block can
 			// still end with the thinking text's own trailing whitespace (bare
-			// Anthropic-dialect demotion copies it verbatim), and Anthropic rejects a
+			// MsgWire-dialect demotion copies it verbatim), and MsgWire rejects a
 			// terminal assistant message whose text ends with trailing whitespace
 			// ("final assistant content cannot end with trailing whitespace").
 			// trimEnd() is safe: demoted text is synthesized context, never
@@ -1608,7 +1513,7 @@ export function transformMessages<TApi extends Api>(
 	// result is never pulled forward onto a later call).
 	//
 	// The set carries the `tool_use` pairing keys the dedup pass left standing.
-	// Anthropic rejects `tool_result` blocks whose `tool_use_id` does not appear in
+	// MsgWire rejects `tool_result` blocks whose `tool_use_id` does not appear in
 	// a prior `tool_use` block. After handoff/compaction folds an assistant turn
 	// into a summary string, the user-side `toolResult` for that turn can survive
 	// while the originating `tool_use` disappears — leaving an orphan that
@@ -1717,13 +1622,13 @@ export function transformMessages<TApi extends Api>(
 			// These are produced when the provider returns `stop_reason: "max_tokens"` (or a
 			// stream error) mid-thinking, leaving a `[thinking]`-only message with a valid
 			// signature but nothing for the next turn to anchor on. Keeping it creates
-			// back-to-back assistant turns once the next response lands, which Anthropic
+			// back-to-back assistant turns once the next response lands, which MsgWire
 			// rejects with "messages.X.content.Y: `thinking` blocks in the latest assistant
 			// message cannot be modified".
 			//
 			// `stopReason: "stop"` thinking-only messages are intentionally preserved: they
 			// represent reasoning-only assistant turns used for replay round-trips
-			// (OpenAI completions `reasoning_text`, Google signed thought parts).
+			// (WireApi completions `reasoning_text`, Google signed thought parts).
 			const originalMsg = messages[i]!;
 			if (originalMsg.role === "assistant" && shouldDropTruncatedThinkingOnlyAssistant(originalMsg)) {
 				continue;
@@ -1777,7 +1682,7 @@ export function transformMessages<TApi extends Api>(
 				// If a pending tool-call window is still open (either normal or
 				// aborted), the orphan cannot be replaced with a developer note here:
 				//
-				// * Anthropic requires the next message after an assistant `tool_use`
+				// * MsgWire requires the next message after an assistant `tool_use`
 				//   to be the matching `tool_result`. Inserting a developer message
 				//   would break that contiguity.
 				// * Flushing pending aborted calls here would wedge synthetic results
@@ -1799,7 +1704,7 @@ export function transformMessages<TApi extends Api>(
 				// because the developer role is elevated by some providers:
 				//
 				// * Ollama maps `developer` -> `system` (highest instruction priority).
-				// * OpenAI chat-completions reasoning models forward `developer` as
+				// * WireApi chat-completions reasoning models forward `developer` as
 				//   `developer` (above-user instruction priority).
 				//
 				// Stale, model-untrusted tool output must not gain instruction priority

@@ -51,7 +51,7 @@ export function isTerminalTextAssistantAnswer(message: AgentMessage | undefined)
 			part.type === "thinking" ||
 			part.type === "redactedThinking" ||
 			part.type === "fallback" ||
-			part.type === "anthropicServerTool"
+			part.type === "msgwireServerTool"
 		)
 			continue;
 		return false;

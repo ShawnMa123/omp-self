@@ -896,7 +896,7 @@ function hasData(block: JobWidgetBlock): boolean {
 
 /**
  * Bar and cell labels for keys: the last `/` segment when every key has one
- * and those segments stay unique (`openai-codex/gpt-6-luna` → `gpt-6-luna`),
+ * and those segments stay unique (`wireapi-codex/gpt-6-luna` → `gpt-6-luna`),
  * else the keys as they are.
  */
 export function keyLabels(keys: readonly string[]): string[] {

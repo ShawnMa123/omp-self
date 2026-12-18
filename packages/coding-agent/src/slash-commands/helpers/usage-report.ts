@@ -61,7 +61,7 @@ function metadataString(report: UsageReport, key: string): string | undefined {
 
 /** `identity` labelled with the report's organization when that adds information (Codex has its own labels). */
 function accountLabel(report: UsageReport, peers: readonly UsageReport[], identity: string, includeOrg = true): string {
-	if (report.provider === "openai-codex") return formatCodexUsageReportLabel(report, peers, identity);
+	if (report.provider === "wireapi-codex") return formatCodexUsageReportLabel(report, peers, identity);
 	const org = metadataString(report, "orgName") ?? metadataString(report, "orgId");
 	return includeOrg && org && org !== identity ? `${identity} (${org})` : identity;
 }
@@ -95,7 +95,7 @@ function formatResetLines(report: UsageReport, peers: readonly UsageReport[], no
 	const availability =
 		resets.redeemableCount === resets.bankedCount ? "available" : `${resets.redeemableCount} usable now`;
 	const lines = [
-		`- ${report.provider === "openai-codex" ? label : oneLine(label)}: ${resets.bankedCount} saved rate-limit reset${resets.bankedCount === 1 ? "" : "s"} — ${availability} — /usage reset to spend`,
+		`- ${report.provider === "wireapi-codex" ? label : oneLine(label)}: ${resets.bankedCount} saved rate-limit reset${resets.bankedCount === 1 ? "" : "s"} — ${availability} — /usage reset to spend`,
 	];
 	if (resets.soonestExpiry) {
 		const remaining = Date.parse(resets.soonestExpiry) - nowMs;
@@ -138,7 +138,7 @@ function renderUsageReports(
 			if (report.limits.length === 0) {
 				const email = typeof report.metadata?.email === "string" ? report.metadata.email : "account";
 				const label =
-					report.provider === "openai-codex" ? formatCodexUsageReportLabel(report, providerReports, email) : email;
+					report.provider === "wireapi-codex" ? formatCodexUsageReportLabel(report, providerReports, email) : email;
 				lines.push(`- ${label}: no limits reported`);
 				continue;
 			}

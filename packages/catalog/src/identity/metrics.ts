@@ -1,8 +1,8 @@
 /**
  * Catalog metric lookup (intelligence / speed scores) across provider id
  * dialects. The shared catalog scores a model once under its vendor id
- * (`claude-fable-5-1`); hosts re-spell it (`anthropic/claude-fable-5.1`,
- * `global.anthropic.claude-fable-5-1`, `claude-fable-5-1-high`, `k3`), so an
+ * (`altcli-fable-5-1`); hosts re-spell it (`msgwire/altcli-fable-5.1`,
+ * `global.msgwire.altcli-fable-5-1`, `altcli-fable-5-1-high`, `k3`), so an
  * index keyed by exact id leaves most of the picker blank.
  *
  * Rows are indexed per classified identity: a provider-scoped override can
@@ -50,7 +50,7 @@ interface ExactEntry {
 const STRIPPABLE_SUFFIX_PATTERN = /(?:-v\d+(?::\d+)?|:\d+|-\d{2,})$/;
 /** Dated snapshot suffixes on a canonical key: `-1017`, `-20250805`, `-2025-08-05`. */
 const SNAPSHOT_SUFFIX_PATTERN = /-(?:\d{4}|\d{8}|\d{4}-\d{2}-\d{2})$/;
-/** Leading alphabetic dotted namespaces: `global.anthropic.`, `us-gov.`, `openai.`. */
+/** Leading alphabetic dotted namespaces: `global.msgwire.`, `us-gov.`, `wireapi.`. */
 const DOTTED_PREFIX_PATTERN = /^[a-z][a-z-]*\./;
 
 function canonicalKey(id: string): string {

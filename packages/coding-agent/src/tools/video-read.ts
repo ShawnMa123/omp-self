@@ -1,7 +1,7 @@
 import { type } from "@oh-my-pi/omptype";
 import type { AgentTool, AgentToolContext, AgentToolResult } from "@oh-my-pi/pi-agent-core";
 import type { Model, NativeToolMarker } from "@oh-my-pi/pi-ai";
-import { modelSupportsVideoRead } from "@oh-my-pi/pi-ai/providers/openai-shared";
+import { modelSupportsVideoRead } from "@oh-my-pi/pi-ai/providers/wire-shared";
 import { formatDurationLong } from "../utils/video";
 import { executeVideoRead, MAX_VIDEO_INLINE_BYTES, probeVideoReadMetadata } from "../utils/video-read";
 import type { ToolSession } from "./registry";
@@ -22,7 +22,7 @@ const videoReadSchema = type({
 
 /**
  * Whether `model` can call `video_read`: its catalog compat declares native video reads
- * (GPT-6.3 Astra on the OpenAI API). Elsewhere the tool would be listed in the prompt but
+ * (GPT-6.3 Astra on the WireApi API). Elsewhere the tool would be listed in the prompt but
  * never sent, so the session keeps it inactive.
  */
 export function supportsVideoRead(model: Model | null | undefined): boolean {
@@ -40,7 +40,7 @@ export interface VideoReadToolDetails {
 }
 
 /**
- * Client-side executor for OpenAI Responses native `video_read` tool calls.
+ * Client-side executor for WireApi Responses native `video_read` tool calls.
  *
  * Declared as a native Responses tool (`{ type: "video_read", execution: "client" }`) on
  * models whose catalog compat sets `supportsVideoRead: true` whenever the request input

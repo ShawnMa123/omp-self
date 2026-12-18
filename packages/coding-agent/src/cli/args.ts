@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { $env, APP_NAME } from "@oh-my-pi/pi-utils";
 import chalk from "@oh-my-pi/pi-utils/chalk";
 import type { MotionMode } from "../config/motion-presets";
-import type { ServiceTierOpenAISettingValue } from "../config/service-tier";
+import type { ServiceTierWireApiSettingValue } from "../config/service-tier";
 import type { StructuredSubagentSchemaMode } from "../task/task-details";
 import type { ApprovalMode } from "../tools/approval";
 import { CLI_THINKING_LEVELS } from "../thinking/cli-levels";
@@ -35,7 +35,7 @@ export interface Args extends TableFlagFields {
 	warnCost?: number;
 	maxCost?: number;
 	thinking?: ConfiguredThinkingLevel;
-	serviceTier?: ServiceTierOpenAISettingValue;
+	serviceTier?: ServiceTierWireApiSettingValue;
 	resume?: string | true;
 	/** `--restore`: resume the session {@link resume} names, then go on with what its last process left unfinished. */
 	restore?: boolean;
@@ -86,7 +86,7 @@ export function validateGoalLaunch(args: Args, interactive: boolean): void {
 	if (!interactive) {
 		throw new CliUsageError("--goal requires an interactive terminal (not --print or --mode).");
 	}
-	if (args.continue || args.resume || args.fork || args.fromClaude || args.fromCodex || args.fromAgy) {
+	if (args.continue || args.resume || args.fork || args.fromAltCli || args.fromCodex || args.fromAgy) {
 		throw new CliUsageError("--goal requires a fresh session (no resume, continue, fork, or import).");
 	}
 }
@@ -103,7 +103,7 @@ export function validateRestoreLaunch(args: Args, interactive: boolean): void {
 	if (
 		args.continue ||
 		args.fork ||
-		args.fromClaude ||
+		args.fromAltCli ||
 		args.fromCodex ||
 		args.fromAgy ||
 		args.noSession ||

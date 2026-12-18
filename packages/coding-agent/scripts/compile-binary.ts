@@ -9,12 +9,8 @@ import { createJsonParsePlugin } from "./json-parse-plugin";
 import { createLegacyPiVirtualModulePlugin } from "./legacy-pi-virtual-module";
 import { brandWindowsExecutable, type WindowsBranding } from "./windows-branding";
 
-/** Native runtime dependencies always resolved from the on-demand install instead of embedded into compiled binaries. */
-export const COMPILED_EXTERNAL_DEPENDENCIES: readonly string[] = Object.freeze([
-	"@huggingface/transformers",
-	"fastembed",
-	"onnxruntime-node",
-]);
+/** External runtime dependencies excluded from compiled binaries. */
+export const COMPILED_EXTERNAL_DEPENDENCIES: readonly string[] = Object.freeze([]);
 
 /** Inputs shared by local and release coding-agent binary builds. */
 export interface CodingAgentCompileOptions {
@@ -92,7 +88,7 @@ export async function compileCodingAgent(options: CodingAgentCompileOptions): Pr
 			plugins: [createJsonParsePlugin(), await createLegacyPiVirtualModulePlugin()],
 			compile: {
 				// Bun's process-wide fetch User-Agent default. Any explicit
-				// provider fingerprint (Anthropic/Codex OAuth) still wins.
+				// provider fingerprint (MsgWire/Codex OAuth) still wins.
 				execArgv: [`--user-agent=${USER_AGENT}`],
 				...(options.executablePath
 					? { executablePath: options.executablePath }

@@ -208,16 +208,7 @@ export class SessionStatsTracker {
 			totalCacheRead += usage.cacheRead;
 			totalCacheWrite += usage.cacheWrite;
 			totalTokens += usage.totalTokens;
-			totalPremiumRequests += usage.premiumRequests ?? 0;
 			totalCost += usage.cost.total;
-			if (usage.tokensMissing) tokensMissingCalls++;
-			const credits = usage.credits;
-			if (credits !== undefined) {
-				hasCredits = true;
-				creditCost += credits.cost ?? 0;
-				committedCreditCost += credits.committedCost ?? 0;
-				committedAcuCost += credits.acuCost ?? 0;
-			}
 		};
 		for (const message of state.messages) {
 			if (message.role === "user") {

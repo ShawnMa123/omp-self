@@ -7,7 +7,7 @@
  * setters receive runtime dependencies through {@link ParseDeps}.
  */
 
-import { isServiceTierOpenAISettingValue, SERVICE_TIER_OPENAI_VALUES } from "../config/service-tier";
+import { isServiceTierWireApiSettingValue, SERVICE_TIER_WIREAPI_VALUES } from "../config/service-tier";
 import { parseMaxFps } from "../config/frame-rate";
 import { parseMotionMode } from "../config/motion-presets";
 import { parseSpinnerInterval } from "../config/spinner-interval";
@@ -88,7 +88,7 @@ const BOOLEAN_FIELDS = {
 	"--allow-home": "allowHome",
 	"--continue": "continue",
 	"-c": "continue",
-	"--from-claude": "fromClaude",
+	"--from-altcli": "fromAltCli",
 	"--from-codex": "fromCodex",
 	"--from-agy": "fromAgy",
 	"--no-session": "noSession",
@@ -220,9 +220,9 @@ export const STRING_SETTERS: Record<string, StringSetter> = {
 	"--warn-cost": assign("warnCost", parseCostUsd),
 	"--max-cost": assign("maxCost", parseCostUsd),
 	"--service-tier": assign("serviceTier", value => {
-		if (isServiceTierOpenAISettingValue(value)) return value;
+		if (isServiceTierWireApiSettingValue(value)) return value;
 		throw new CliUsageError(
-			`Invalid --service-tier value: ${JSON.stringify(value)}. Expected one of: ${SERVICE_TIER_OPENAI_VALUES.join(", ")}.`,
+			`Invalid --service-tier value: ${JSON.stringify(value)}. Expected one of: ${SERVICE_TIER_WIREAPI_VALUES.join(", ")}.`,
 		);
 	}),
 	"--spinner-interval": assign("spinnerInterval", withFlagError(parseSpinnerInterval)),
@@ -328,7 +328,7 @@ const ONE_SHOT_LAUNCH_FLAGS: Readonly<Record<string, true>> = {
 	"--continue": true,
 	"-c": true,
 	"--fork": true,
-	"--from-claude": true,
+	"--from-altcli": true,
 	"--from-codex": true,
 	"--from-agy": true,
 	"--goal": true,

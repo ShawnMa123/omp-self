@@ -267,7 +267,7 @@ export function codexResetSnapshot(
 ): CodexResetUsageSnapshot | null {
 	const report = reports.find(
 		candidate =>
-			candidate?.provider === "openai-codex" &&
+			candidate?.provider === "wireapi-codex" &&
 			Array.isArray(candidate.limits) &&
 			reportMatchesExactIdentity(candidate, identity),
 	);

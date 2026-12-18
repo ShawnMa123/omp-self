@@ -83,7 +83,7 @@ function bucketStatus(status: number, message: string): GatewayErrorClassificati
  * no contextual keyword is present, so we never guess at incidental numbers.
  */
 function extractEmbeddedStatus(message: string): number | undefined {
-	// `Google API error (400)`, `OpenAI API error (429): …`, `(503)`
+	// `Google API error (400)`, `WireApi API error (429): …`, `(503)`
 	// `HTTP 429: too many requests`
 	// `status: 503`, `status_code=429`, `status=400`
 	const re = /(?:\bHTTP\b|\bAPI error\b|\bstatus(?:[- _]?code)?\b)\s*[:=]?\s*\(?\s*(\d{3})\b|\((\d{3})\)/i;

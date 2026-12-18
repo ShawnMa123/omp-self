@@ -9,8 +9,8 @@
  *
  * Design invariants:
  * - **Stable, multi-use URLs.** A blob's URL is keyed by content hash for the
- *   backend's lifetime. Anthropic silently forgets images unless a resent turn
- *   is byte-identical, OpenAI's fetcher issues two GETs per image, and any
+ *   backend's lifetime. MsgWire silently forgets images unless a resent turn
+ *   is byte-identical, WireApi's fetcher issues two GETs per image, and any
  *   provider may refetch on a cache miss — single-use tokens would break all
  *   three.
  * - **Unguessable URL is the only authorization.** 128-bit random token per

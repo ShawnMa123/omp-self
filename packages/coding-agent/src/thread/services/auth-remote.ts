@@ -1,7 +1,7 @@
 /**
  * Worker-thread halves of the auth bridge: an {@link AuthStorageBackend} whose
  * every namespace call runs on the main thread's `AuthStorage`, and proxies of
- * the main thread's Anthropic slow-mode lanes.
+ * the main thread's MsgWire slow-mode lanes.
  *
  * Synchronous API methods block on the main thread (`callSync`), async ones
  * `call`, and fire-and-forget mutators `notify` (ordered before any later call
@@ -9,9 +9,11 @@
  * evaluated here first and sent as data (see `./auth-protocol`).
  */
 import type {
-	AnthropicSlowModeFailure,
-	AnthropicSlowModeRetry,
-	AnthropicSlowModeSignal,
+	MsgWireSlowModeFailure,
+	MsgWireSlowModeRetry,
+	MsgWireSlowModeSignal,
+} from "../../session/msgwire-slow-mode";
+import type {
 	AuthCredentialStore,
 	AuthSource,
 	AuthSourceOptions,
@@ -47,13 +49,13 @@ import type {
 } from "@oh-my-pi/pi-ai";
 import { DEFAULT_USAGE_PROVIDERS } from "@oh-my-pi/pi-ai/usage/registry";
 import {
-	type AnthropicSlowModeAvailability,
-	type AnthropicSlowModeEndReason,
-	type AnthropicSlowModeHookOptions,
-	type AnthropicSlowModeLane,
-	type AnthropicSlowModeLanes,
+	type MsgWireSlowModeAvailability,
+	type MsgWireSlowModeEndReason,
+	type MsgWireSlowModeHookOptions,
+	type MsgWireSlowModeLane,
+	type MsgWireSlowModeLanes,
 	usageLimitStateExpiresAtMs,
-} from "../../session/anthropic-slow-mode";
+} from "../../session/msgwire-slow-mode";
 import type { UsageLimitState } from "../../session/usage-limit";
 import { type RemoteObject, remoteClass, RpcClosedError } from "../rpc";
 import type {
@@ -597,10 +599,10 @@ export class RemoteSlowModeLanes
 		/** The main thread's lane for `key` (a {@link RemoteSlowModeLane}). */
 		lane: "callSync",
 	})
-	implements Pick<AnthropicSlowModeLanes, "lane"> {}
+	implements Pick<MsgWireSlowModeLanes, "lane"> {}
 
 /** Read the per-call `lowPriority()` here: the main thread cannot call back synchronously. */
-function wireHookOptions(options: AnthropicSlowModeHookOptions): WireSlowModeHookOptions {
+function wireHookOptions(options: MsgWireSlowModeHookOptions): WireSlowModeHookOptions {
 	return {
 		lowPriority: options.lowPriority?.() ?? true,
 		canAutoAccept: options.canAutoAccept,
@@ -625,7 +627,7 @@ export class RemoteSlowModeLane
 		wrapUpHintKey: "callSync",
 		availability: "callSync",
 	})
-	implements AnthropicSlowModeLane
+	implements MsgWireSlowModeLane
 {
 	readonly #remote: RemoteObject<SlowModeLaneProtocol>;
 	/** Last `status()` main answered per `lowPriority` flag, with when it lapses. */
@@ -653,11 +655,11 @@ export class RemoteSlowModeLane
 
 	// Changes made from this thread drop the cached status first: the next read, ordered
 	// after the change on the link, sees it without waiting for main's notice.
-	accept(now?: number): AnthropicSlowModeAvailability {
+	accept(now?: number): MsgWireSlowModeAvailability {
 		this.#status.clear();
 		return this.#remote.callSync("accept", now);
 	}
-	stop(reason: AnthropicSlowModeEndReason, now?: number): boolean {
+	stop(reason: MsgWireSlowModeEndReason, now?: number): boolean {
 		this.#status.clear();
 		return this.#remote.callSync("stop", reason, now);
 	}
@@ -665,14 +667,14 @@ export class RemoteSlowModeLane
 		this.#status.clear();
 		this.#remote.callSync("reset");
 	}
-	observe(signal: AnthropicSlowModeSignal, options: AnthropicSlowModeHookOptions): void {
+	observe(signal: MsgWireSlowModeSignal, options: MsgWireSlowModeHookOptions): void {
 		this.#status.clear();
 		this.#remote.notify("observe", signal, wireHookOptions(options));
 	}
 	async onFailure(
-		failure: AnthropicSlowModeFailure,
-		options: AnthropicSlowModeHookOptions,
-	): Promise<AnthropicSlowModeRetry | undefined> {
+		failure: MsgWireSlowModeFailure,
+		options: MsgWireSlowModeHookOptions,
+	): Promise<MsgWireSlowModeRetry | undefined> {
 		this.#status.clear();
 		try {
 			return await this.#remote.call("onFailure", failure, wireHookOptions(options));

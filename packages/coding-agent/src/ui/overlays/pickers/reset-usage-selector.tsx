@@ -100,7 +100,7 @@ function confirmationNotes(account: ResetUsageAccount): { subject: string; notes
 	const subject = account.credit?.title ? `“${account.credit.title}”` : "1 saved reset";
 	const notes: string[] = [];
 	if (account.credit?.program === "juniper_tide") {
-		notes.push("This resets Claude's 5h session limit only; weekly limits stay unchanged.");
+		notes.push("This resets AltCli's 5h session limit only; weekly limits stay unchanged.");
 	} else if (account.credit?.clears?.length) {
 		notes.push(`Covers ${account.credit.clears.map(formatUsageResetWindow).join(", ")}.`);
 	}

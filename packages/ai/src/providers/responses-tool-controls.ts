@@ -1,10 +1,10 @@
 import type { AssistantMessage, Context, Message, ResponsesToolControls, Tool, ToolChoice } from "../types";
 import type { CapturedHttpErrorResponse } from "../utils/http-inspector";
-import { isOpenAIRequestValidationError } from "./openai-request-error";
-import type { OpenAIStrictToolsScope } from "./openai-shared";
+import { isWireApiRequestValidationError } from "./wire-request-error";
+import type { WireApiStrictToolsScope } from "./wire-shared";
 
 /** Session-latch key for a model scope whose endpoint rejected `additional_tools` items. */
-export function additionalToolsScopeKey(scope: OpenAIStrictToolsScope): string {
+export function additionalToolsScopeKey(scope: WireApiStrictToolsScope): string {
 	return `${scope.provider}:${scope.baseUrl ?? ""}:${scope.modelId}`;
 }
 
@@ -24,7 +24,7 @@ export function isAdditionalToolsRejection(
 		item?.type === "additional_tools" &&
 		(leadingItem === undefined || (item !== leadingItem && !Bun.deepEquals(item, leadingItem)));
 	if (!input?.some(isCarried)) return false;
-	if (!isOpenAIRequestValidationError(error, captured)) return false;
+	if (!isWireApiRequestValidationError(error, captured)) return false;
 	const text = `${error instanceof Error ? error.message : ""}\n${captured?.bodyText ?? ""}`;
 	let namesPosition = false;
 	for (const match of text.matchAll(/\binput\[(\d+)\]/gi)) {

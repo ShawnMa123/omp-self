@@ -17,10 +17,10 @@ function renderBuiltinTools(group: "default" | "optional"): string {
 
 export function getExtraHelpText(): string {
 	return `${chalk.bold("Environment Variables:")}
-  ${chalk.dim("# LiteLLM / Intranet Gateway")}
-  LITELLM_BASE_URL           - LiteLLM proxy base URL (default: http://127.0.0.1:4000/v1)
-  LITELLM_API_KEY            - LiteLLM proxy API key
-  KCODE_BASE_URL             - Alias for LiteLLM / OpenAI-compatible gateway base URL
+  ${chalk.dim("# ProxyGw / Intranet Gateway")}
+  PROXYGW_BASE_URL           - ProxyGw proxy base URL (default: http://127.0.0.1:4000/v1)
+  PROXYGW_API_KEY            - ProxyGw proxy API key
+  KCODE_BASE_URL             - Alias for ProxyGw / WireApi-compatible gateway base URL
   KCODE_ALLOWED_HOSTS        - Comma-separated intranet hostnames allowed by egress guard
   NODE_EXTRA_CA_CERTS        - CA bundle path (or inline PEM) for intranet TLS certificates
 

@@ -3,7 +3,8 @@ import type { AuthCredential, OAuthCredential } from "./types";
 import type { CredentialPool } from "./pool";
 import type { Provider } from "../types";
 import type { UsageCredential, UsageProvider, UsageReport } from "../usage";
-import { DEFAULT_CLAUDE_API_BASE_URL, normalizeClaudeApiBaseUrl } from "../usage/claude-api";
+const DEFAULT_ALTCLI_API_BASE_URL = "";
+const normalizeAltCliApiBaseUrl = (url?: string) => url?.trim().replace(/\/+$/, "") ?? "";
 import { isRecord } from "../utils";
 
 const USAGE_CACHE_PREFIX = "usage_cache:";
@@ -27,7 +28,7 @@ export const USAGE_FAILURE_BACKOFF_MS = 10_000;
  * upstream usage endpoints.
  */
 const USAGE_FORCE_REFRESH_TTL_MS = 5 * 60_000;
-// Bumped from 3s — Claude usage retries up to 3 times with exponential backoff
+// Bumped from 3s — AltCli usage retries up to 3 times with exponential backoff
 // (~3.5s total worst case); a tight per-request budget aborts retries mid-cycle.
 /** Default usage fetch timeout; used by the AuthStorage facade. */
 export const DEFAULT_USAGE_REQUEST_TIMEOUT_MS = 10_000;
@@ -278,18 +279,18 @@ export class UsageCache {
 	}
 
 	/**
-	 * Claude serves usage from its API root, so `/v1` and `/api/oauth` base URLs share one report.
+	 * AltCli serves usage from its API root, so `/v1` and `/api/oauth` base URLs share one report.
 	 * The default root keeps the `default` key reports were cached under before this normalization.
 	 */
 	#reportBaseUrl(request: Pick<UsageRequestDescriptor, "provider" | "baseUrl">): string {
 		// Ultra's account endpoint uses the origin only, including when inference specifies /v1beta.
 		if (request.provider === "google-ai-ultra") {
 			const origin = request.baseUrl && URL.parse(request.baseUrl)?.origin;
-			return !origin || origin === "https://generativelanguage.googleapis.com" ? "default" : origin;
+			return !origin || origin === "http://127.0.0.1:4000" ? "default" : origin;
 		}
-		if (request.provider !== "anthropic") return request.baseUrl?.trim().replace(/\/+$/, "") || "default";
-		const root = normalizeClaudeApiBaseUrl(request.baseUrl);
-		return root === DEFAULT_CLAUDE_API_BASE_URL ? "default" : root;
+		if (request.provider !== "msgwire") return request.baseUrl?.trim().replace(/\/+$/, "") || "default";
+		const root = normalizeAltCliApiBaseUrl(request.baseUrl);
+		return root === DEFAULT_ALTCLI_API_BASE_URL ? "default" : root;
 	}
 
 	/** Endpoint-wide 429 cooldown: the usage endpoint limits per source IP, not per account. */

@@ -88,7 +88,7 @@ export function parentModelGrantPattern(model: Model<Api>): string | undefined {
 	const compat = model.compat;
 	if (!compat || typeof compat !== "object") return selector;
 	for (const key of ["openRouterRouting", "vercelGatewayRouting"] as const) {
-		const routing: unknown = (compat as Readonly<Record<string, unknown>>)[key];
+		const routing: unknown = (compat as unknown as Readonly<Record<string, unknown>>)[key];
 		if (routing === undefined) continue;
 		if (
 			!routing ||

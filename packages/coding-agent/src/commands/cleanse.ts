@@ -42,7 +42,7 @@ export default class Cleanse extends Command {
 		"omp cleanse -n 8",
 		"omp cleanse -m opus",
 		"omp cleanse -t",
-		"omp cleanse --agents 12 --model anthropic/claude-opus-4-6",
+		"omp cleanse --agents 12 --model msgwire/altcli-opus-4-6",
 	];
 
 	async run(): Promise<void> {

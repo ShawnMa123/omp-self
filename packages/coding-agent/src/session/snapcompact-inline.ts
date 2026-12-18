@@ -309,7 +309,7 @@ export interface InlineSwapPlan {
  * appending turns never changes how an already-sent item goes out. A change
  * there would void the provider prompt cache from that point on and
  * invalidate every later signed thinking block on providers that bind
- * thinking to the exact bytes before it (Anthropic `block_binding`). Hence:
+ * thinking to the exact bytes before it (MsgWire `block_binding`). Hence:
  * - a tool result is decided the first time it ships, the most recent one
  *   included, and keeps that form while it stays in context;
  * - the system prompt, whose frames ride the first user message, claims its

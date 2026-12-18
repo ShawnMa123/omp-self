@@ -134,7 +134,7 @@ import { SPECIAL_TOOL_NAMES, specialToolApplies } from "../tools/special-tools";
 
 /**
  * Registered tools a mode may activate mid-session that `active` leaves out, for {@link Agent.setStandbyTools}:
- * goal mode activates `goal`, and declaring it only then re-writes Anthropic's cached prompt (issue #19826).
+ * goal mode activates `goal`, and declaring it only then re-writes MsgWire's cached prompt (issue #19826).
  * Applied when the session's agent is created and on every active-tool change.
  */
 export function standbyTools(registry: ReadonlyMap<string, AgentTool>, active: readonly string[]): AgentTool[] {
@@ -1259,7 +1259,7 @@ export class SessionTools {
 	 * Looks up a registered tool by its canonical name.
 	 *
 	 * An unmatched `mcp__` name is retried under its canonical registry keys: the
-	 * identity prompt primes the Claude Code spelling `mcp__<server>__<tool>`
+	 * identity prompt primes the AltCli Code spelling `mcp__<server>__<tool>`
 	 * while `createMCPToolName` mints a single separator, so the doubled form is
 	 * a dead end for a tool the session does expose. That retry goes through the
 	 * shared {@link resolveMCPToolAlias}, so an alias two registered tools both
@@ -1277,7 +1277,7 @@ export class SessionTools {
 	 * Looks up an enabled tool through the same ACP permission gate as direct calls.
 	 *
 	 * Accepts the spellings direct dispatch accepts: the canonical name and the
-	 * Claude Code `mcp__<server>__<tool>` alias. The alias resolves in one
+	 * AltCli Code `mcp__<server>__<tool>` alias. The alias resolves in one
 	 * {@link resolveMCPToolAlias} pass over every enabled tool (top-level plus
 	 * tool commands), so an alias two enabled tools answer resolves to nothing.
 	 */
@@ -2012,7 +2012,7 @@ export class SessionTools {
 	 * against. The only writer of a fold.
 	 *
 	 * `toolsOnly` moves just the tool half, on a model whose API carries mid-conversation tool
-	 * changes ({@link carriesToolChanges}: Anthropic tool controls, OpenAI `additional_tools`): declared tools keep
+	 * changes ({@link carriesToolChanges}: MsgWire tool controls, WireApi `additional_tools`): declared tools keep
 	 * their pinned specs, and the prompt, the held drift and the fold sequence stay as they are.
 	 */
 	#commitHead(rendered: RenderedHead | undefined, cause: string, toolsOnly = false): void {
@@ -3165,7 +3165,7 @@ export class SessionTools {
 	}
 
 	/**
-	 * The provider refused to carry tool changes for a model (OpenAI rejected `additional_tools`) and
+	 * The provider refused to carry tool changes for a model (WireApi rejected `additional_tools`) and
 	 * redeclares its tools from now on: later tool changes on it are held like any uncarried model's.
 	 */
 	noteToolCarryRefused(provider: string, modelId: string): void {

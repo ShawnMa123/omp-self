@@ -746,7 +746,7 @@ export class MCPCommandController {
 			});
 			section(label, ` (${shortenPath(path)}):`, rows);
 		}
-		// From .claude/.mcp.json, .codex/config.toml, opencode.json, etc.
+		// From .altcli/.mcp.json, .codex/config.toml, opencode.json, etc.
 		for (const { providerName, shortPath, items } of groupBySource(discoveredServers, e => e.source)) {
 			section(
 				providerName,

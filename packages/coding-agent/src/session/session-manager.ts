@@ -54,7 +54,7 @@ import {
 	type HookMessage,
 	normalizeCustomMessagePayload,
 	type PythonExecutionMessage,
-	sanitizeRehydratedOpenAIResponsesAssistantMessage,
+	sanitizeRehydratedWireApiResponsesAssistantMessage,
 	stripInternalDetailsFields,
 } from "./messages";
 import {
@@ -510,23 +510,12 @@ function addUsage(target: UsageStatistics, usage: Usage | undefined): void {
 	target.orchestrationInput += usage.orchestration?.input ?? 0;
 	target.orchestrationOutput += usage.orchestration?.output ?? 0;
 	target.orchestrationCacheRead += usage.orchestration?.cacheRead ?? 0;
-	target.premiumRequests += usage.premiumRequests ?? 0;
 	target.cost += usage.cost.total;
 }
 
-/**
- * Zero the monetary attribution on one usage record in place, leaving token
- * counts untouched. Cost, credit meters, and premium-request counts describe
- * billing; forks that must not inherit spend (see {@link SessionManager.forkFrom}
- * `resetInheritedCost`) drop them while keeping the tokens compaction relies on.
- */
 function resetUsageCost(usage: Usage | undefined): void {
 	if (!usage) return;
 	usage.cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };
-	usage.credits = undefined;
-	usage.premiumRequests = undefined;
-	usage.aiu = undefined;
-	usage.aiuMissing = undefined;
 }
 
 /** Clear child billing kept in task results without discarding their token counts. */
@@ -3295,7 +3284,7 @@ export class SessionManager {
 		this.#artifactManager = null;
 		this.#artifactManagerLocalRoot = null;
 
-		if (this.sanitizeLoadedOpenAIResponsesReplayMetadata()) this.#rewriteRequired = true;
+		if (this.sanitizeLoadedWireApiResponsesReplayMetadata()) this.#rewriteRequired = true;
 		this.#stowColdEntries();
 	}
 
@@ -5222,12 +5211,12 @@ export class SessionManager {
 		return lazyImageDataSync(this.#blobs, data);
 	}
 
-	/** Strip stale OpenAI Responses replay metadata from loaded assistant entries. */
-	sanitizeLoadedOpenAIResponsesReplayMetadata(): boolean {
+	/** Strip stale WireApi Responses replay metadata from loaded assistant entries. */
+	sanitizeLoadedWireApiResponsesReplayMetadata(): boolean {
 		let changed = false;
 		for (const entry of this.#entries) {
 			if (entry.type !== "message" || entry.message.role !== "assistant") continue;
-			const sanitized = sanitizeRehydratedOpenAIResponsesAssistantMessage(entry.message);
+			const sanitized = sanitizeRehydratedWireApiResponsesAssistantMessage(entry.message);
 			if (sanitized === entry.message) continue;
 
 			entry.message = sanitized;
@@ -5688,7 +5677,7 @@ export class SessionManager {
 				revision: manager.#bodyRevision,
 			};
 		}
-		manager.sanitizeLoadedOpenAIResponsesReplayMetadata();
+		manager.sanitizeLoadedWireApiResponsesReplayMetadata();
 		if (options?.repairInterruptedTail) {
 			SessionManager.#repairForkedInterruptedTail(history, manager.#index.pathTo());
 			manager.#index.rebuild(history);

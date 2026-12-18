@@ -276,7 +276,7 @@ export interface ChartSpec {
 	/**
 	 * One name per category: the label cell, joined with the cells that tell
 	 * repeated labels apart (`Sonnet 5.5 · bash`); without groups, shortened
-	 * for display where names stay distinct (`openai/gpt-5.5:xhi` → `gpt-5.5`).
+	 * for display where names stay distinct (`wireapi/gpt-5.5:xhi` → `gpt-5.5`).
 	 */
 	readonly categories: readonly string[];
 	/**
@@ -4472,7 +4472,7 @@ function consensusMove(
 
 /**
  * Every category but one moving one way and that one the other (`3 of 4
- * models fell; claude-haiku-4.5 rose (7 → 10)`), or most moving one way and
+ * models fell; altcli-haiku-4.5 rose (7 → 10)`), or most moving one way and
  * none the other while the rest stay within {@link STILL_FACTOR} (`2 of 3
  * models fell, none rose; gpt-oss-120b most (29 → 5)`): the exception is
  * the finding a whole-table move would have been. Only for a transition of
@@ -5341,7 +5341,7 @@ function nameRows(
 
 /**
  * Row names nested under a leading part they share, when that reads as an
- * outline: `glm new`, `glm prior`, `claude new` → `glm` › `new`, `prior`;
+ * outline: `glm new`, `glm prior`, `altcli new` → `glm` › `new`, `prior`;
  * `sofa-base`, `sofa-arm` → `sofa` › `base`, `arm`. Splits every name at the
  * first {@link NEST_SEPARATORS} entry that nests the most rows, each leading
  * part in one consecutive run of two or more. Rows outside every run stay
@@ -5401,7 +5401,7 @@ function nestNames(names: readonly string[]): ChartGroup[] | undefined {
 
 /**
  * Shorter names that still tell `names` apart, for labels: a path-like name
- * (`~/.omp/agent/history.db`, `openai/gpt-5.5:xhi`) by its last segment; among
+ * (`~/.omp/agent/history.db`, `wireapi/gpt-5.5:xhi`) by its last segment; among
  * such single-token names, a prefix or suffix all share at a separator
  * (`/vs/…`, `…:xhi`) dropped, unless only numbers or dates would remain; and
  * when most names past {@link MAX_LABEL} overflow with a description, every

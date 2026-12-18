@@ -181,7 +181,7 @@ export class StreamingRevealController {
 	#targetDirty = false;
 	// Snapped at the tool-call boundary. `content` is an immutable deep clone kept
 	// independent of the live message so an in-place provider rewrite of a
-	// previously emitted block (e.g. OpenAI Responses replacing streamed text with
+	// previously emitted block (e.g. WireApi Responses replacing streamed text with
 	// authoritative terminal content) is still detected — aliasing the live array
 	// would compare it to itself. `blocks` (live blocks + field values) proves
 	// equality in O(blocks) while the leading content is frozen (every flush of a

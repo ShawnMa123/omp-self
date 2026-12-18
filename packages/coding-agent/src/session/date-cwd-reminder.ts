@@ -644,7 +644,7 @@ export class DateCwdReminderInjector {
 		// The per-call messages that end this request. A control anchored on the last
 		// turn before them (or among them) goes after them, as a per-call message itself:
 		// right after its anchor it would be followed by messages the next request leaves
-		// out, so a provider that renders a developer turn by what follows it (Anthropic's
+		// out, so a provider that renders a developer turn by what follows it (MsgWire's
 		// mid-conversation `system`) would send it differently next time, and a prompt-cache
 		// breakpoint on it would cache bytes no later request repeats. From the first
 		// request in which a turn follows its anchor, it sits right after the anchor.

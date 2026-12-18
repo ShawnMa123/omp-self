@@ -11,12 +11,21 @@ import type {
 	UserContentBlock,
 	UserMessage,
 } from "@oh-my-pi/pi-ai";
-import { reachesBudgetedHost } from "@oh-my-pi/pi-ai";
 import { formatProviderImageOmission, PROVIDER_IMAGE_OMISSION_TEXT } from "@oh-my-pi/pi-ai/images/shared";
-import { adoptFactoryReplay, toGeminiTools } from "@oh-my-pi/pi-ai/providers/factory-droid/gemini";
-import { decodeDataUri } from "@oh-my-pi/pi-ai/providers/openai-data-uri";
-import { resolveFactoryDroidPolicy } from "@oh-my-pi/pi-catalog/compat/factory-droid";
+import { decodeDataUri } from "@oh-my-pi/pi-ai/providers/wire-data-uri";
 import { resolveModelPolicy } from "@oh-my-pi/pi-catalog/compat/resolve";
+function reachesBudgetedHost(_model: Model): boolean {
+	return false;
+}
+function adoptFactoryReplay(_original: Message, _model: unknown, _nativeReplay?: boolean): Message {
+	return _original;
+}
+function toAuxWireTools(_tools: unknown): unknown[] {
+	return [];
+}
+function resolveFactoryDroidPolicy(_model: unknown): { wire?: string } {
+	return {};
+}
 import { resolveInlineImageByteBudget, resolveRequestBodyByteLimit } from "@oh-my-pi/pi-catalog/compat/request-size";
 import { isRecord } from "@oh-my-pi/pi-utils";
 import { LRUCache } from "@oh-my-pi/pi-utils/lru";
@@ -50,7 +59,7 @@ const REQUEST_ENVELOPE_BYTES = 64_000;
  * model OUTPUT (the Responses image-generation tool appends one per
  * `image_generation_call`), and no serializer sends it back as an input image:
  * `convertResponsesAssistantMessage` skips every block that is not text,
- * thinking, or a tool call, and the Anthropic replay branch has no `image`
+ * thinking, or a tool call, and the MsgWire replay branch has no `image`
  * arm at all. So an assistant image never occupies an input-image slot, and
  * counting it inflates the drop budget until the clamp starts evicting user
  * and tool-result images the provider was perfectly happy to accept.
@@ -89,10 +98,10 @@ function inlineImageBytes(image: ImageContent, model: Model): number {
 function sendsComputerScreenshotMetadata(model: Model): boolean {
 	const api = model.api === "factory-droid-agent" ? resolveFactoryDroidPolicy(model)?.wire : model.api;
 	switch (api) {
-		case "openai-responses":
-		case "azure-openai-responses":
+		case "wireapi-responses":
+		case "azure-wireapi-responses":
 			return true;
-		case "openai-codex-responses":
+		case "wireapi-codex-responses":
 			return model.supportsComputerUse === true;
 		default:
 			return false;
@@ -181,7 +190,7 @@ function clampDeveloperMessage(message: DeveloperMessage, state: ImageBudgetStat
 /**
  * Most characters of an evicted computer result's text a metadata-screenshot route sends: without its screenshot the
  * Responses wire folds the result into a note truncated to this length (`appendResponsesToolResultMessages`,
- * `repairOrphanResponsesToolOutputs` in openai-shared.ts).
+ * `repairOrphanResponsesToolOutputs` in wireapi-shared.ts).
  */
 const COMPUTER_FALLBACK_TEXT_CHARS = 16_000;
 
@@ -313,7 +322,7 @@ function newestImageMessages(
 /**
  * `content` as measured for the request bytes around its images: each image's base64 emptied and, where
  * `stringArguments` (the Responses and Chat Completions wires), each tool call's arguments as the JSON string that
- * wire sends, whose quotes and backslashes the body escapes again. The Anthropic and Gemini wires send an object.
+ * wire sends, whose quotes and backslashes the body escapes again. The MsgWire and AuxWire wires send an object.
  */
 function measuredContent(
 	content: ReadonlyArray<{ type: string; data?: string; arguments?: unknown }>,
@@ -333,9 +342,9 @@ function measuredContent(
  * the same body as the images; they are measured with every image's base64 emptied, so the cost follows the text
  * rather than the images. Never sent: tool-result `details` (UI-only), another provider's native payload (assistant
  * turns, compaction summaries), an assistant's Responses or Cursor history from another model, which those wires
- * replay only on the model that produced it, and inactive tool definitions anywhere but the Anthropic wire, the only
- * one that re-declares them. A same-model Responses turn, or a Factory Gemini turn kept for native replay, goes out
- * as its native content or as its rebuilt content, never both: the larger is charged. Factory's Gemini wire is
+ * replay only on the model that produced it, and inactive tool definitions anywhere but the MsgWire wire, the only
+ * one that re-declares them. A same-model Responses turn, or a Factory AuxWire turn kept for native replay, goes out
+ * as its native content or as its rebuilt content, never both: the larger is charged. Factory's AuxWire wire is
  * measured as it sends: tool schemas dereferenced, and replay reasoning and native content settled by
  * {@link adoptFactoryReplay}. A computer result carries its screenshot twice and sends one copy
  * (sentScreenshotBytes); where that is the metadata copy, none of its content is sent.
@@ -344,15 +353,15 @@ function otherRequestBytes(context: Context, model: Model, metadataWire: boolean
 	// Factory Droid replays a turn on its upstream wire, and records the turn under that wire's api.
 	const factory = model.api === "factory-droid-agent" ? (model as Model<"factory-droid-agent">) : undefined;
 	const replayApi = factory ? resolveFactoryDroidPolicy(factory)?.wire : model.api;
-	const gemini = replayApi === "google-generate" ? factory : undefined;
-	const nativeReplay = gemini !== undefined && resolveModelPolicy(gemini).request.googleNativeReplay === true;
+	const auxwire = replayApi === "google-generate" ? factory : undefined;
+	const nativeReplay = auxwire !== undefined && resolveModelPolicy(auxwire).request.googleNativeReplay === true;
 	const stringArguments =
-		replayApi === "openai-responses" ||
-		replayApi === "azure-openai-responses" ||
-		replayApi === "openai-codex-responses" ||
-		replayApi === "openai-completions";
+		replayApi === "wireapi-responses" ||
+		replayApi === "azure-wireapi-responses" ||
+		replayApi === "wireapi-codex-responses" ||
+		replayApi === "wireapi-completions";
 	const messages = context.messages.map(original => {
-		const message = gemini ? adoptFactoryReplay(original, gemini, nativeReplay) : original;
+		const message = auxwire ? adoptFactoryReplay(original, auxwire, nativeReplay) : original;
 		if (message.role === "toolResult") {
 			const metadata = message.providerMetadata;
 			if (metadata?.type !== "computer" || sentScreenshotBytes(message, metadataWire) === undefined) {
@@ -378,15 +387,15 @@ function otherRequestBytes(context: Context, model: Model, metadataWire: boolean
 			message.role === "assistant" ? message.provider : "provider" in payload ? payload.provider : undefined;
 		if (owner !== undefined && owner !== model.provider) return { ...message, content, providerPayload: undefined };
 		if (message.role !== "assistant") return { ...message, content };
-		if (payload.type === "openaiResponsesHistory" || payload.type === "cursorHistory") {
+		if (payload.type === "wireapiResponsesHistory" || payload.type === "cursorHistory") {
 			if (message.api !== replayApi || message.model !== model.id) {
 				return { ...message, content, providerPayload: undefined };
 			}
 			if (payload.type === "cursorHistory") return { ...message, content };
-		} else if (payload.type !== "geminiNativeContent") {
+		} else if (payload.type !== "auxwireNativeContent") {
 			return { ...message, content };
-		} else if (!gemini) {
-			// Only Factory's Gemini wire replays it, and adoptFactoryReplay kept it only where it does.
+		} else if (!auxwire) {
+			// Only Factory's AuxWire wire replays it, and adoptFactoryReplay kept it only where it does.
 			return { ...message, content, providerPayload: undefined };
 		}
 		return Buffer.byteLength(JSON.stringify(payload)) > Buffer.byteLength(JSON.stringify(content))
@@ -397,8 +406,8 @@ function otherRequestBytes(context: Context, model: Model, metadataWire: boolean
 		JSON.stringify({
 			...context,
 			messages,
-			tools: gemini ? toGeminiTools(context.tools) : declaredTools(context.tools),
-			inactiveTools: replayApi === "anthropic-messages" ? declaredTools(context.inactiveTools) : undefined,
+			tools: auxwire ? toAuxWireTools(context.tools) : declaredTools(context.tools),
+			inactiveTools: replayApi === "msgwire-messages" ? declaredTools(context.inactiveTools) : undefined,
 		}),
 	);
 }
@@ -510,14 +519,14 @@ async function unreadableImageReason(image: ImageContent): Promise<string | null
  * receives. Provider-file references displace inline bytes only on an API that
  * understands that provider's reference shape; another API falls back to data.
  * Two producers make the empty reference-backed shape:
- *   - `openai-responses-server.ts` `functionOutputContent()` represents a
+ *   - `wireapi-responses-server.ts` `functionOutputContent()` represents a
  *     native `input_image` URL / file id as `{ data: "", url }` or
  *     `{ data: "", providerFile }`;
  *   - `blob-broker/service.ts` `frameSink` publishes lazy snapcompact frames as
  *     `{ data: "", url }` whose PNG renders only when a provider fetches it —
  *     and `SnapcompactInlineTransformer` runs BEFORE this guard in `sdk.ts`, so
  *     those placeholders are already reference-shaped when we see them.
- * `openai-shared.ts` `convertResponsesInputImage()` prefers `providerFile`, then
+ * `wireapi-shared.ts` `convertResponsesInputImage()` prefers `providerFile`, then
  * `url`, and only falls back to `data:<mime>;base64,<data>`. Decoding a
  * reference-backed block would therefore destroy a perfectly good image over
  * bytes the provider is never sent.
@@ -526,18 +535,18 @@ function sendsInlineImageBytes(image: ImageContent, model: Model): boolean {
 	const reference = image.providerFile;
 	if (reference) {
 		switch (reference.provider) {
-			case "openai":
+			case "wireapi":
 				if (
 					reference.id &&
-					(model.api === "openai-responses" ||
-						model.api === "openai-codex-responses" ||
-						model.api === "azure-openai-responses")
+					(model.api === "wireapi-responses" ||
+						model.api === "wireapi-codex-responses" ||
+						model.api === "azure-wireapi-responses")
 				) {
 					return false;
 				}
 				break;
-			case "anthropic":
-				if (reference.id && model.api === "anthropic-messages") return false;
+			case "msgwire":
+				if (reference.id && model.api === "msgwire-messages") return false;
 				break;
 			case "google":
 				if (reference.uri && (model.api === "google-generative-ai" || model.api === "google-vertex")) {
@@ -632,9 +641,9 @@ async function replaceUnreadableNativeItem(
  * `undefined` when no replayed item carries an undecodable image.
  *
  * A corrupt image can bypass the generic `content` view entirely:
- * `openai-responses-server.ts` `inputContentParts()` retains only text for the
+ * `wireapi-responses-server.ts` `inputContentParts()` retains only text for the
  * generic view and keeps the raw native item on `providerPayload`, which
- * `openai-shared.ts` `convertConversationMessages()` then replays verbatim in
+ * `wireapi-shared.ts` `convertConversationMessages()` then replays verbatim in
  * place of that content. So the payload has to be walked in its own right.
  *
  * Rewriting the offending part in place — rather than dropping the payload — is
@@ -647,7 +656,7 @@ async function replaceUnreadableNativeItem(
 async function replaceUnreadableNativePayload(
 	payload: ProviderPayload | undefined,
 ): Promise<ProviderPayload | undefined> {
-	if (payload?.type !== "openaiResponsesHistory" || !Array.isArray(payload.items)) return undefined;
+	if (payload?.type !== "wireapiResponsesHistory" || !Array.isArray(payload.items)) return undefined;
 	let items: Array<Record<string, unknown>> | undefined;
 	for (let index = 0; index < payload.items.length; index++) {
 		const rewritten = await replaceUnreadableNativeItem(payload.items[index]!);
@@ -662,7 +671,7 @@ async function replaceUnreadableNativePayload(
  * Why a computer screenshot cannot be decoded, or `null` when there is nothing
  * wrong (or nothing inline to check).
  *
- * `openai-shared.ts` `appendResponsesToolResultMessages()` replays
+ * `wireapi-shared.ts` `appendResponsesToolResultMessages()` replays
  * `providerMetadata.screenshot` verbatim into `computer_call_output.output`,
  * which accepts only a `computer_screenshot` ref — there is no text part to
  * degrade it to in place, so the caller clears the metadata instead.

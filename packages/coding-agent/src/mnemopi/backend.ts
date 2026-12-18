@@ -492,14 +492,11 @@ async function loadMnemopiConfigWithProviders(
  * "no key -> API embeddings unavailable" gating.
  */
 async function openrouterKeyResolver(
-	modelRegistry: ModelRegistry,
-	sessionId: string,
-	baseUrl: string | undefined,
+	_modelRegistry: ModelRegistry,
+	_sessionId: string,
+	_baseUrl: string | undefined,
 ): Promise<ApiKeyResolver | undefined> {
-	if (baseUrl !== undefined && !hostMatchesUrl(baseUrl, "openrouter")) return undefined;
-	const key = await modelRegistry.getApiKeyForProvider("openrouter", sessionId);
-	if (key === undefined || key === "") return undefined;
-	return modelRegistry.resolver("openrouter", { sessionId });
+	return undefined;
 }
 
 async function resolveMnemopiProviderOptions(

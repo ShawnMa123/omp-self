@@ -17,10 +17,10 @@ export interface ServedModelMismatch {
  * Decide whether `message` was served by a model other than the one requested.
  *
  * Compares the requested and served ids through `classifyModel` rather than
- * textually: a snapshot suffix (`claude-haiku-4-5` → `claude-haiku-4-5-20251001`)
- * or a gateway prefix (`anthropic/claude-opus-5`) is the same model, while a
- * different family or revision (`claude-opus-5` → `claude-haiku-4-5`) is a
- * substitution. Ids either side cannot classify — Anthropic's internal A/B
+ * textually: a snapshot suffix (`altcli-haiku-4-5` → `altcli-haiku-4-5-20251001`)
+ * or a gateway prefix (`msgwire/altcli-opus-5`) is the same model, while a
+ * different family or revision (`altcli-opus-5` → `altcli-haiku-4-5`) is a
+ * substitution. Ids either side cannot classify — MsgWire's internal A/B
  * codenames (`numbat-v6-…`) show up as served ids on first-party traffic —
  * are unverifiable, not mismatches, so they yield `undefined`.
  */

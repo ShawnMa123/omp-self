@@ -127,10 +127,10 @@ export const enum GenAIAttr {
 	ErrorType = "error.type",
 }
 
-/** OpenAI semantic-convention attribute keys. */
-export const enum OpenAIAttr {
-	RequestServiceTier = "openai.request.service_tier",
-	ResponseServiceTier = "openai.response.service_tier",
+/** WireApi semantic-convention attribute keys. */
+export const enum WireApiAttr {
+	RequestServiceTier = "wireapi.request.service_tier",
+	ResponseServiceTier = "wireapi.response.service_tier",
 }
 
 /** Project extension attributes. Kept out of the reserved `gen_ai.*` namespace. */
@@ -160,10 +160,10 @@ export const enum OmpGenAIAttr {
 	// summary, image inspection, …). Lets dashboards split oneshot cost / latency
 	// from main-turn cost without overloading the semconv `gen_ai.operation.name`.
 	OneshotKind = "omp.gen_ai.oneshot.kind",
-	// Gateway / proxy (LiteLLM, Helicone, Portkey, …) — populated when a known
+	// Gateway / proxy (ProxyGw, Helicone, Portkey, …) — populated when a known
 	// gateway header pattern is detected on the upstream response. The base
 	// `gen_ai.provider.name` continues to track the *upstream* provider (e.g.
-	// `anthropic`) that the gateway routed to.
+	// `msgwire`) that the gateway routed to.
 	GatewayName = "omp.gen_ai.gateway.name",
 	GatewayEndpoint = "omp.gen_ai.gateway.endpoint",
 	GatewayCallId = "omp.gen_ai.gateway.call_id",
@@ -215,7 +215,7 @@ export interface ChatUsageSnapshot {
 export interface CostEstimatorContext {
 	/** OTel provider label (`gen_ai.provider.name`). */
 	readonly provider: string;
-	/** Provider id before OTel normalization (e.g. `openai-codex` for the `openai` label). */
+	/** Provider id before OTel normalization (e.g. `wireapi-codex` for the `wireapi` label). */
 	readonly providerId: string | undefined;
 	/** Model id reported on the response; a provider may report a served model instead of the requested one. */
 	readonly model: string;
@@ -278,7 +278,7 @@ export interface ChatUsageEvent {
 	 * when the provider transport did not surface headers (non-HTTP providers,
 	 * mocked streams, requests that aborted before headers arrived).
 	 *
-	 * Use this to reconcile gateway-issued ids (e.g. `x-litellm-call-id`) with
+	 * Use this to reconcile gateway-issued ids (e.g. `x-proxygw-call-id`) with
 	 * downstream billing / spend dashboards. Known gateway patterns are also
 	 * auto-stamped on the chat span as `omp.gen_ai.gateway.*` attributes.
 	 */
@@ -647,13 +647,13 @@ function mapProviderNameToOtel(provider: string | undefined): string | undefined
 		case "amazon-bedrock":
 			return "aws.bedrock";
 		case "google":
-			return "gcp.gemini";
+			return "gcp.auxwire";
 		case "google-vertex":
 			return "gcp.vertex_ai";
 		case "mistral":
 			return "mistral_ai";
-		case "openai-codex":
-			return "openai";
+		case "wireapi-codex":
+			return "wireapi";
 		case "xai":
 			return "x_ai";
 		default:
@@ -817,7 +817,7 @@ function buildChatRequestAttributes(stepNumber: number, request: ChatRequestSnap
 	}
 	// Record the tier only when it reaches the wire for this model (Codex drops unadvertised tiers).
 	if (request.serviceTier && shouldSendServiceTier(request.serviceTier, model)) {
-		attrs[OpenAIAttr.RequestServiceTier] = request.serviceTier;
+		attrs[WireApiAttr.RequestServiceTier] = request.serviceTier;
 	}
 	if (request.reasoningEffort) attrs[OmpGenAIAttr.RequestReasoningEffort] = request.reasoningEffort;
 	const toolChoice = serializeToolChoice(request.toolChoice);
@@ -1266,10 +1266,6 @@ function applyUsageAttributes(span: Span, usage: Usage | undefined): void {
 	if (usage.reasoningTokens != null) {
 		span.setAttribute(GenAIAttr.UsageReasoningOutputTokens, usage.reasoningTokens);
 	}
-	if (usage.server) {
-		const sums = (usage.server.webSearch ?? 0) + (usage.server.webFetch ?? 0);
-		if (sums > 0) span.setAttribute(OmpGenAIAttr.UsageServerSideTools, sums);
-	}
 }
 
 /**
@@ -1284,7 +1280,7 @@ export interface GatewayHeaderDetection {
 }
 
 /**
- * Identify a known LLM gateway / proxy from response headers (LiteLLM,
+ * Identify a known LLM gateway / proxy from response headers (ProxyGw,
  * Helicone, Portkey). Returns `undefined` when no recognizable pattern is
  * present so direct-API traffic stays unaffected.
  *
@@ -1295,12 +1291,12 @@ export function detectGatewayFromHeaders(
 	headers: Readonly<Record<string, string>> | undefined,
 ): GatewayHeaderDetection | undefined {
 	if (!headers) return undefined;
-	const litellmCallId = headers["x-litellm-call-id"];
-	if (litellmCallId) {
+	const proxygwCallId = headers["x-proxygw-call-id"];
+	if (proxygwCallId) {
 		return {
-			name: "litellm",
-			callId: litellmCallId,
-			routedTo: headers["x-litellm-model-id"] ?? headers["x-litellm-model-group"],
+			name: "proxygw",
+			callId: proxygwCallId,
+			routedTo: headers["x-proxygw-model-id"] ?? headers["x-proxygw-model-group"],
 		};
 	}
 	const heliconeId = headers["helicone-id"];
@@ -1822,7 +1818,7 @@ export interface InstrumentedChatSpanOptions {
 		options: SimpleStreamOptions,
 	) => Promise<AssistantMessage>;
 	/**
-	 * Opt in to transient-failure retry for this oneshot (Anthropic
+	 * Opt in to transient-failure retry for this oneshot (MsgWire
 	 * `overloaded_error`, `rate_limit_error`, 429/500/502/503/529). Omitted or
 	 * `undefined` means **no retry** — the failure is surfaced exactly as before.
 	 *

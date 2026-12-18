@@ -257,7 +257,7 @@ export async function loadCustomTools(
 
 export interface DiscoverCustomToolPathOptions {
 	/**
-	 * Include ambient sources: native/Claude/Codex tool dirs, marketplace and
+	 * Include ambient sources: native/AltCli/Codex tool dirs, marketplace and
 	 * installed plugins. `false` (an explicit-only `disableExtensionDiscovery`
 	 * session) keeps only the `tools/` of explicitly named extension package
 	 * roots and the configured paths. Default: true.
@@ -270,7 +270,7 @@ export interface DiscoverCustomToolPathOptions {
 /**
  * Collect the absolute tool-source paths to load, without importing or
  * binding factories. Hot path on session startup — the scan walks
- * `.omp/tools/`, `.claude/tools/`, the plugin tree, and any configured paths.
+ * `.omp/tools/`, `.altcli/tools/`, the plugin tree, and any configured paths.
  *
  * Subagents reuse the parent's collected paths via the SDK's
  * `preloadedCustomToolPaths` option, then call `loadCustomTools` themselves

@@ -2549,7 +2549,7 @@ export class SelectorController {
 			await this.ctx.session.refreshAfterLogin(providerId);
 			this.ctx.statusLine.refresh();
 			this.ctx.updateEditorBorderColor();
-			// Name the account (and Anthropic organization) that was stored so a
+			// Name the account (and MsgWire organization) that was stored so a
 			// login that lands on an unintended account/subscription is visible
 			// immediately instead of silently replacing an existing registration.
 			const who = formatLoginIdentity(identity);

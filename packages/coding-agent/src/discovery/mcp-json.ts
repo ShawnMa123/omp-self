@@ -18,7 +18,7 @@ const PROVIDER_ID = "mcp-json";
 const DISPLAY_NAME = "MCP Config";
 
 /**
- * Raw MCP JSON format (matches Claude Desktop's format).
+ * Raw MCP JSON format (matches AltCli Desktop's format).
  */
 interface MCPConfigFile {
 	mcpServers?: Record<

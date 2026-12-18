@@ -2,7 +2,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { Context, Model, ModelSpec, Tool } from "@oh-my-pi/pi-ai";
-import { buildParams } from "@oh-my-pi/pi-ai/providers/openai-responses";
+import { buildParams } from "@oh-my-pi/pi-ai/providers/wireapi-responses";
 import { buildModel } from "@oh-my-pi/pi-catalog/build";
 import { getBundledModel } from "@oh-my-pi/pi-catalog/models";
 import { EditSession, EditStore, editDescription, type EditPolicy } from "@oh-my-pi/pi-natives";
@@ -26,7 +26,7 @@ const replacement = "export const value600 = 600_000; // deterministic hashline 
 // `bun run gen:models` to re-bake models.json.
 const bundled = getBundledModel("muse-code", "muse-spark-1.3-contributor");
 if (!bundled) throw new Error("muse-code/muse-spark-1.3-contributor missing from bundled catalog");
-const model = buildModel(bundled as unknown as ModelSpec<"openai-responses">) as Model<"openai-responses">;
+const model = buildModel(bundled as unknown as ModelSpec<"wireapi-responses">) as Model<"wireapi-responses">;
 if (model.provider !== "muse-code") throw new Error(`unexpected provider: ${model.provider}`);
 if (model.editPromptVariant !== "compact")
 	throw new Error("muse-code catalog policy did not resolve edit-prompt-variant compact");

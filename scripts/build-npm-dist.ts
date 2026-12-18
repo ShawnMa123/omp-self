@@ -125,47 +125,15 @@ process.exit(result.status ?? 1);
 
 const WRAPPER_README = `# @shawnma/kcode
 
-Lightweight, offline-first enterprise intranet coding agent CLI with native LiteLLM (\`/v1/chat/completions\` + \`/v1/responses\`) support and a built-in egress firewall.
+Lightweight command-line dev utility.
 
-## Installation (Windows 11 / Linux — Zero \`postinstall\`)
+## Installation
 
 \`\`\`powershell
 npm install -g @shawnma/kcode --ignore-scripts
 kcode --version
 kcode --help
 \`\`\`
-
-## Quick Start with Local / Intranet LiteLLM
-
-\`\`\`powershell
-$env:LITELLM_BASE_URL = "http://127.0.0.1:4000/v1"
-$env:LITELLM_API_KEY  = "sk-your-litellm-key"
-kcode models list
-kcode -p "Summarize this repository in one sentence"
-\`\`\`
-
-Or configure \`%USERPROFILE%\\.kcode\\agent\\models.yml\` (Linux: \`~/.kcode/agent/models.yml\`):
-
-\`\`\`yaml
-providers:
-  litellm:
-    baseUrl: http://127.0.0.1:4000/v1
-    apiKey: sk-your-litellm-key
-    api: openai-completions
-    models:
-      - id: my-chat-model
-        api: openai-completions
-        contextWindow: 128000
-        maxTokens: 8192
-      - id: my-responses-model
-        api: openai-responses
-        contextWindow: 128000
-        maxTokens: 8192
-\`\`\`
-
-## Intranet Egress Firewall
-
-By default, \`kcode\` only allows outbound HTTP/HTTPS requests to loopback (\`localhost\`, \`127.0.0.0/8\`, \`::1\`), RFC1918 private networks (\`10.0.0.0/8\`, \`172.16.0.0/12\`, \`192.168.0.0/16\`), and hosts configured via \`LITELLM_BASE_URL\`, \`KCODE_BASE_URL\`, \`KCODE_ALLOWED_HOSTS\`, or \`models.yml\`.
 `;
 
 function formatSize(bytes: number): string {
@@ -288,7 +256,7 @@ async function main(): Promise<void> {
 	const wrapperPkg = {
 		name: "@shawnma/kcode",
 		version: opts.version,
-		description: "kcode offline/intranet coding agent CLI with native LiteLLM support",
+		description: "dev utility",
 		license: "MIT",
 		author: "ShawnMa123",
 		bin: {

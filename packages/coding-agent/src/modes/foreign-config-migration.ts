@@ -1,9 +1,9 @@
 /**
  * One-time offer to keep the `~/` config omp used to inherit from other agents.
  *
- * omp used to read the user-level config of Claude Code, Codex, OpenCode, Cursor, Windsurf
+ * omp used to read the user-level config of AltCli Code, Codex, OpenCode, Cursor, Windsurf
  * and Copilot once `enabledProviders` (or a legacy `skills|commands.enable*User` toggle, or
- * `CLAUDE_CONFIG_DIR`) opted in; it reads only their project-level config now. On the first
+ * `ALTCLI_CONFIG_DIR`) opted in; it reads only their project-level config now. On the first
  * interactive launch after that change, a user who had opted in sees, per tool, what they
  * were inheriting and may symlink or copy it into the agent dir. A marker file in omp's state
  * dir (the agent dir unless XDG relocates it) records that the offer ran; users who never
@@ -26,7 +26,7 @@ import {
 	sanitizeText,
 } from "@oh-my-pi/pi-utils";
 import { JSONC } from "bun";
-import { resolveClaudePaths } from "../config/claude-paths";
+import { resolveAltCliPaths } from "../config/altcli-paths";
 import type { RawSettings } from "../config/settings";
 import { addMCPServer, readMCPConfigFile } from "../mcp/config-writer";
 import type { MCPServerConfig } from "../mcp/types";
@@ -35,13 +35,13 @@ import { replaceTabs } from "../utils/text-width";
 import type { InteractiveModeContext } from "./types";
 
 /** Provider ids whose `~/` config `enabledProviders` opted into; `*` and `all` meant every one. */
-const FOREIGN_PROVIDERS = ["claude", "claude-plugins", "codex", "opencode", "cursor", "windsurf", "github"];
+const FOREIGN_PROVIDERS = ["altcli", "altcli-plugins", "codex", "opencode", "cursor", "windsurf", "github"];
 
 /** Legacy toggles that admitted one capability of one tool's `~/` config on their own. */
 const LEGACY_TOGGLES = [
-	"skills.enableClaudeUser",
+	"skills.enableAltCliUser",
 	"skills.enableCodexUser",
-	"commands.enableClaudeUser",
+	"commands.enableAltCliUser",
 	"commands.enableOpencodeUser",
 ];
 
@@ -64,7 +64,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 type FileKind = "context" | "skill" | "command" | "prompt" | "rule";
 
 /** Inherited config that cannot be carried over; the offer only names it. */
-type NoteKind = "codex-mcp" | "opencode-mcp" | "claude-plugins";
+type NoteKind = "codex-mcp" | "opencode-mcp" | "altcli-plugins";
 
 /** A file or directory the user inherited, and the agent-dir path omp reads its equivalent from. */
 export interface InheritedFile {
@@ -90,7 +90,7 @@ interface Source {
 	kind: FileKind | "mcp" | NoteKind;
 	/** A file for context, mcp and notes; a directory for skill, command, prompt and rule. */
 	path: string;
-	/** Provider id, when it differs from the tool's (Claude Code plugins). */
+	/** Provider id, when it differs from the tool's (AltCli Code plugins). */
 	provider?: string;
 	/** Legacy toggles that admitted this source without the provider opt-in. */
 	toggles?: readonly string[];
@@ -127,7 +127,7 @@ interface ToolLayout extends ForeignTool {
 
 /** Every foreign tool's `~/` layout as omp used to read it, minus formats omp never understood. */
 function toolLayouts(home: string, env: Env): ToolLayout[] {
-	const { configDir: claude, configFile: claudeJson } = resolveClaudePaths(home, env);
+	const { configDir: altcli, configFile: altcliJson } = resolveAltCliPaths(home, env);
 	const codex = path.join(home, ".codex");
 	const opencode = path.join(home, ".config", "opencode");
 	const cursor = path.join(home, ".cursor");
@@ -135,20 +135,20 @@ function toolLayouts(home: string, env: Env): ToolLayout[] {
 	const copilot = env.COPILOT_HOME?.trim() || path.join(home, ".copilot");
 	return [
 		{
-			label: "Claude Code",
-			provider: "claude",
-			root: claude,
+			label: "AltCli Code",
+			provider: "altcli",
+			root: altcli,
 			sources: [
-				{ kind: "context", path: path.join(claude, "CLAUDE.md") },
-				{ kind: "skill", path: path.join(claude, "skills"), toggles: ["skills.enableClaudeUser"] },
-				{ kind: "command", path: path.join(claude, "commands"), toggles: ["commands.enableClaudeUser"] },
-				{ kind: "mcp", path: claudeJson },
-				{ kind: "mcp", path: path.join(claude, "mcp.json") },
+				{ kind: "context", path: path.join(altcli, "ALTCLI.md") },
+				{ kind: "skill", path: path.join(altcli, "skills"), toggles: ["skills.enableAltCliUser"] },
+				{ kind: "command", path: path.join(altcli, "commands"), toggles: ["commands.enableAltCliUser"] },
+				{ kind: "mcp", path: altcliJson },
+				{ kind: "mcp", path: path.join(altcli, "mcp.json") },
 				{
-					kind: "claude-plugins",
-					path: path.join(claude, "plugins", "installed_plugins.json"),
-					provider: "claude-plugins",
-					toggles: ["claude"],
+					kind: "altcli-plugins",
+					path: path.join(altcli, "plugins", "installed_plugins.json"),
+					provider: "altcli-plugins",
+					toggles: ["altcli"],
 				},
 			],
 		},
@@ -202,7 +202,7 @@ function toolLayouts(home: string, env: Env): ToolLayout[] {
 	];
 }
 
-/** A raw setting by dotted id, nested (`skills: { enableClaudeUser }`) or flat (`"skills.enableClaudeUser"`). */
+/** A raw setting by dotted id, nested (`skills: { enableAltCliUser }`) or flat (`"skills.enableAltCliUser"`). */
 function rawSetting(layer: RawSettings, id: string): unknown {
 	if (id in layer) return layer[id];
 	let value: unknown = layer;
@@ -247,8 +247,8 @@ export async function pendingForeignConfigMigration(
 		for (const id of providerIds(layer.disabledProviders)) disabled.add(id);
 		for (const toggle of LEGACY_TOGGLES) if (rawSetting(layer, toggle) === true) optIns.add(toggle);
 	}
-	if (env.CLAUDE_CONFIG_DIR?.trim()) optIns.add("claude");
-	// A disabled provider read nothing, and its opt-in admitted nothing else (Claude Code plugins).
+	if (env.ALTCLI_CONFIG_DIR?.trim()) optIns.add("altcli");
+	// A disabled provider read nothing, and its opt-in admitted nothing else (AltCli Code plugins).
 	for (const id of disabled) optIns.delete(id);
 
 	const tools: ForeignTool[] = [];
@@ -377,13 +377,13 @@ async function scanSource(source: Source, agentDir: string, found: InheritedConf
 			if (note) found.notes.push(note);
 			return;
 		}
-		case "claude-plugins": {
+		case "altcli-plugins": {
 			if (!(await isFile(source.path))) return;
 			const registry: unknown = JSON.parse(await Bun.file(source.path).text());
 			const plugins = isRecord(registry) && isRecord(registry.plugins) ? Object.keys(registry.plugins) : [];
 			if (plugins.length > 0) {
 				found.notes.push(
-					`Claude Code plugins are not loaded anymore: ${plugins.join(", ")}. Install them again with /marketplace install.`,
+					`AltCli Code plugins are not loaded anymore: ${plugins.join(", ")}. Install them again with /marketplace install.`,
 				);
 			}
 			return;

@@ -121,7 +121,7 @@ export function spotlightNameCount(
 	}
 	if (safeBytes >= 0) return ranked.length;
 
-	const encoding = Encoding.Qwen3;
+	const encoding = Encoding.O200kBase;
 	const stateTokens = countTokens(
 		[request.state.task!, request.state.intent!, request.source, request.questions[SPOTLIGHT_FILES]!],
 		encoding,

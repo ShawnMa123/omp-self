@@ -279,7 +279,7 @@ export const imageGenTool: CustomTool<typeof imageGenSchema, ImageGenToolDetails
 				}
 
 				let carrier: Model | undefined;
-				if (model.api === "openai-responses" || model.api === "openai-codex-responses") {
+				if (model.api === "wireapi-responses" || model.api === "wireapi-codex-responses") {
 					carrier = model.hostedImage ? model : resolveHostedImageCarrier(registry, model, ctx.model);
 					if (!carrier) {
 						skipped.push(`${label} (hosted chat carrier unavailable)`);

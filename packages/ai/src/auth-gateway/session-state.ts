@@ -2,10 +2,10 @@
  * Server-owned provider session state for the auth-gateway.
  *
  * `SimpleStreamOptions.providerSessionState` is how a provider keeps what it
- * learned about an endpoint across turns of one conversation: Anthropic's
+ * learned about an endpoint across turns of one conversation: MsgWire's
  * sticky `strictToolsDisabled` / `fastModeDisabled` /
  * `replayUnsignedThinkingDisabled` flags and dropped-thinking-prefix set,
- * OpenAI's strict-tools and reasoning-effort fallbacks, Codex's WebSocket and
+ * WireApi's strict-tools and reasoning-effort fallbacks, Codex's WebSocket and
  * turn-state sessions. An in-process omp session owns that `Map` for its whole
  * lifetime, so a grammar-too-large 400 or a fast-mode rejection costs one
  * wasted round-trip per session rather than one per turn.
@@ -25,7 +25,7 @@
  */
 
 import { logger } from "@oh-my-pi/pi-utils";
-import { resetAccountScopedProviderSessionState } from "../provider-session-state";
+import { resetAccountScopedProviderState as resetAccountScopedProviderSessionState } from "../provider-session-state";
 import type { Api, Context, Message, Model, ProviderSessionState } from "../types";
 
 /**
@@ -107,7 +107,7 @@ interface RetainedSession {
 /**
  * Close every provider record an evicted (or drained) session held.
  *
- * Anthropic's `close()` resets its sticky flags, Codex's tears down WebSockets
+ * MsgWire's `close()` resets its sticky flags, Codex's tears down WebSockets
  * and GitLab Duo's stops the server-side workflow — so dropping an entry
  * without closing it leaks exactly the resources the bound exists to cap.
  */
@@ -267,13 +267,13 @@ export class AuthGatewaySessionStateStore {
 	 *
 	 * Keyed by provider + model + conversation (see {@link sessionKeys}). A
 	 * client is free to reuse one session id across models, and the coarsest
-	 * provider entries do not separate models themselves (`openai-responses`
+	 * provider entries do not separate models themselves (`wireapi-responses`
 	 * keys its strict-tools / history-replay record by provider alone), so the
 	 * model belongs in the key here.
 	 * Endpoint is deliberately absent: every provider whose learning is
 	 * endpoint-specific already sub-keys it internally
-	 * (`anthropic-messages:${baseUrl}\0${modelId}`,
-	 * `openai-completions:${provider}:${baseUrl}:${modelId}`), and repeating it
+	 * (`msgwire-messages:${baseUrl}\0${modelId}`,
+	 * `wireapi-completions:${provider}:${baseUrl}:${modelId}`), and repeating it
 	 * would only fragment the map. The credential is absent for the same reason
 	 * — most of what is retained is true of the endpoint whoever calls it, and
 	 * Codex already sub-keys its transport by account and bearer — so a

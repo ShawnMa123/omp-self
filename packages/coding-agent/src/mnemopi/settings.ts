@@ -225,7 +225,7 @@ export const cfgMnemopiEmbeddingApiUrl = register({
 		tab: "memory",
 		group: "Mnemopi",
 		label: "Mnemopi Embedding API URL",
-		description: "Optional OpenAI-compatible embedding endpoint passed to Mnemopi",
+		description: "Optional WireApi-compatible embedding endpoint passed to Mnemopi",
 		condition: "mnemopiActive",
 	},
 });
@@ -292,7 +292,7 @@ export const cfgMnemopiLlmMode = register({
 		group: "Mnemopi",
 		label: "Mnemopi LLM Mode",
 		description:
-			"Use no LLM, an online model (the MEMORY role from /models, else TINY, else @smol), or a remote OpenAI-compatible endpoint",
+			"Use no LLM, an online model (the MEMORY role from /models, else TINY, else @smol), or a remote WireApi-compatible endpoint",
 		condition: "mnemopiActive",
 		options: [
 			{ value: "none", label: "None", description: "Disable Mnemopi LLM-backed extraction" },
@@ -314,7 +314,7 @@ export const cfgMnemopiLlmBaseUrl = register({
 		tab: "memory",
 		group: "Mnemopi",
 		label: "Mnemopi LLM Base URL",
-		description: "Optional OpenAI-compatible LLM endpoint for Mnemopi remote mode",
+		description: "Optional WireApi-compatible LLM endpoint for Mnemopi remote mode",
 		condition: "mnemopiActive",
 	},
 });

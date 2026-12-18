@@ -60,7 +60,7 @@ export function getRetryAfterMsFromHeaders(headers: HeadersLike): number | undef
 /**
  * The server's explicit `x-should-retry` verdict: `true`/`false` when the
  * header says so, `undefined` when absent or unrecognised. Non-standard
- * (Stainless-SDK convention) but emitted by OpenAI, Anthropic, and retrying
+ * (Stainless-SDK convention) but emitted by WireApi, MsgWire, and retrying
  * gateways; when present it overrides status/text retry heuristics.
  */
 export function getShouldRetryFromHeaders(headers: HeadersLike): boolean | undefined {
@@ -75,12 +75,12 @@ const RATE_LIMIT_LIMIT_HEADER_PREFIX = "x-ratelimit-limit-";
 
 /**
  * Name of the first `x-ratelimit-limit-*` header that reports a zero
- * allowance (Mistral `x-ratelimit-limit-req-minute: 0`, OpenAI
+ * allowance (Mistral `x-ratelimit-limit-req-minute: 0`, WireApi
  * `x-ratelimit-limit-requests: 0`), or `undefined` when none does.
  *
  * A zero limit means the plan grants no quota for the model at all, so a 429
- * carrying one never clears by waiting; `captureOpenAIHttpError` and the
- * OpenAI-wire transport use it to fail fast instead of replaying.
+ * carrying one never clears by waiting; `captureWireHttpError` and the
+ * WireApi-wire transport use it to fail fast instead of replaying.
  */
 export function getZeroRateLimitHeader(headers: HeadersLike): string | undefined {
 	if (!headers) return undefined;
@@ -128,7 +128,7 @@ function getHeaderValue(headers: Headers | Record<string, string | undefined>, n
 	return undefined;
 }
 
-/** `retry-after-ms` (Anthropic-style): a plain millisecond delta. */
+/** `retry-after-ms` (MsgWire-style): a plain millisecond delta. */
 function parseRetryAfterMsHeader(value: string | undefined): number | undefined {
 	if (!value) return undefined;
 	const ms = Number(value.trim());

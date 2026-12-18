@@ -6,7 +6,7 @@
  * prompt gutter, the status content). It owns the top and bottom chrome, the
  * side chrome of every row, its default padding and gutter, and whether rows
  * are filled with the composer surface. Shapes are registered by id
- * ({@link registerComposerShape}): the built-ins `box`, `band`, `claude`,
+ * ({@link registerComposerShape}): the built-ins `box`, `band`, `altcli`,
  * `pi`, `borderless`, `rule`, `field` and `rail`, plus any an extension
  * registers; an unknown id draws as `box`.
  *
@@ -133,7 +133,7 @@ const shapes = new Map<string, ComposerShape>();
 const BUILTIN_SHAPE_IDS: Readonly<Record<string, true>> = {
 	band: true,
 	box: true,
-	claude: true,
+	altcli: true,
 	pi: true,
 	borderless: true,
 	rule: true,
@@ -263,9 +263,9 @@ const band: ComposerShape = {
 };
 
 /** Rules above and below, a `❯` prompt, the status docked on the top rule. */
-const claude: ComposerShape = {
-	id: "claude",
-	label: "Claude Code",
+const altcli: ComposerShape = {
+	id: "altcli",
+	label: "AltCli Code",
 	description: "Full-width horizontal rules above and below, status line at bottom",
 	statusAttachment: "top-rule-chip",
 	bottomBar: "left",
@@ -362,4 +362,4 @@ const rail: ComposerShape = {
 };
 
 // Picker order: the default first.
-for (const shape of [band, box, claude, pi, borderless, rule, field, rail]) registerComposerShape(shape);
+for (const shape of [band, box, altcli, pi, borderless, rule, field, rail]) registerComposerShape(shape);

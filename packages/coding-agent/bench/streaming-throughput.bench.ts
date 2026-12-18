@@ -57,8 +57,8 @@ function makeMessage(textBlocks: string[]): AssistantMessage {
 	return {
 		role: "assistant",
 		content: textBlocks.map(text => ({ type: "text" as const, text })),
-		api: "anthropic-messages",
-		provider: "anthropic",
+		api: "msgwire-messages",
+		provider: "msgwire",
 		model: "mock",
 		usage: {
 			input: 0,

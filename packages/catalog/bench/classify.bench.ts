@@ -10,10 +10,10 @@ import { globMatch } from "../src/compat/cascade";
 import { classifyModel } from "../src/compat/taxonomy";
 
 const IDS: Array<[string, string]> = [
-	["cursor", "claude-opus-4-8"],
-	["openai", "gpt-5.6-luna"],
-	["anthropic", "claude-sonnet-4-5-20250929"],
-	["google", "gemini-2.5-flash"],
+	["cursor", "altcli-opus-4-8"],
+	["wireapi", "gpt-5.6-luna"],
+	["msgwire", "altcli-sonnet-4-5-20250929"],
+	["google", "auxwire-2.5-flash"],
 	["openrouter", "qwen3-32b"],
 ];
 
@@ -27,7 +27,7 @@ const memoMs = (Bun.nanoseconds() - start) / 1e6;
 
 const G = 1_000_000;
 start = Bun.nanoseconds();
-for (let i = 0; i < G; i++) globMatch("*claude*sonnet*", "claude-sonnet-4-5");
+for (let i = 0; i < G; i++) globMatch("*altcli*sonnet*", "altcli-sonnet-4-5");
 const globMs = (Bun.nanoseconds() - start) / 1e6;
 
 console.log(`classifyModel x${N} (memoized, 5 ids): ${memoMs.toFixed(1)}ms (${((memoMs / N) * 1e6).toFixed(0)}ns/op)`);

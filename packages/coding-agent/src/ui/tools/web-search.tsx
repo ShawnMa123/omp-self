@@ -82,7 +82,7 @@ export type WebSearchTerm = {
 	readonly fallback?: readonly string[];
 	readonly sources?: readonly WebSearchTermSource[];
 	readonly maxAnswerLines?: number;
-	/** `m @ Anthropic`. */
+	/** `m @ MsgWire`. */
 	readonly providerLine?: string;
 	readonly usage?: string;
 	readonly error?: string;
@@ -91,12 +91,12 @@ export type WebSearchTerm = {
 };
 
 const PROVIDER_NAMES: Readonly<Record<string, string>> = {
-	openai: "OpenAI",
+	wireapi: "WireApi",
 	xai: "xAI",
 	perplexity: "Perplexity",
-	anthropic: "Anthropic",
+	msgwire: "MsgWire",
 	exa: "Exa",
-	gemini: "Gemini",
+	auxwire: "AuxWire",
 	brave: "Brave",
 	kagi: "Kagi",
 	jina: "Jina",

@@ -9997,7 +9997,7 @@ md-zodiac_aquarius f0a7d
 md-zodiac_aries f0a7e
 md-zodiac_cancer f0a7f
 md-zodiac_capricorn f0a80
-md-zodiac_gemini f0a81
+md-zodiac_auxwire f0a81
 md-zodiac_leo f0a82
 md-zodiac_libra f0a83
 md-zodiac_pisces f0a84

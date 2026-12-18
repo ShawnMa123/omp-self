@@ -13,17 +13,7 @@ import { createInbandScanner } from "./factory";
 import type { Dialect, InbandScanEvent, InbandScanner, InbandTool } from "./types";
 
 const RESPONSE_OPEN_TOKENS: Record<Dialect, readonly string[]> = {
-	glm: ["<tool_response>"],
-	hermes: ["<tool_response>"],
-	kimi: ["<|im_system|>"],
 	xml: ["<tool_response>"],
-	anthropic: ["<function_results>", "<tool_response>"],
-	minimax: ["<function_results>", "<tool_response>"],
-	deepseek: ["<｜tool▁outputs▁begin｜>", "<｜tool▁output▁begin｜>"],
-	harmony: ["<|start|>functions."],
-	qwen3: ["<tool_response>"],
-	gemini: ["```tool_outputs"],
-	gemma: ["<|tool_response>"],
 };
 
 function firstTokenIndex(text: string, tokens: readonly string[]): number {
@@ -118,7 +108,7 @@ export function wrapInbandToolStream(
 						}
 						break;
 					case "toolcall_start": {
-						// Provider emitted a native structured tool call (e.g. Gemini via
+						// Provider emitted a native structured tool call (e.g. AuxWire via
 						// OpenRouter still returns `functionCall` parts even when owned mode
 						// sends no `tools`). Forward the native lifecycle live so the UI
 						// streams it; otherwise the turn loses its only actionable content
@@ -173,7 +163,7 @@ class InbandStreamProjector {
 	// Bounded tail of the text actually fed to the scanner: the diagnostic for an
 	// unfinished envelope, which excludes anything cut off after a response token.
 	#scannerTail = "";
-	// Provider-native tool calls forwarded live (e.g. Gemini still returns
+	// Provider-native tool calls forwarded live (e.g. AuxWire still returns
 	// `functionCall` parts under owned mode), keyed by the inner stream's
 	// `contentIndex`. `#toolChannel` records which channel produced the turn's
 	// first real call so the other is dropped — no double-dispatch, and no

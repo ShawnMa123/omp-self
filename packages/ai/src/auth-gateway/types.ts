@@ -5,7 +5,7 @@ import type {
 	AssistantMessageEventStream,
 	CacheRetention,
 	Context,
-	OpenAIResponseInclude,
+	WireApiResponseInclude,
 	ReasoningSummary,
 	ServiceTier,
 	TokenTaskBudget,
@@ -16,7 +16,7 @@ import type {
  *
  * The gateway sits between unauthenticated clients (containerized omp,
  * llm-git, …) and the broker. It accepts provider-format HTTP requests
- * (OpenAI chat-completions / Anthropic messages / OpenAI Responses),
+ * (WireApi chat-completions / MsgWire messages / WireApi Responses),
  * dispatches them through pi-ai's `streamSimple()`, and translates the
  * canonical event stream back to the matching wire format. The gateway
  * injects `Authorization` server-side so clients never see access tokens.
@@ -33,33 +33,33 @@ export interface AuthGatewayParsedRequestOptions {
 	temperature?: number;
 	topP?: number;
 	topK?: number;
-	/** OpenAI nucleus-min sampling (`min_p`). */
+	/** WireApi nucleus-min sampling (`min_p`). */
 	minP?: number;
-	/** Anthropic `stop_sequences` / OpenAI `stop`. */
+	/** MsgWire `stop_sequences` / WireApi `stop`. */
 	stopSequences?: string[];
-	/** OpenAI `presence_penalty`. */
+	/** WireApi `presence_penalty`. */
 	presencePenalty?: number;
-	/** OpenAI `frequency_penalty`. */
+	/** WireApi `frequency_penalty`. */
 	frequencyPenalty?: number;
 	/** OpenRouter / vLLM `repetition_penalty`. */
 	repetitionPenalty?: number;
-	/** OpenAI deterministic-sampling `seed`. */
+	/** WireApi deterministic-sampling `seed`. */
 	seed?: number;
-	/** OpenAI `logit_bias` map (token id → bias). */
+	/** WireApi `logit_bias` map (token id → bias). */
 	logitBias?: Record<string, number>;
-	/** OpenAI `response_format` (text | json_object | json_schema). Opaque passthrough. */
+	/** WireApi `response_format` (text | json_object | json_schema). Opaque passthrough. */
 	responseFormat?: unknown;
 
 	// ── Tools ─────────────────────────────────────────────────────────────
 	toolChoice?: AuthGatewayToolChoice;
-	/** OpenAI `parallel_tool_calls`. */
+	/** WireApi `parallel_tool_calls`. */
 	parallelToolCalls?: boolean;
-	/** OpenAI Responses fields requested in the response payload. */
-	include?: OpenAIResponseInclude[];
+	/** WireApi Responses fields requested in the response payload. */
+	include?: WireApiResponseInclude[];
 	// ── Reasoning ─────────────────────────────────────────────────────────
-	/** Effort-level reasoning request (OpenAI Responses / Chat `reasoning_effort`). */
+	/** Effort-level reasoning request (WireApi Responses / Chat `reasoning_effort`). */
 	reasoning?: Effort;
-	/** Force-disable reasoning (Anthropic `thinking: { type: "disabled" }`). */
+	/** Force-disable reasoning (MsgWire `thinking: { type: "disabled" }`). */
 	disableReasoning?: boolean;
 	/**
 	 * Preserve an explicit wire-level reasoning-off request through providers
@@ -67,7 +67,7 @@ export interface AuthGatewayParsedRequestOptions {
 	 */
 	forceReasoningOff?: boolean;
 	/**
-	 * Explicit Anthropic `thinking.budget_tokens`. Mirrors Rust's
+	 * Explicit MsgWire `thinking.budget_tokens`. Mirrors Rust's
 	 * `resolve_thinking_budget`: pins onto whichever effort the client
 	 * requested (defaulting to High when unspecified). Preferred over the
 	 * removed legacy single-number `thinkingBudget` for new code.
@@ -77,37 +77,37 @@ export interface AuthGatewayParsedRequestOptions {
 	thinkingBudgets?: Partial<Record<Effort, number>>;
 	/** Suppress the provider's reasoning summary stream. */
 	hideThinkingSummary?: boolean;
-	/** Explicit OpenAI Responses summary preference, even without an effort. */
+	/** Explicit WireApi Responses summary preference, even without an effort. */
 	reasoningSummary?: ReasoningSummary;
-	/** Anthropic `output_config.task_budget` advisory loop budget. */
+	/** MsgWire `output_config.task_budget` advisory loop budget. */
 	taskBudget?: TokenTaskBudget;
-	/** Anthropic preserved-thinking behavior for a changed conversation prefix. */
-	anthropicPrefixMismatchBehavior?: "drop_block" | "error";
+	/** MsgWire preserved-thinking behavior for a changed conversation prefix. */
+	msgwirePrefixMismatchBehavior?: "drop_block" | "error";
 
 	// ── Service / routing ─────────────────────────────────────────────────
-	/** OpenAI service tier (auto|default|flex|scale|priority). */
+	/** WireApi service tier (auto|default|flex|scale|priority). */
 	serviceTier?: ServiceTier;
 	/** Cache retention hint derived from inbound `cache_control` markers. */
 	cacheRetention?: CacheRetention;
-	/** OpenAI Responses `prompt_cache_key`; also seeds provider routing when no separate session id exists. */
+	/** WireApi Responses `prompt_cache_key`; also seeds provider routing when no separate session id exists. */
 	promptCacheKey?: string;
-	/** OpenAI Responses `previous_response_id` for response chaining. */
+	/** WireApi Responses `previous_response_id` for response chaining. */
 	previousResponseId?: string;
-	/** OpenAI / abuse-tracking `user` field. */
+	/** WireApi / abuse-tracking `user` field. */
 	user?: string;
 
 	// ── Passthrough ───────────────────────────────────────────────────────
 	/**
-	 * Provider-specific metadata. Anthropic uses `metadata.user_id`; OpenRouter
-	 * carries routing hints; xAI uses `search_parameters`; OpenAI accepts a
+	 * Provider-specific metadata. MsgWire uses `metadata.user_id`; OpenRouter
+	 * carries routing hints; xAI uses `search_parameters`; WireApi accepts a
 	 * free-form bag. The gateway forwards as-is.
 	 */
 	metadata?: Record<string, unknown>;
-	/** Anthropic User Profile attribution from the inbound request header. */
+	/** MsgWire User Profile attribution from the inbound request header. */
 	userProfileId?: string;
 	/**
-	 * Captured allow-listed passthrough headers (anthropic-beta,
-	 * anthropic-version, openai-organization, openai-project, openai-beta,
+	 * Captured allow-listed passthrough headers (msgwire-beta,
+	 * msgwire-version, wireapi-organization, wireapi-project, wireapi-beta,
 	 * x-stainless-*). Keys are lowercased.
 	 */
 	headers?: Record<string, string>;
@@ -142,8 +142,8 @@ export interface AuthGatewayFormatModule {
 		control?: AuthGatewayStreamControl,
 	): ReadableStream<Uint8Array>;
 	/**
-	 * Emit a protocol-specific error envelope. OpenAI returns
-	 * `{ error: { message, type } }`; Anthropic returns
+	 * Emit a protocol-specific error envelope. WireApi returns
+	 * `{ error: { message, type } }`; MsgWire returns
 	 * `{ type: "error", error: { type, message } }`.
 	 */
 	formatError(status: number, type: string, message: string): Response;

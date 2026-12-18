@@ -347,7 +347,7 @@ export async function loadProjectContextFiles(
 
 	// Materialize ContextFile items, expanding any `@path/to/file` includes
 	// in their content. The expansion uses the file's own directory as the
-	// resolution base so relative imports work the same way Claude Code,
+	// resolution base so relative imports work the same way AltCli Code,
 	// Goose, and other tools document.
 	const files = await Promise.all(
 		result.items.map(async item => {
@@ -567,7 +567,7 @@ export interface BuildSystemPromptOptions {
 	 * keep it; names also set the `browserEnabled`/`computerEnabled` template flags.
 	 */
 	evalPreludes?: readonly Pick<EvalPreludeDefinition, "name" | "guidance">[];
-	/** Active model identifier (e.g. "anthropic/claude-opus-4") surfaced in the workstation block. */
+	/** Active model identifier (e.g. "msgwire/altcli-opus-4") surfaced in the workstation block. */
 	model?: string;
 	/** Whether to surface `model` in the workstation block. Default: true. */
 	includeModelInPrompt?: boolean;
@@ -1170,7 +1170,7 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions = {}):
 	// Working-directory content (context files with their paths, workspace
 	// tree/roots, active repo) and session append text form one trailing
 	// `<project-context>` block after every static block, so sessions in
-	// different directories share the static prefix and the Anthropic head
+	// different directories share the static prefix and the MsgWire head
 	// cache breakpoint lands right before this block.
 	const project = prompt.doc(projectPromptTemplate, { ...data, activeRepoContext: activeRepoContextPrompt });
 	if (resolvedAppendPrompt) project.block("append").append(resolvedAppendPrompt);

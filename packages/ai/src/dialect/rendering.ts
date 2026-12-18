@@ -78,7 +78,7 @@ export function escapeXmlAttr(value: string): string {
 	return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-/** Render one Anthropic-style `<invoke>`; declared string args stay raw, everything else is JSON. */
+/** Render one MsgWire-style `<invoke>`; declared string args stay raw, everything else is JSON. */
 export function renderInvoke(call: ToolCall, shape: ToolArgShape | undefined): string {
 	let body = `<invoke name="${escapeXmlAttr(call.name)}">`;
 	for (const key in call.arguments) {

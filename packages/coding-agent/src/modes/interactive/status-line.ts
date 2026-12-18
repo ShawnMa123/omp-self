@@ -245,7 +245,7 @@ export class SessionStatusLine implements StatusLineModel {
 		const last = session.state.messages.at(-1);
 		const failedAt = last?.role === "assistant" && last.stopReason === "error" ? last.timestamp : undefined;
 		if (this.#live()) this.#syncUsage(model?.provider, model?.id, failedAt);
-		return session.getAnthropicSlowModeLabel();
+		return session.getMsgWireSlowModeLabel();
 	});
 	readonly #speculation = computed(() => {
 		this.#revision();
@@ -1065,7 +1065,7 @@ export class SessionStatusLine implements StatusLineModel {
 				const notice = statusLineHost.resetExpiryNotice?.(session, reports, Date.now());
 				if (notice) this.#onResetExpiryNotice(notice);
 			}
-			if (context.provider === "openai-codex" && Array.isArray(reports)) this.#noteCodexResets(reports, context);
+			if (context.provider === "wireapi-codex" && Array.isArray(reports)) this.#noteCodexResets(reports, context);
 		} catch {
 			// A failed fetch keeps the last quota; the TTL retries.
 		} finally {

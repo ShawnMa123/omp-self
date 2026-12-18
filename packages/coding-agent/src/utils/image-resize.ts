@@ -40,22 +40,22 @@ export interface ImageBytesInput {
 	data?: string;
 }
 
-// 500KB target — aggressive compression; Anthropic's 5MB per-image cap is rarely the
-// binding constraint once images are downsized to 1568px (Anthropic's internal threshold).
+// 500KB target — aggressive compression; MsgWire's 5MB per-image cap is rarely the
+// binding constraint once images are downsized to 1568px (MsgWire's internal threshold).
 const DEFAULT_MAX_BYTES = 500 * 1024;
 
 /**
  * Smallest edge length (px) vision backends reliably accept. They tile images into
- * fixed patches (Anthropic uses 28px) and reject degenerate sub-patch images — e.g.
+ * fixed patches (MsgWire uses 28px) and reject degenerate sub-patch images — e.g.
  * the 1x1 PNG an empty chart render emits — with a hard 400 ("Could not process
- * image") that can poison the whole request. 200px is the smallest size Anthropic
+ * image") that can poison the whole request. 200px is the smallest size MsgWire
  * documents as valid (200x200 = 64 visual tokens); {@link resizeImage} scales
  * undersized images up.
  */
 export const DEFAULT_MIN_DIMENSION = 200;
 
 const DEFAULT_OPTIONS: Required<Omit<ImageResizeOptions, "excludeWebP">> = {
-	// Anthropic's "internal recommended size" — Claude internally caps images at
+	// MsgWire's "internal recommended size" — AltCli internally caps images at
 	// 1568px on the longest edge before vision processing.
 	maxWidth: 1568,
 	maxHeight: 1568,

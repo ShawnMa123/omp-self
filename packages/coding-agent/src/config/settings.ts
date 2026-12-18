@@ -3709,7 +3709,7 @@ export class Settings {
 		// inlineToolDescriptors: boolean -> enum (auto | on | off). The old
 		// `true`/`false` mapped directly onto inline-on/inline-off, so preserve
 		// the user's explicit choice; new installs get the `auto` default that
-		// turns it on only for Gemini models.
+		// turns it on only for AuxWire models.
 		if (typeof raw.inlineToolDescriptors === "boolean") {
 			raw.inlineToolDescriptors = raw.inlineToolDescriptors ? "on" : "off";
 		}
@@ -3791,7 +3791,7 @@ export class Settings {
 
 		// Legacy single saved-reset `autoRedeem` (boolean or tri-state) -> the 5h and
 		// weekly window keys not set yet. The Fable window is new and stays `unset`.
-		for (const group of ["codexResets", "claudeResets"] as const) {
+		for (const group of ["codexResets", "altcliResets"] as const) {
 			const nested = isRecord(raw[group]) ? raw[group] : undefined;
 			const dotted = `${group}.autoRedeem`;
 			const legacy = nested?.autoRedeem ?? raw[dotted];
@@ -3976,8 +3976,8 @@ export class Settings {
 		// the incoherent "hashline edits without addressable anchors" state.
 		delete raw.readHashLines;
 
-		// serviceTier (single enum with scoped openai-only/claude-only sentinels)
-		// → per-family tier.openai/tier.anthropic/tier.google; serviceTierSubagent
+		// serviceTier (single enum with scoped wireapi-only/altcli-only sentinels)
+		// → per-family tier.wireapi/tier.msgwire/tier.google; serviceTierSubagent
 		// → tier.subagent; serviceTierAdvisor → tier.advisor. `fastModeScope` is
 		// dropped — per-family scoping is now expressed by the three tier settings.
 		const tierObj = isRecord(raw.tier) ? raw.tier : {};
@@ -3991,27 +3991,27 @@ export class Settings {
 		if (typeof raw.serviceTier === "string") {
 			switch (raw.serviceTier) {
 				case "priority":
-					setTier("openai", "priority");
-					setTier("anthropic", "priority");
+					setTier("wireapi", "priority");
+					setTier("msgwire", "priority");
 					setTier("google", "priority");
 					break;
-				case "openai-only":
-					setTier("openai", "priority");
+				case "wireapi-only":
+					setTier("wireapi", "priority");
 					break;
-				case "claude-only":
-					setTier("anthropic", "priority");
+				case "altcli-only":
+					setTier("msgwire", "priority");
 					break;
 				case "auto":
 				case "default":
 				case "flex":
 				case "scale":
-					setTier("openai", raw.serviceTier);
+					setTier("wireapi", raw.serviceTier);
 					break;
 			}
 			delete raw.serviceTier;
 		}
 		const mapInheritTier = (value: unknown): unknown =>
-			value === "openai-only" || value === "claude-only" ? "priority" : value;
+			value === "wireapi-only" || value === "altcli-only" ? "priority" : value;
 		if ("serviceTierSubagent" in raw) {
 			setTier("subagent", mapInheritTier(raw.serviceTierSubagent));
 			delete raw.serviceTierSubagent;
@@ -4156,7 +4156,7 @@ export class Settings {
 			const legacyWebSearch = legacy(providerSettings, "webSearch", "providers.webSearch");
 			const legacyWebOrder = legacy(providerSettings, "webSearchOrder", "providers.webSearchOrder");
 			const legacyWebExclude = legacy(providerSettings, "webSearchExclude", "providers.webSearchExclude");
-			const legacyGeminiModel = legacy(providerSettings, "webSearchGeminiModel", "providers.webSearchGeminiModel");
+			const legacyAuxWireModel = legacy(providerSettings, "webSearchAuxWireModel", "providers.webSearchAuxWireModel");
 			// Legacy settings named a provider; its swap target is the catalog's
 			// resolved per-model policy (`web-search-model` / `image-model` / tts
 			// seed kind), uniform across that provider's bundled rows.
@@ -4174,15 +4174,15 @@ export class Settings {
 				const selector = bundledSelector(provider, model => model.webSearchModel);
 				return selector ? [selector] : [];
 			};
-			const geminiSelectors = (model: string): string[] => [`google/${model}`];
-			const webSelectors = (provider: string, geminiModel: string): string[] => {
+			const auxwireSelectors = (model: string): string[] => [`google/${model}`];
+			const webSelectors = (provider: string, auxwireModel: string): string[] => {
 				switch (provider) {
-					case "gemini":
-						return geminiSelectors(geminiModel);
-					case "anthropic":
-						return webSearchSelector("anthropic");
+					case "auxwire":
+						return auxwireSelectors(auxwireModel);
+					case "msgwire":
+						return webSearchSelector("msgwire");
 					case "codex":
-						return webSearchSelector("openai-codex");
+						return webSearchSelector("wireapi-codex");
 					case "xai":
 						return webSearchSelector("xai");
 					case "auto":
@@ -4191,22 +4191,22 @@ export class Settings {
 						return isRegisteredSearchEngine(provider) ? [`web/${provider}`] : [];
 				}
 			};
-			const geminiModel =
-				typeof legacyGeminiModel === "string" && legacyGeminiModel.trim()
-					? legacyGeminiModel.trim()
+			const auxwireModel =
+				typeof legacyAuxWireModel === "string" && legacyAuxWireModel.trim()
+					? legacyAuxWireModel.trim()
 					: (getBundledModels("google").find(model => model.webSearchModel)?.webSearchModel ?? "");
 			const excludedWebProviders = new Set(
 				Array.isArray(legacyWebExclude)
 					? legacyWebExclude.filter(
 							(value): value is string =>
-								typeof value === "string" && webSelectors(value, geminiModel).length > 0,
+								typeof value === "string" && webSelectors(value, auxwireModel).length > 0,
 						)
 					: [],
 			);
 			const isWebSelectorExcluded = (selector: string): boolean => {
-				if (excludedWebProviders.has("gemini") && geminiSelectors(geminiModel).includes(selector)) return true;
-				if (excludedWebProviders.has("anthropic") && selector.startsWith("anthropic/")) return true;
-				if (excludedWebProviders.has("codex") && selector.startsWith("openai-codex/")) return true;
+				if (excludedWebProviders.has("auxwire") && auxwireSelectors(auxwireModel).includes(selector)) return true;
+				if (excludedWebProviders.has("msgwire") && selector.startsWith("msgwire/")) return true;
+				if (excludedWebProviders.has("codex") && selector.startsWith("wireapi-codex/")) return true;
 				if (excludedWebProviders.has("xai") && (selector.startsWith("xai/") || selector.startsWith("xai-oauth/"))) {
 					return true;
 				}
@@ -4221,9 +4221,9 @@ export class Settings {
 					? [legacyWebSearch]
 					: [];
 			const orderedWebSelectors = orderedWebProviders.flatMap(value =>
-				typeof value === "string" ? webSelectors(value, geminiModel) : [],
+				typeof value === "string" ? webSelectors(value, auxwireModel) : [],
 			);
-			// The Gemini model only shapes an ordered `gemini` entry; the defaults hold no chat models.
+			// The AuxWire model only shapes an ordered `auxwire` entry; the defaults hold no chat models.
 			if (orderedWebSelectors.length > 0 || excludedWebProviders.size > 0) {
 				setRoleChain(
 					"web",
@@ -4236,16 +4236,16 @@ export class Settings {
 			const legacyImage = legacy(providerSettings, "image", "providers.image");
 			const legacyImageOrder = legacy(providerSettings, "imageOrder", "providers.imageOrder");
 			const legacyImageProviders: Record<string, string> = {
-				openai: "openai",
-				"openai-codex": "openai-codex",
+				wireapi: "wireapi",
+				"wireapi-codex": "wireapi-codex",
 				xai: "xai",
-				gemini: "google",
+				auxwire: "google",
 				deepinfra: "deepinfra",
 			};
 			const imageSelector = (provider: string): string | undefined => {
-				// OpenRouter rows carry no gemini image-model swap (the gemini class
+				// OpenRouter rows carry no auxwire image-model swap (the auxwire class
 				// binds to Google transports only), so its legacy target stays literal.
-				if (provider === "openrouter") return "openrouter/google/gemini-nano-banana-3";
+				if (provider === "openrouter") return "openrouter/google/auxwire-nano-banana-3";
 				const catalogProvider = legacyImageProviders[provider];
 				return catalogProvider ? bundledSelector(catalogProvider, model => model.imageModel) : undefined;
 			};
@@ -4326,7 +4326,7 @@ export class Settings {
 				"webSearch",
 				"webSearchOrder",
 				"webSearchExclude",
-				"webSearchGeminiModel",
+				"webSearchAuxWireModel",
 				"image",
 				"imageOrder",
 				"tts",
@@ -4361,10 +4361,10 @@ export class Settings {
 			const web = chains?.web;
 			if (chains && Array.isArray(web)) {
 				const index = web.findIndex(
-					(selector, i) => selector === "openai-codex/gpt-5.6" && web[i + 1] === "openai-codex/gpt-5.5",
+					(selector, i) => selector === "wireapi-codex/gpt-5.6" && web[i + 1] === "wireapi-codex/gpt-5.5",
 				);
 				if (index !== -1) {
-					chains.web = [...web.slice(0, index), "openai-codex/gpt-5.6-sol", ...web.slice(index + 2)];
+					chains.web = [...web.slice(0, index), "wireapi-codex/gpt-5.6-sol", ...web.slice(index + 2)];
 				}
 			}
 		}

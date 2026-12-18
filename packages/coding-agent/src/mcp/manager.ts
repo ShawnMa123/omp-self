@@ -196,7 +196,7 @@ function trackPromise<T>(promise: Promise<T>): TrackedPromise<T> {
 /**
  * Stable, total ordering on MCP tools by name.
  *
- * Anthropic prompt caching keys on byte-identical tool definitions: any reorder
+ * MsgWire prompt caching keys on byte-identical tool definitions: any reorder
  * of the tools array invalidates the tools cache breakpoint and forces a full
  * prefix rebuild on the next request. MCP servers connect/reconnect at arbitrary
  * times, so the natural "insertion order" of `#tools` is non-deterministic.

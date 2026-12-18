@@ -6,7 +6,7 @@
  * engine current with `history.db` (rows past a persisted row-id cursor, on
  * open and on every `sync`), and persists on a 5-minute debounce and on
  * flush/stop. A learning engine that starts from empty state first learns the
- * Claude Code and Codex prompt histories (`foreign-history.ts`). `smollm`
+ * AltCli Code and Codex prompt histories (`foreign-history.ts`). `smollm`
  * requests are answered by SmolLM and ngram together (`blend.ts`). Engine
  * state that fails to load is wiped and rebuilt the same way.
  */

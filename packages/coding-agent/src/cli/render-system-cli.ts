@@ -25,7 +25,7 @@ export interface RenderSystemCommandArgs {
 	model?: string;
 	/** Template file rendered in place of the bundled prompt, as `--system-prompt-template` takes it. */
 	systemPromptTemplate?: string;
-	/** Leave out project context: context files (AGENTS.md, CLAUDE.md, …) and the nested-directory rules list. */
+	/** Leave out project context: context files (AGENTS.md, ALTCLI.md, …) and the nested-directory rules list. */
 	noProject: boolean;
 	/** Leave out the skills listing, as `--no-skills` does. */
 	noSkills: boolean;

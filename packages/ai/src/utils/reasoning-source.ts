@@ -1,7 +1,7 @@
 /**
  * `thinkingSignature` markers that record where a thinking block's text
- * arrived instead of carrying a provider signature: an OpenAI-compatible
- * reasoning field, or Mistral typed content parts. The openai-completions
+ * arrived instead of carrying a provider signature: an WireApi-compatible
+ * reasoning field, or Mistral typed content parts. The wireapi-completions
  * encoder reads them to echo reasoning back in the field it came from, so
  * they are replay state, not opaque provider material.
  *
@@ -11,7 +11,7 @@
  * The replay data covers the whole turn, so rewriting its thinking or tool
  * arguments invalidates the envelope; see {@link dropReasoningDetailsEnvelopes}.
  */
-import type { OpenAICompat } from "@oh-my-pi/pi-catalog/types";
+import type { ChatWireCompat } from "@oh-my-pi/pi-catalog/types";
 import { isRecord, tryParseJson } from "@oh-my-pi/pi-utils";
 import type { AssistantMessage } from "../types";
 
@@ -31,8 +31,8 @@ export function isReasoningPlaceholder(text: string): boolean {
 /** `thinkingSignature` marking thinking decoded from Mistral typed content parts. */
 export const MISTRAL_CONTENT_PARTS_SIGNATURE = "mistral-content-parts";
 
-/** OpenAI-compatible delta fields that stream plain reasoning text. */
-export type ReasoningField = NonNullable<OpenAICompat["reasoningContentField"]>;
+/** WireApi-compatible delta fields that stream plain reasoning text. */
+export type ReasoningField = NonNullable<ChatWireCompat["reasoningContentField"]>;
 
 /** `thinkingSignature` envelope for chat-completions reasoning replay data. */
 export interface ReasoningDetailsSignature {

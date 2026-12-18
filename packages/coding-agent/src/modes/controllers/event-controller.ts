@@ -342,7 +342,7 @@ function usageLimitLabel(errorMessage: string, provider?: string, baseUrl?: stri
 	return `${usageLimitSubject(provider)}${reset}`;
 }
 
-/** {@link usageLimitLabel} without its reset time: `Anthropic account usage limit reached`. */
+/** {@link usageLimitLabel} without its reset time: `MsgWire account usage limit reached`. */
 function usageLimitSubject(provider?: string): string {
 	const subject = provider ? `${provider.charAt(0).toUpperCase()}${provider.slice(1)} account` : "Account";
 	return `${subject} usage limit reached`;
@@ -391,7 +391,7 @@ export class EventController {
 	// `message_update`s — some providers (GitHub Copilot's `call_id|id`
 	// transport, any stream that delivers name/args before the id) emit the
 	// block with an empty or partial id first and rewrite it in a later delta
-	// (openai-completions sets `id: toolCall.id || ""` then overwrites on the
+	// (wireapi-completions sets `id: toolCall.id || ""` then overwrites on the
 	// next chunk). Keyed only by id, the changed id reads as a brand-new call
 	// and a second card is created — the old-id card orphans as a pending
 	// preview while the new-id card takes the result (#6879). Reset per assistant

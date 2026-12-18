@@ -3,7 +3,7 @@
  *
  * Constructor takes explicit paths for testability (same pattern as registry.ts).
  * The `clearPluginRootsCache` dependency is injected so callers can provide
- * the real `clearClaudePluginRootsCache` while tests supply a counter stub.
+ * the real `clearAltCliPluginRootsCache` while tests supply a counter stub.
  */
 
 import * as fs from "node:fs/promises";
@@ -81,7 +81,7 @@ export interface MarketplaceManagerOptions {
 	projectInstalledRegistryPath?: string;
 	marketplacesCacheDir: string;
 	pluginsCacheDir: string;
-	/** Injected for testing; production callers pass clearClaudePluginRootsCache.
+	/** Injected for testing; production callers pass clearAltCliPluginRootsCache.
 	 *  Receives any additional file paths that should also be invalidated from the fs cache.
 	 */
 	clearPluginRootsCache?: (extraPaths?: readonly string[]) => void;
@@ -595,8 +595,8 @@ export class MarketplaceManager {
 
 	/**
 	 * Resolve the version a catalog entry publishes, so install and {@link checkForUpdates}
-	 * agree. Relative sources (files in the marketplace clone) use Claude Code's precedence:
-	 * 1. Plugin manifest (`.claude-plugin/plugin.json`, then Agent Plugins root `plugin.json`)
+	 * agree. Relative sources (files in the marketplace clone) use AltCli Code's precedence:
+	 * 1. Plugin manifest (`.altcli-plugin/plugin.json`, then Agent Plugins root `plugin.json`)
 	 * 2. Catalog entry `version`
 	 * 3. `package.json` version
 	 * 4. Pinned git SHA from the source definition (truncated to 7 chars)
@@ -623,7 +623,7 @@ export class MarketplaceManager {
 		};
 
 		const manifestVersion =
-			(await readVersion(path.join(".claude-plugin", "plugin.json"))) ?? (await readVersion("plugin.json"));
+			(await readVersion(path.join(".altcli-plugin", "plugin.json"))) ?? (await readVersion("plugin.json"));
 		if (manifestVersion) return manifestVersion;
 		if (entry.version) return entry.version;
 		const packageVersion = await readVersion("package.json");
@@ -1311,7 +1311,7 @@ export class MarketplaceManager {
 	 * Compute the marketplace root directory for source resolution.
 	 *
 	 * For local sources: sourceUri IS the local path, so resolve it directly.
-	 * This gives the directory containing `.claude-plugin/marketplace.json`,
+	 * This gives the directory containing `.altcli-plugin/marketplace.json`,
 	 * which is what resolvePluginSource expects as `marketplaceClonePath`.
 	 *
 	 * For remote sources (git/github/url): the catalog was cloned into
