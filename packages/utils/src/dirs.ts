@@ -17,32 +17,33 @@ import * as path from "node:path";
 import { isMainThread } from "node:worker_threads";
 import { expandWindowsLongPath } from "@oh-my-pi/pi-natives/path";
 import packageJson from "../package.json" with { type: "json" };
+import { BRAND } from "./brand";
 import { isEnoent, isEnotdir } from "./fs-error";
 import { isBunTestRuntime } from "./test-runtime";
 
-/** App name (e.g. "omp") */
-export const APP_NAME: string = "omp";
+/** App name (e.g. "kcode") */
+export const APP_NAME: string = BRAND.appName;
 
-/** Public homepage that inference gateways (OpenRouter, Vercel AI Gateway) credit omp traffic to. */
-export const APP_URL: string = "https://omp.sh/";
+/** Public homepage URL (empty in offline/intranet builds). */
+export const APP_URL: string = BRAND.appUrl;
 
-/** Config directory name (e.g. ".omp") */
-export const CONFIG_DIR_NAME: string = ".omp";
+/** Config directory name (e.g. ".kcode") */
+export const CONFIG_DIR_NAME: string = BRAND.configDirName;
 
 /** Ordered main settings filenames: canonical write target first, legacy-compatible YAML fallback second. */
 export const MAIN_CONFIG_FILENAMES = ["config.yml", "config.yaml"] as const;
 
-/** Version (e.g. "1.0.0") */
-export const VERSION: string = packageJson.version;
+/** Version (e.g. "0.1.0") */
+export const VERSION: string = BRAND.version;
 
-/** Default User-Agent header string (e.g. "omp/17.2.12") */
-export const USER_AGENT = `omp/${VERSION}`;
+/** Default User-Agent header string (e.g. "kcode/0.1.0") */
+export const USER_AGENT = `${BRAND.userAgentPrefix}/${VERSION}`;
 
 /** Minimum Bun version */
 export const MIN_BUN_VERSION: string = packageJson.engines.bun.replace(/[^0-9.]/g, "");
 
 const PROFILE_NAME_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-const PROFILE_ENV_KEYS = ["OMP_PROFILE", "PI_PROFILE"] as const;
+const PROFILE_ENV_KEYS = ["KCODE_PROFILE", "PI_PROFILE"] as const;
 
 /**
  * Names Windows treats as reserved device aliases. Matches the basename
@@ -82,7 +83,7 @@ export function normalizeProfileName(profile: string | undefined): string | unde
 		isWindowsReservedBasename(normalized)
 	) {
 		throw new Error(
-			`Invalid OMP profile "${profile}". Profile names must match ${PROFILE_NAME_RE.source}, ` +
+			`Invalid ${APP_NAME} profile "${profile}". Profile names must match ${PROFILE_NAME_RE.source}, ` +
 				`cannot be "." or "..", cannot end with ".", and cannot be a Windows reserved device name ` +
 				`(CON, PRN, AUX, NUL, COM0-9, LPT0-9, or any of those with an extension).`,
 		);
@@ -103,7 +104,7 @@ export function resolveProfileEnv(omp: string | undefined, pi: string | undefine
 }
 
 function getProfileFromEnv(): string | undefined {
-	return resolveProfileEnv(process.env.OMP_PROFILE, process.env.PI_PROFILE);
+	return resolveProfileEnv(process.env.KCODE_PROFILE, process.env.PI_PROFILE);
 }
 
 /**
@@ -746,7 +747,7 @@ export function setProfile(profile: string | undefined): void {
 	activeProfile = next;
 	if (activeProfile) {
 		dirs = new DirResolver({ profile: activeProfile });
-		process.env.OMP_PROFILE = activeProfile;
+		process.env.KCODE_PROFILE = activeProfile;
 		process.env.PI_PROFILE = activeProfile;
 		process.env.PI_CODING_AGENT_DIR = dirs.agentDir;
 	} else {
@@ -1082,7 +1083,7 @@ export function getAuthBrokerSnapshotCachePath(): string {
 }
 
 /**
- * Get the cached OpenAI Codex client version record
+ * Get the cached WireApi Codex client version record
  * (~/.omp/agent/codex-client-version.json; XDG default: $XDG_CACHE_HOME/omp/codex-client-version.json).
  * It is a refetchable cache, not config, so it belongs under the cache dir.
  */

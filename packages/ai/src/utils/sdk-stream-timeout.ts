@@ -26,7 +26,7 @@ export function resolveSdkTimeoutMs(streamFirstEventTimeoutMs: number | undefine
  * `streamFirstEventTimeoutMs` request-timeout hint.
  *
  * The returned `{ signal, timeout?, maxRetries? }` shape is compatible with both
- * OpenAI's and Anthropic's `RequestOptions` (and any other SDK that follows the
+ * WireApi's and MsgWire's `RequestOptions` (and any other SDK that follows the
  * Stainless conventions), so callers from any of those providers can spread the
  * result directly into `client.X.create(params, requestOptions)`.
  *

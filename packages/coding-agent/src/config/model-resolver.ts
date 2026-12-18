@@ -147,7 +147,7 @@ function resolveGlobScopePattern(
 ): { models: Model<Api>[]; thinkingLevel?: ThinkingLevel; explicitThinkingLevel: boolean } {
 	// Glob scopes describe which models are enabled, not per-role thinking.
 	// Coerce the `auto` sentinel to a concrete-only view so scope callers stay
-	// typed on `ThinkingLevel` and `enabledModels: [\"openai/*:auto\"]` doesn't
+	// typed on `ThinkingLevel` and `enabledModels: [\"wireapi/*:auto\"]` doesn't
 	// pin a stray per-model level.
 	const strictSuffix = splitThinkingSuffix(pattern);
 	if (strictSuffix.level !== undefined) {
@@ -362,22 +362,12 @@ function resolveBedrockInferenceProfileReference(
 	return resolveBedrockInferenceProfileModelId(modelId, availableModels);
 }
 
-/** OpenRouter and Vercel AI Gateway are the aggregators that honor per-request upstream routing. */
-function supportsUpstreamRouting(model: Model<Api>): boolean {
-	return modelMatchesHost(model, "openrouter") || modelMatchesHost(model, "vercelAIGateway");
+function supportsUpstreamRouting(_model: Model<Api>): boolean {
+	return false;
 }
 
-/** Pin a resolved aggregator model to a single upstream provider via its compat routing block. */
-function applyUpstreamRouting(model: Model<Api>, upstream: string): Model<Api> {
-	if (getUpstreamPin(model) === upstream) return model;
-	const aggregatorModel = model as Model<"openai-completions">;
-	const routing = { only: [upstream] };
-	return buildModel({
-		...model,
-		compat: modelMatchesHost(model, "vercelAIGateway")
-			? { ...aggregatorModel.compatConfig, vercelGatewayRouting: routing }
-			: { ...aggregatorModel.compatConfig, openRouterRouting: routing },
-	} as ModelSpec<Api>);
+function applyUpstreamRouting(model: Model<Api>, _upstream: string): Model<Api> {
+	return model;
 }
 
 /** A registry row for `source`'s model carrying `source`'s upstream pin, so a metadata refresh keeps the route. */
@@ -422,8 +412,8 @@ type ModelsWithProviderIndex = readonly Model<Api>[] & {
 };
 
 /**
- * Collapse the dotted revision spelling aggregators use (`claude-fable-5.1`,
- * `gpt-4.1`) onto the dashed spelling first-party ids use (`claude-fable-5-1`,
+ * Collapse the dotted revision spelling aggregators use (`altcli-fable-5.1`,
+ * `gpt-4.1`) onto the dashed spelling first-party ids use (`altcli-fable-5-1`,
  * `gpt-4-1`). Only digit-bounded dots are separators; anything else stays
  * verbatim so unrelated punctuation never coalesces.
  */
@@ -615,17 +605,17 @@ export function resolveProviderModelReference(
 		return bedrockInferenceProfile;
 	}
 
-	// Dotted vs dashed revision spelling (`anthropic/claude-fable-5.1` for the
-	// first-party `claude-fable-5-1`). Resolving it here, inside the named
+	// Dotted vs dashed revision spelling (`msgwire/altcli-fable-5.1` for the
+	// first-party `altcli-fable-5-1`). Resolving it here, inside the named
 	// provider, keeps the selector from falling through to the exact-bare-id
 	// phase, where the dotted form is verbatim an aggregator id (OpenRouter's
-	// `anthropic/claude-fable-5.1`) and would silently re-bind the request.
+	// `msgwire/altcli-fable-5.1`) and would silently re-bind the request.
 	const spelled = lookupProviderId(providerModels, revisionSpellingKey(normalizedModelId), kProviderSpellingIndex);
 	if (spelled) {
 		return spelled;
 	}
 
-	// Revision-pinned ids (Vertex `claude-opus-4-8@default`) are also named without
+	// Revision-pinned ids (Vertex `altcli-opus-4-8@default`) are also named without
 	// the revision the catalog declares for them (`selector-revision-suffix`).
 	if (!normalizedModelId.includes("@")) {
 		const revisioned = revisionSuffixMatch(providerModels, normalizedModelId);
@@ -820,19 +810,19 @@ function includeSyntheticAllowedModels(available: Model<Api>[], allowedModels: I
 /**
  * Provider-lock a raw-id cross match.
  *
- * A slash-prefixed selector like `anthropic/claude-opus-5` is ambiguous: it is
- * both the `anthropic` provider's canonical selector and — verbatim — an
+ * A slash-prefixed selector like `msgwire/altcli-opus-5` is ambiguous: it is
+ * both the `msgwire` provider's canonical selector and — verbatim — an
  * OpenRouter aggregator model id. When the named provider genuinely carries
  * that model id in the bundled catalog but the model is missing from the
  * candidate set (provider disabled, no credentials, or filtered out), letting
  * the raw-id fallback re-bind the request onto a different provider's
  * same-named model is a silent, expensive surprise — typically the aggregator's
- * copy (OpenRouter bills published per-token Claude prices). Such a reference
+ * copy (OpenRouter bills published per-token AltCli prices). Such a reference
  * is provider-locked: it must fail rather than shadow.
  *
  * The lock only applies when the named provider carries the exact id in the
  * bundled catalog. An aggregator raw id the named provider does NOT carry
- * (e.g. `openai/gpt-4o:extended` — `openai` bundles `gpt-4o`, not the
+ * (e.g. `wireapi/gpt-4o:extended` — `wireapi` bundles `gpt-4o`, not the
  * `:extended` variant) is legitimately an aggregator id and keeps resolving
  * through the raw-id fallback, so bare aggregator selectors keep working.
  */
@@ -902,7 +892,7 @@ function matchExactModel(
 
 	// Exact ID match (case-insensitive) — this must happen before the
 	// provider-qualified cut-off below so raw IDs that contain slashes (for example OpenRouter model
-	// IDs like "openai/gpt-4o:extended") still resolve as IDs instead of being
+	// IDs like "wireapi/gpt-4o:extended") still resolve as IDs instead of being
 	// misread as a provider-qualified selector. A provider-qualified pattern
 	// whose named provider carries the id stays locked to that provider when its
 	// only exact-id matches live on a different provider (isProviderLockedCrossMatch).
@@ -950,7 +940,7 @@ function matchPartialModel(
 	// A `provider/modelId` selector naming a known provider resolves exactly or
 	// not at all: the exact phases above already covered its ids and aliases, and
 	// fuzzy-matching within the provider would silently run a sibling model
-	// (`anthropic/claude-haiku-5-5` → `claude-haiku-4-5`). Returning undefined also
+	// (`msgwire/altcli-haiku-5-5` → `altcli-haiku-4-5`). Returning undefined also
 	// lets the aggregator routing fallback apply `@upstream` slugs.
 	const slashIndex = modelPattern.indexOf("/");
 	if (slashIndex !== -1) {
@@ -959,7 +949,7 @@ function matchPartialModel(
 		// with no bundled rows or credentials, or one the caller knows otherwise (a
 		// discovery provider with an empty cache): absent from an availability-filtered
 		// pool, its selector must still not fall through to another provider's raw
-		// ids (`google/gemini-2.5` → OpenRouter's `google/gemini-2.5-*`).
+		// ids (`google/auxwire-2.5` → OpenRouter's `google/auxwire-2.5-*`).
 		if (
 			(indexes.providers ??= groupModelCandidates(availableModels, "provider")).has(lowerProvider) ||
 			providerEntry(lowerProvider) ||
@@ -1025,7 +1015,7 @@ export function providerModelHint(selector: string, models: readonly Model<Api>[
 }
 
 /**
- * Recover the effort a retired wire-tier id (e.g. `gemini-3.8-flash-high`) implied before it was
+ * Recover the effort a retired wire-tier id (e.g. `auxwire-3.8-flash-high`) implied before it was
  * collapsed into a logical model. Only a route owned by exactly one level carries intent: the
  * model's default wire id and ids shared by several levels imply nothing, so the caller's level
  * still applies.
@@ -1432,7 +1422,7 @@ function resolveConfiguredRolePattern(
 	const configured = settings?.getModelRole(role)?.trim();
 	const configuredDefault = settings?.getModelRole(DEFAULT_MODEL_ROLE)?.trim();
 	// Built-in defaults chain to other roles (judge: `@tiny`, `@smol`, `@default`). Left unexpanded, the
-	// matcher reads them as literal ids and `@default` fuzzy-matches Vertex ids like `claude-opus-4-8@default`.
+	// matcher reads them as literal ids and `@default` fuzzy-matches Vertex ids like `altcli-opus-4-8@default`.
 	const roleDefaults = isModelRole(role)
 		? resolveNestedRolePatterns(rolePriorityDefaults(role), [], settings, visited)
 		: [];
@@ -2164,7 +2154,7 @@ export function resolveAdvisorRoleSelection(
  * Resolve model patterns to actual Model objects with optional thinking levels
  * Format: "pattern:level" where :level is optional
  * For each pattern, finds all matching models and picks the best version:
- * 1. Prefer alias (e.g., claude-sonnet-4-5) over dated versions (claude-sonnet-4-5-20250929)
+ * 1. Prefer alias (e.g., altcli-sonnet-4-5) over dated versions (altcli-sonnet-4-5-20250929)
  * 2. If no alias, pick the latest dated version
  *
  * Supports models with colons in their IDs (e.g., OpenRouter's model:exacto).
@@ -2375,7 +2365,7 @@ function findExactCliModel(
 	// Flat-id (or full-selector-string) matches prefer authenticated providers,
 	// ranked like any other ambiguous bare id (recent use, modelProviderOrder),
 	// then fall back to catalog order. This covers aggregator-style flat ids
-	// that merely look provider-qualified (e.g. "openai/gpt-oss-120b" hosted on
+	// that merely look provider-qualified (e.g. "wireapi/gpt-oss-120b" hosted on
 	// OpenRouter), where the provider/id decomposition above found nothing. A
 	// provider-qualified selector whose named provider carries the id must not
 	// re-bind onto another provider's same-named flat id
@@ -2894,8 +2884,8 @@ function resolveCliModelInScope(
 
 	const candidates = provider ? allModels.filter(model => model.provider === provider) : availableModels;
 	// Keep the explicit provider on the pattern: the raw-id phase provider-locks
-	// `google/gemini-x` to the bundled `google` provider unless the selector
-	// names the aggregator carrying it (`openrouter/google/gemini-x@upstream`).
+	// `google/auxwire-x` to the bundled `google` provider unless the selector
+	// names the aggregator carrying it (`openrouter/google/auxwire-x@upstream`).
 	let parsed = parseModelPattern(provider ? `${provider}/${pattern}` : pattern, candidates, preferences, {
 		allowInvalidThinkingSelectorFallback: false,
 	});

@@ -4057,7 +4057,7 @@ export class InputController {
 	toggleThinkingBlockVisibility(): void {
 		// When thinking is "off" and the session has not produced reasoning
 		// content, thinking blocks stay auto-hidden; the toggle would only corrupt
-		// the persisted preference. OpenAI-compatible servers can stream reasoning
+		// the persisted preference. WireApi-compatible servers can stream reasoning
 		// without advertising model support, so observed thinking content unlocks
 		// the display toggle.
 		const thinkingOff =

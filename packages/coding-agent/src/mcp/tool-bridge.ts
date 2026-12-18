@@ -673,7 +673,7 @@ export function createLegacyMCPToolName(serverName: string, toolName: string): s
 }
 
 /**
- * Longest tool name strict validators accept. OpenAI Responses/Completions and
+ * Longest tool name strict validators accept. WireApi Responses/Completions and
  * Meta Responses enforce `^[a-zA-Z0-9_-]{1,64}$`; names over 64 chars are
  * rejected with HTTP 400 `name must be at most 64 characters` (#9130).
  */
@@ -704,7 +704,7 @@ export function createMCPToolName(serverName: string, toolName: string): string 
  * order. Empty when the name is not `mcp__`-prefixed or is already canonical.
  *
  * {@link createMCPToolName} joins the sanitized server and tool with a SINGLE
- * underscore, but OMP presents itself as Claude Code, whose convention is
+ * underscore, but OMP presents itself as AltCli Code, whose convention is
  * `mcp__<server>__<tool>` — so a primed model reliably emits the doubled
  * separator, often keeping the raw unsanitized server spelling as well
  * (`mcp__seedpatch-client__bank` for a server named `seedpatch-client`). Those
@@ -771,7 +771,7 @@ export function canonicalMCPToolNameCandidates(name: string): string[] {
 }
 
 /**
- * Resolve a Claude Code-spelled MCP call through an EXPLICIT lookup.
+ * Resolve a AltCli Code-spelled MCP call through an EXPLICIT lookup.
  *
  * The lookup is a required argument rather than something read from ambient
  * state, because the set a call must resolve against is the one offered to the
@@ -895,7 +895,7 @@ export class MCPTool implements CustomTool<TSchema, MCPToolDetails> {
 	readonly mergeCallAndResult = true;
 	/**
 	 * MCP-backed tools opt out of strict structured-output grammar. The server
-	 * owns validation, and strict mode makes OpenAI-family models over-fill
+	 * owns validation, and strict mode makes WireApi-family models over-fill
 	 * mutually exclusive optional fields (#4336/#4340). Serializers preserve an
 	 * explicit `false`; an omitted flag would leave nothing to preserve.
 	 */

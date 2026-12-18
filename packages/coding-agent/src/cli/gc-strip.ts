@@ -18,9 +18,9 @@
  *   replay each response's reasoning unmodified.
  * - Replay state that carries context found nowhere else: reasoning source
  *   markers ({@link isReasoningSourceSignature}, also the one a
- *   `reasoning_details` envelope carries), text signatures (OpenAI
- *   message phase), Anthropic message controls and native compaction blocks,
- *   OpenAI snapshot histories, and compaction entries (an OpenAI remote
+ *   `reasoning_details` envelope carries), text signatures (WireApi
+ *   message phase), MsgWire message controls and native compaction blocks,
+ *   WireApi snapshot histories, and compaction entries (an WireApi remote
  *   compaction's stored summary is a placeholder for its encrypted history).
  *
  * A rewrite keeps every line without replay data byte for byte (the title slot
@@ -68,16 +68,16 @@ export interface StripPlan {
 
 /**
  * Whether `payload` caches the wire form of content its turn already holds,
- * which replay rebuilds from the content when it is absent. An OpenAI history
+ * which replay rebuilds from the content when it is absent. An WireApi history
  * without `dt` is a snapshot that replaces the whole input, so it stays.
  */
 function isContentCache(payload: unknown): boolean {
 	if (!isRecord(payload)) return false;
 	switch (payload.type) {
-		case "openaiResponsesHistory" satisfies ProviderPayload["type"]:
+		case "wireapiResponsesHistory" satisfies ProviderPayload["type"]:
 			return payload.dt === true;
 		case "cursorHistory" satisfies ProviderPayload["type"]:
-		case "geminiNativeContent" satisfies ProviderPayload["type"]:
+		case "auxwireNativeContent" satisfies ProviderPayload["type"]:
 			return true;
 		default:
 			return false;
@@ -115,7 +115,7 @@ function stripBlock(block: Record<string, unknown>): boolean {
 			return true;
 		}
 		case "toolCall":
-			// `partialArgs`/`streamIndex`: streaming state an interrupted openai-completions stream left behind.
+			// `partialArgs`/`streamIndex`: streaming state an interrupted wireapi-completions stream left behind.
 			return drop(block, ["thoughtSignature", "partialArgs", "streamIndex"]);
 		case "image":
 			return hasImageSource(block) && drop(block, ["providerFile"]);

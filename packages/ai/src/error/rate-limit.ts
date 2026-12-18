@@ -27,27 +27,27 @@ const INSUFFICIENT_BALANCE_PATTERN = /insufficient.?balance/i;
 // Prepaid-credit exhaustion phrased around the credit balance rather than a
 // quota: OpenRouter "This request would exceed your available credits given
 // your current in-flight requests" (402), "Insufficient credits", and
-// Anthropic "Your credit balance is too low" (400). Account-local, so rotate.
+// MsgWire "Your credit balance is too low" (400). Account-local, so rotate.
 const CREDITS_EXHAUSTED_PATTERN =
 	/\b(?:exceed\w*|insufficient|not enough)\b[^\n]{0,40}\bcredits?\b|\bcredits?\b[^\n]{0,40}\b(?:exhausted|depleted)\b|\bcredit balance is too low\b/i;
-// Anthropic subscription entitlement wall: "Usage credits are required for this
+// MsgWire subscription entitlement wall: "Usage credits are required for this
 // model" with `error_code: credits_required`. The account cannot serve the model
 // at all, so rotate to a sibling rather than backing off on this one. Bounded to
 // the documented sentence and the exact code: bare "usage credits" also appears
 // in unrelated diagnostics ("Failed to fetch usage credits from billing
 // service"), which must not rotate a healthy credential.
-const ANTHROPIC_CREDITS_REQUIRED_PATTERN = /\busage credits are required\b|\bcredits_required\b/i;
+const MSGWIRE_CREDITS_REQUIRED_PATTERN = /\busage credits are required\b|\bcredits_required\b/i;
 // Prepaid-balance exhaustion: Cursor ERROR_USAGE_PRICING_REQUIRED (code 44,
 // surfaced as 429) "Your prepaid balance is used up: Add funds or enable auto
 // top-up …". Account-local until topped up, so rotate to a sibling. The `\b`
 // after the code keeps USAGE_PRICING_REQUIRED_CHANGEABLE out.
 const PREPAID_BALANCE_EXHAUSTED_PATTERN =
 	/\busage_pricing_required\b|\bprepaid balance\b[^\n]{0,40}\b(?:used up|exhausted|depleted)\b/i;
-// Account billing ceilings: Anthropic "monthly spend limit" (#4787) and Google
+// Account billing ceilings: MsgWire "monthly spend limit" (#4787) and Google
 // "Your project has exceeded its monthly spending cap" (#13090). The `\b` after
 // `cap` keeps "spending capacity" — a throttle, not a billing ceiling — out.
 const SPEND_LIMIT_PATTERN = /spend(?:ing)?[\s_-]?(?:limit|cap)\b/i;
-// LiteLLM rejects a spent virtual key with HTTP 422 and either "Budget
+// ProxyGw rejects a spent virtual key with HTTP 422 and either "Budget
 // Exceeded" or "Budget has been exceeded!", not a quota/usage-limit phrase.
 const BUDGET_EXCEEDED_PATTERN = /\bbudget(?:[\s_-]+has[\s_-]+been)?[\s_-]+exceeded\b/i;
 const SUBSCRIPTION_CAP_PATTERN =
@@ -58,7 +58,7 @@ function matchesSubscriptionCapText(errorMessage: string): boolean {
 	return SUBSCRIPTION_CAP_PATTERN.test(errorMessage) && !TRANSIENT_INTERVAL_RATE_LIMIT_PATTERN.test(errorMessage);
 }
 const OPENROUTER_DAILY_FREE_LIMIT_PATTERN = /\bfree[-_ ]models[-_ ]per[-_ ]day\b/i;
-// Daily and monthly caps worded as a rate limit: Gemini's per-user quota
+// Daily and monthly caps worded as a rate limit: AuxWire's per-user quota
 // answers "Rate limit exceeded for model … (tokens per month)", "You've reached
 // your monthly Google AI Ultra allowance …" or "You've reached today's … limit".
 // The window reopens only at its reset, so it is quota exhaustion, never a
@@ -109,19 +109,19 @@ const CN_TRANSIENT_CAP_PATTERN =
 const CN_THROTTLE_PATTERN = /速率(?:限制|过快)|频率(?:过高|过快)|过于频繁|稍后[重再]试/;
 // DashScope / Bailian (Alibaba Model Studio) reports its per-minute token
 // throttle (429 Throttling.AllocationQuota, type `insufficient_quota`) with
-// OpenAI-compatible billing wording — "You exceeded your current quota,
+// WireApi-compatible billing wording — "You exceeded your current quota,
 // please check your plan and billing details. … (type=insufficient_quota
 // param=insufficient_quota)" — and links the error-code doc's `token-limit`
 // anchor. Per that doc section the error is a transient TPM/TPS cap that
 // clears within the minute window, not an account-local quota exhaustion.
 // The same doc anchor also covers permanent errors such as "Free allocated
 // quota exceeded", so require both the anchor and the exact throttle wording.
-// The identical wording WITHOUT the anchor stays quota-exhausted (OpenAI's
+// The identical wording WITHOUT the anchor stays quota-exhausted (WireApi's
 // real account-quota error uses the same sentence).
 const DASHSCOPE_TOKEN_LIMIT_DOC_PATTERN = /error-code[^()\s]*#token-limit/i;
 const DASHSCOPE_TOKEN_LIMIT_MESSAGE_PATTERN =
 	/\byou exceeded your current quota, please check your plan and billing details\b/i;
-/** True for DashScope/Bailian's documented OpenAI-compatible TPM/TPS throttle. */
+/** True for DashScope/Bailian's documented WireApi-compatible TPM/TPS throttle. */
 export function isDashScopeTokenLimitText(errorMessage: string): boolean {
 	return (
 		DASHSCOPE_TOKEN_LIMIT_DOC_PATTERN.test(errorMessage) && DASHSCOPE_TOKEN_LIMIT_MESSAGE_PATTERN.test(errorMessage)
@@ -300,7 +300,7 @@ export function parseRateLimitReason(errorMessage: string): RateLimitReason {
 		return "QUOTA_EXHAUSTED";
 	}
 
-	// DashScope/Bailian TPM/TPS throttle: billing-worded like OpenAI's account
+	// DashScope/Bailian TPM/TPS throttle: billing-worded like WireApi's account
 	// quota, but the doc anchor marks it a per-minute token cap that clears on
 	// its own — short backoff on the same credential, never rotation/block.
 	if (isDashScopeTokenLimitText(errorMessage)) {
@@ -343,7 +343,7 @@ export function parseRateLimitReason(errorMessage: string): RateLimitReason {
 		return "QUOTA_EXHAUSTED";
 	}
 
-	if (ANTHROPIC_CREDITS_REQUIRED_PATTERN.test(errorMessage)) {
+	if (MSGWIRE_CREDITS_REQUIRED_PATTERN.test(errorMessage)) {
 		return "QUOTA_EXHAUSTED";
 	}
 
@@ -505,7 +505,7 @@ export function isBillingCapUsageLimit(status: number | undefined, message: stri
 		CREDITS_EXHAUSTED_PATTERN.test(message) ||
 		PREPAID_BALANCE_EXHAUSTED_PATTERN.test(message) ||
 		SPEND_LIMIT_PATTERN.test(message) ||
-		ANTHROPIC_CREDITS_REQUIRED_PATTERN.test(message) ||
+		MSGWIRE_CREDITS_REQUIRED_PATTERN.test(message) ||
 		/\binsufficient_quota\b/i.test(message) ||
 		ZERO_ALLOWANCE_PATTERN.test(message)
 	);
@@ -516,7 +516,7 @@ export function isBillingCapUsageLimit(status: number | undefined, message: stri
  * sibling account. Decision tree:
  *
  *  1. Body matches {@link isUsageLimitError} (Codex `usage_limit_reached`,
- *     Anthropic account rate-limit, Google `resource_exhausted`, OpenAI
+ *     MsgWire account rate-limit, Google `resource_exhausted`, WireApi
  *     `insufficient_quota`, …) → rotate.
  *  2. Status is not a usage-limit status (429/402) → backoff (caller's domain).
  *  3. Body is absent or {@link isOpaqueStatusBody opaque} (just the status,
@@ -598,7 +598,7 @@ export function matchesUsageLimitText(errorMessage: string): boolean {
 	}
 	return (
 		USAGE_LIMIT_PATTERN.test(errorMessage) ||
-		ANTHROPIC_CREDITS_REQUIRED_PATTERN.test(errorMessage) ||
+		MSGWIRE_CREDITS_REQUIRED_PATTERN.test(errorMessage) ||
 		PREPAID_BALANCE_EXHAUSTED_PATTERN.test(errorMessage) ||
 		CREDITS_EXHAUSTED_PATTERN.test(errorMessage) ||
 		(CN_QUOTA_EXHAUSTED_PATTERN.test(errorMessage) && !CN_TRANSIENT_CAP_PATTERN.test(errorMessage)) ||

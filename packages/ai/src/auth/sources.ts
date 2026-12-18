@@ -23,7 +23,7 @@
  *   refresh bookkeeping as it was.
  *
  * @example
- * auth.credentials.setSource("openai-codex", {
+ * auth.credentials.setSource("wireapi-codex", {
  * 	list: async () => [{ key: "team.json", credential: { access, expires, email } }],
  * 	fetch: async key => ({ access, expires, email }),
  * });

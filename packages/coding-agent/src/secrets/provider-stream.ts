@@ -548,7 +548,7 @@ export function maskAssistantMessage(
 					}
 					break;
 				}
-				case "anthropicServerTool": {
+				case "msgwireServerTool": {
 					const native = block.block;
 					if (native.type === "server_tool_use") {
 						const input = redactData(native.input);
@@ -585,12 +585,12 @@ export function maskAssistantMessage(
 					providerPayload = undefined;
 				}
 				break;
-			case "geminiNativeContent":
-				if (providerPayload.content.parts.some(part => geminiPartHasSecret(part, hasSecret))) {
+			case "auxwireNativeContent":
+				if (providerPayload.content.parts.some(part => auxwirePartHasSecret(part, hasSecret))) {
 					providerPayload = undefined;
 				}
 				break;
-			case "anthropicCompaction":
+			case "msgwireCompaction":
 				if (hasSecret(providerPayload.content)) providerPayload = undefined;
 				break;
 		}
@@ -692,7 +692,7 @@ function cursorRecordHasSecret(record: string, hasSecret: (value: unknown) => bo
 	);
 }
 
-function geminiPartHasSecret(part: Record<string, unknown>, hasSecret: (value: unknown) => boolean): boolean {
+function auxwirePartHasSecret(part: Record<string, unknown>, hasSecret: (value: unknown) => boolean): boolean {
 	return (
 		hasSecret(part.text) ||
 		(isRecord(part.functionCall) && hasSecret(part.functionCall.args)) ||

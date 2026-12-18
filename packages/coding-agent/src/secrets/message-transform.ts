@@ -1,6 +1,6 @@
 import type { AgentToolResult } from "@oh-my-pi/pi-agent-core";
 import type {
-	AnthropicCompactionPayload,
+	MsgWireCompactionPayload,
 	AssistantMessage,
 	Context,
 	Message,
@@ -354,16 +354,16 @@ export function collectNativeReplayRegexSecretValues(
 ): void {
 	if (!obfuscator.hasSecrets()) return;
 	const payload = message.providerPayload;
-	const remote = message.preserveData?.openaiRemoteCompaction;
-	if (payload?.type !== "openaiResponsesHistory" && !isRecord(remote)) return;
+	const remote = message.preserveData?.wireapiRemoteCompaction;
+	if (payload?.type !== "wireapiResponsesHistory" && !isRecord(remote)) return;
 	const collectItem = (item: unknown): unknown =>
 		mapNativeReplayItem(item, text => {
 			for (const value of obfuscator.collectRegexSecretValuesForObfuscation(text)) values.add(value);
 			return text;
 		});
-	if (payload?.type === "openaiResponsesHistory") mapNativeArray(payload.items, collectItem);
+	if (payload?.type === "wireapiResponsesHistory") mapNativeArray(payload.items, collectItem);
 	if (isRecord(remote)) {
-		if (payload?.type !== "openaiResponsesHistory" || remote.replacementHistory !== payload.items) {
+		if (payload?.type !== "wireapiResponsesHistory" || remote.replacementHistory !== payload.items) {
 			mapNativeArray(remote.replacementHistory, collectItem);
 		}
 		collectItem(remote.compactionItem);
@@ -382,25 +382,25 @@ export function transformNativeReplayText<
 	T extends { providerPayload?: ProviderPayload; preserveData?: Record<string, unknown> },
 >(message: T, transform: (text: string) => string): T {
 	const payload = message.providerPayload;
-	const remote = message.preserveData?.openaiRemoteCompaction;
-	if (payload?.type !== "openaiResponsesHistory" && !isRecord(remote)) return message;
+	const remote = message.preserveData?.wireapiRemoteCompaction;
+	if (payload?.type !== "wireapiResponsesHistory" && !isRecord(remote)) return message;
 	const mapItem = (item: unknown): unknown => mapNativeReplayItem(item, transform);
-	const items = payload?.type === "openaiResponsesHistory" ? mapNativeArray(payload.items, mapItem) : undefined;
+	const items = payload?.type === "wireapiResponsesHistory" ? mapNativeArray(payload.items, mapItem) : undefined;
 	const providerPayload =
-		payload?.type === "openaiResponsesHistory" && items !== payload.items
+		payload?.type === "wireapiResponsesHistory" && items !== payload.items
 			? { ...payload, items: items as Array<Record<string, unknown>> }
 			: payload;
 	let preserveData = message.preserveData;
 	if (isRecord(remote)) {
 		const replacementHistory =
-			payload?.type === "openaiResponsesHistory" && remote.replacementHistory === payload.items
+			payload?.type === "wireapiResponsesHistory" && remote.replacementHistory === payload.items
 				? items
 				: mapNativeArray(remote.replacementHistory, mapItem);
 		const compactionItem = mapItem(remote.compactionItem);
 		if (replacementHistory !== remote.replacementHistory || compactionItem !== remote.compactionItem) {
 			preserveData = {
 				...preserveData,
-				openaiRemoteCompaction: {
+				wireapiRemoteCompaction: {
 					...remote,
 					replacementHistory,
 					...(compactionItem !== remote.compactionItem ? { compactionItem } : {}),
@@ -646,14 +646,14 @@ export function obfuscateTextBlocks<C extends readonly UserContentBlock[]>(
  * Re-obfuscate assistant content before it returns to a provider after session
  * restoration, removing friendly prefixes made unsafe by this batch. A changed
  * thinking block loses its byte-bound replay signature, and so does a tool call
- * whose arguments changed: the Gemini `thoughtSignature` is an encrypted
+ * whose arguments changed: the AuxWire `thoughtSignature` is an encrypted
  * attestation over the function call it rides on, so replaying obfuscated
  * arguments under a signature issued for the raw ones pairs a valid signature
  * with a payload it does not cover. `intent` and `rawBlock` are harness-side
  * fields the signed part never carries, so they keep it. Either change also
  * drops the turn's chat-completions `reasoning_details` envelope, which holds
  * the raw reasoning text and every call's signature.
- * https://ai.google.dev/gemini-api/docs/thought-signatures
+ * https://ai.google.dev/auxwire-api/docs/thought-signatures
  */
 export function transformAssistantReplayText(
 	content: AssistantMessage["content"],
@@ -698,22 +698,22 @@ export function transformAssistantReplayText(
  * verbatim block content itself stays untouched: it must match the opaque
  * provider state replayed beside it.
  */
-function anthropicCompactionPayload(message: Message): AnthropicCompactionPayload | undefined {
+function msgwireCompactionPayload(message: Message): MsgWireCompactionPayload | undefined {
 	if (message.role !== "user" && message.role !== "developer" && message.role !== "assistant") return undefined;
 	const payload = message.providerPayload;
-	return payload?.type === "anthropicCompaction" ? payload : undefined;
+	return payload?.type === "msgwireCompaction" ? payload : undefined;
 }
 
-function anthropicCompactionFilesText(message: Message): string | undefined {
-	const filesText = anthropicCompactionPayload(message)?.filesText;
+function msgwireCompactionFilesText(message: Message): string | undefined {
+	const filesText = msgwireCompactionPayload(message)?.filesText;
 	return typeof filesText === "string" && filesText.length > 0 ? filesText : undefined;
 }
 
-function obfuscateAnthropicCompactionFiles(
+function obfuscateMsgWireCompactionFiles(
 	obfuscator: SecretObfuscator,
-	payload: AnthropicCompactionPayload,
+	payload: MsgWireCompactionPayload,
 	sharedRegexSecretValues: SecretValueSet,
-): AnthropicCompactionPayload {
+): MsgWireCompactionPayload {
 	const filesText =
 		payload.filesText === undefined ? undefined : obfuscator.obfuscate(payload.filesText, sharedRegexSecretValues);
 	let retainedChanged = false;
@@ -739,9 +739,9 @@ function collectMessageRegexSecretValues(obfuscator: SecretObfuscator, messages:
 		// File metadata replayed beside a native compaction block carries the
 		// same harness paths as the summary text, so its regex-secret values
 		// join the shared set.
-		const compactionFiles = anthropicCompactionFilesText(message);
+		const compactionFiles = msgwireCompactionFilesText(message);
 		if (compactionFiles !== undefined) addText(compactionFiles);
-		for (const files of anthropicCompactionPayload(message)?.retainedFiles ?? []) addText(files.text);
+		for (const files of msgwireCompactionPayload(message)?.retainedFiles ?? []) addText(files.text);
 		if (message.role === "user" || message.role === "developer" || message.role === "assistant") {
 			collectNativeReplayRegexSecretValues(obfuscator, message, values);
 		}
@@ -792,9 +792,9 @@ function obfuscateMessageBatch(obfuscator: SecretObfuscator, messages: Message[]
 	let changed = false;
 	const result = messages.map((message): Message => {
 		let current = message;
-		const compactionPayload = anthropicCompactionPayload(current);
+		const compactionPayload = msgwireCompactionPayload(current);
 		if (compactionPayload !== undefined) {
-			const providerPayload = obfuscateAnthropicCompactionFiles(
+			const providerPayload = obfuscateMsgWireCompactionFiles(
 				obfuscator,
 				compactionPayload,
 				sharedRegexSecretValues,

@@ -164,8 +164,8 @@ function assistantMessage(
 	return {
 		role: "assistant",
 		content,
-		api: "openai-codex-responses",
-		provider: "openai-codex",
+		api: "wireapi-codex-responses",
+		provider: "wireapi-codex",
 		model,
 		usage: emptyForeignUsage(),
 		stopReason,
@@ -615,7 +615,7 @@ function rollback(records: ConvertedRecord[], turns: number): void {
 	}
 }
 
-/** Imports locally stored OpenAI Codex sessions into OMP's in-memory session format. */
+/** Imports locally stored WireApi Codex sessions into OMP's in-memory session format. */
 export class CodexSessionStore implements ForeignSessionStore {
 	/** Foreign-session source discriminator. */
 	readonly source = "codex";
@@ -807,20 +807,20 @@ export class CodexSessionStore implements ForeignSessionStore {
 					id,
 					parentId,
 					timestamp,
-					model: `openai-codex/${item.model}`,
+					model: `wireapi-codex/${item.model}`,
 				};
 				entry = modelEntry;
 			} else if (item.compaction) {
 				let preserveData: Record<string, unknown> | undefined;
 				if (item.compaction.replacementHistory) {
 					const remoteCompaction: Record<string, unknown> = {
-						provider: "openai-codex",
+						provider: "wireapi-codex",
 						replacementHistory: item.compaction.replacementHistory,
 					};
 					if (item.compaction.compactionItem) {
 						remoteCompaction.compactionItem = item.compaction.compactionItem;
 					}
-					preserveData = { openaiRemoteCompaction: remoteCompaction };
+					preserveData = { wireapiRemoteCompaction: remoteCompaction };
 				}
 				const compactionEntry: CompactionEntry = {
 					type: "compaction",

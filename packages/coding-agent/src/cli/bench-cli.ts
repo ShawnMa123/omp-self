@@ -276,7 +276,7 @@ export interface BenchPhaseReport {
 }
 
 export interface BenchModelReport {
-	/** Selector as the user typed it (e.g. "opus" or "gemini-3.5:low"). */
+	/** Selector as the user typed it (e.g. "opus" or "auxwire-3.5:low"). */
 	selector: string;
 	/** Resolved `provider/id`. */
 	model: string;
@@ -681,7 +681,7 @@ async function runBenchRequest(
 			serviceTier: options.serviceTier,
 			providerSessionState,
 			// Keep Codex bench runs on WS as before; the settings wrapper still
-			// gates standard Responses on `providers.openaiResponsesWebsockets`.
+			// gates standard Responses on `providers.wireapiResponsesWebsockets`.
 			preferWebsockets: true,
 			// pi-ai opts every OpenRouter request into response caching (1h TTL).
 			// Bench sends a byte-identical request each run, so within the TTL
@@ -715,7 +715,7 @@ async function runBenchRequest(
 		}
 		if (options.cacheCapture) options.cacheCapture.usage = captureUsage(message);
 		// Providers report cache-written/read prompt tokens outside `usage.input`
-		// (e.g. Anthropic auto-caching moves nearly the whole prompt into
+		// (e.g. MsgWire auto-caching moves nearly the whole prompt into
 		// cacheWrite), so total prompt size must sum all three.
 		const inputTokens =
 			asNonNegativeNumber(message.usage.input) +
@@ -998,9 +998,9 @@ function formatBenchTable(rows: readonly BenchTableRow[], spec: BenchTableSpec, 
 }
 
 function assertCacheModeSupported(targets: BenchTarget[]): void {
-	if (targets.some(({ model }) => model.api === "openai-codex-responses")) {
+	if (targets.some(({ model }) => model.api === "wireapi-codex-responses")) {
 		throw new Error(
-			"--cache is not supported for openai-codex-responses because Codex WebSocket chaining cannot produce independent prompt-cache pairs",
+			"--cache is not supported for wireapi-codex-responses because Codex WebSocket chaining cannot produce independent prompt-cache pairs",
 		);
 	}
 }

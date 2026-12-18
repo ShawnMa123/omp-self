@@ -71,7 +71,7 @@ interface StoredBlob {
 	/** RAM cache: memory-mode eager bytes, or a lazy entry's rendered bytes. */
 	bytes: Uint8Array | undefined;
 	fetcher: LazyBlobFetcher | undefined;
-	/** In-flight fetch, shared across concurrent GETs (OpenAI fetches twice). */
+	/** In-flight fetch, shared across concurrent GETs (WireApi fetches twice). */
 	pending: Promise<Uint8Array | null> | undefined;
 	lastServe: number;
 	successfulGets: number;

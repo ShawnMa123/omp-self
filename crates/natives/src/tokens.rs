@@ -168,6 +168,36 @@ pub fn count_tokens(
 #[napi]
 pub fn truncate_to_tokens(input: JsString, max_tokens: u32) -> napi::Result<u32> {
 	let units = js::utf16(input)?;
+	#[cfg(feature = "full")]
 	let len = utok::jev::truncate_u16(&units, max_tokens);
+	#[cfg(not(feature = "full"))]
+	let len = {
+		let slice: &[u16] = &units;
+		if max_tokens == 0 || slice.is_empty() {
+			0
+		} else if utok::Encoding::O200kBase.count(slice) <= max_tokens {
+			slice.len()
+		} else {
+			let mut lo = 0usize;
+			let mut hi = slice.len();
+			while lo < hi {
+				let mid = lo + (hi - lo).div_ceil(2);
+				let safe_mid = if mid < slice.len() && (0xD800..=0xDBFF).contains(&slice[mid - 1]) {
+					mid - 1
+				} else {
+					mid
+				};
+				if safe_mid <= lo {
+					break;
+				}
+				if utok::Encoding::O200kBase.count(&slice[..safe_mid]) <= max_tokens {
+					lo = safe_mid;
+				} else {
+					hi = safe_mid - 1;
+				}
+			}
+			lo
+		}
+	};
 	u32::try_from(len).map_err(|_| napi::Error::from_reason("truncated string length exceeds u32"))
 }

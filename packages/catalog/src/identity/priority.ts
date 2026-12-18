@@ -1,9 +1,9 @@
 const DEFAULT_MODEL_PROVIDER_ORDER = [
 	// First-party / native account providers. Prefer these over relays when the
 	// same upstream model is available in more than one place.
-	"openai-codex",
-	"anthropic",
-	"openai",
+	"wireapi-codex",
+	"msgwire",
+	"wireapi",
 	"google",
 	"google-vertex",
 	"kimi-code-global",

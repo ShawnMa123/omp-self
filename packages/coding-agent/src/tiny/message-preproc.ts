@@ -103,7 +103,7 @@ export function truncateTinyMessage(message: string, max = MAX_TINY_MESSAGE_CHAR
  * Strip fenced code blocks from a message before titling.
  *
  * Small title models latch onto literal text inside code blocks — e.g. a pasted
- * UI mockup containing "Welcome to Claude Code v2.1.158" yields that string as
+ * UI mockup containing "Welcome to AltCli Code v2.1.158" yields that string as
  * the title instead of the surrounding intent. Removing fenced blocks leaves the
  * prose that actually describes the task. Inline code (single backticks) is kept
  * — it is short, high-signal context like `/login`.

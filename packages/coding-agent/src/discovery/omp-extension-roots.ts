@@ -24,7 +24,7 @@ import { readDirEntries, readFile } from "../capability/fs";
 import type { ExtensionRootMode, LoadContext } from "../capability/types";
 import { getEnabledPlugins } from "../extensibility/plugins/loader";
 import { expandTilde } from "../tools/path-utils";
-import { listClaudePluginRoots } from "./helpers";
+import { listAltCliPluginRoots } from "./helpers";
 
 /** A resolved extension package directory wired into the discovery surfaces. */
 export interface OmpExtensionRoot {
@@ -261,11 +261,11 @@ async function isDirectory(p: string): Promise<boolean> {
  * 2. Configured lane — the effective `extensions:` setting, added only in
  *    `merge` mode. Its provenance (`configuredLevel`) is carried from
  *    `Settings` (the authority that merges every project provider, incl.
- *    `.claude/settings.json`, and honors overlays/overrides), never re-derived
+ *    `.altcli/settings.json`, and honors overlays/overrides), never re-derived
  *    from a partial `.omp` disk scan; scopeless callers read the persisted
  *    `.omp` config, which supplies its own level.
  * 3. Installed npm/link plugins under `<plugins>/node_modules/`, added only in
- *    `merge` mode. Marketplace installs load via the `claude-plugins` provider.
+ *    `merge` mode. Marketplace installs load via the `altcli-plugins` provider.
  *
  * `explicit-only` mode (an SDK `disableExtensionDiscovery` session) contributes
  * the explicit lane alone — no ambient `extensions:`, installed plugins, or
@@ -293,7 +293,7 @@ export async function listOmpExtensionRoots(ctx: LoadContext): Promise<OmpExtens
 		// Configured lane. When a session supplies the effective value (reload
 		// struct or invocation-scoped snapshot), its provenance came from
 		// `Settings` — the authority that merges every project provider (incl.
-		// `.claude/settings.json`) and honors overlays/overrides — so trust the
+		// `.altcli/settings.json`) and honors overlays/overrides — so trust the
 		// carried `configuredLevel` verbatim. When no session value is present,
 		// read the persisted `.omp` config on disk, which is the authoritative
 		// source (and its own provenance) in that scopeless path.
@@ -341,9 +341,9 @@ export async function listOmpExtensionRoots(ctx: LoadContext): Promise<OmpExtens
  * already feeds plugin entries to the extension factory loader.
  *
  * Marketplace installs also create runtime symlinks for enable-state persistence,
- * but their resources are discovered through the `claude-plugins` provider.
+ * but their resources are discovered through the `altcli-plugins` provider.
  * Filtering them here prevents `/status` from showing the same plugin under both
- * "Claude Code Marketplace" and "OMP Extension Packages".
+ * "AltCli Code Marketplace" and "OMP Extension Packages".
  */
 async function realpathOrResolved(p: string): Promise<string> {
 	try {
@@ -358,7 +358,7 @@ async function listInstalledPluginRoots(ctx: LoadContext): Promise<InjectedRoot[
 	try {
 		const [plugins, marketplaceRoots] = await Promise.all([
 			getEnabledPlugins(ctx.cwd, { home: ctx.home }),
-			listClaudePluginRoots(ctx.home, ctx.cwd),
+			listAltCliPluginRoots(ctx.home, ctx.cwd),
 		]);
 		const marketplaceRealpaths = new Set(
 			await Promise.all(marketplaceRoots.roots.map(root => realpathOrResolved(root.path))),

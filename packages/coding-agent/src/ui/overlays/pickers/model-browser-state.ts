@@ -18,7 +18,12 @@
 import { ThinkingLevel } from "@oh-my-pi/pi-agent-core";
 import type { Model } from "@oh-my-pi/pi-ai";
 import { providerEntry } from "@oh-my-pi/pi-catalog/compat/providers";
-import { getFactoryDroidCreditRate } from "@oh-my-pi/pi-catalog/models";
+function getFactoryDroidCreditRate(
+	_model: Model,
+	_now?: number,
+): { rate: number; next?: { rate: number; at: number } } | undefined {
+	return undefined;
+}
 import { batch, type KeyEvent, type Signal, signal } from "@oh-my-pi/pi-tui";
 import { presetSymbols } from "@oh-my-pi/pi-tui/theme/symbols";
 import { sanitizeText, formatNumber } from "@oh-my-pi/pi-utils";

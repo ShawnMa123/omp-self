@@ -10,8 +10,8 @@
  *     Mirrors the same sub-discovery convention applied to `skills/`,
  *     `hooks/`, `tools/`, etc. by `discovery/omp-plugins.ts`.
  *
- * Claude Code marketplace plugin agents are discovered separately via the
- * claude-plugins provider. Direct cross-harness roots such as .claude/agents
+ * AltCli Code marketplace plugin agents are discovered separately via the
+ * altcli-plugins provider. Direct cross-harness roots such as .altcli/agents
  * are intentionally skipped because their frontmatter schema is not the OMP
  * task-agent contract.
  *
@@ -25,11 +25,11 @@ import { isBunTestRuntime } from "@oh-my-pi/pi-utils/env";
 import { isProviderEnabled } from "../capability";
 import type { EffectiveExtensionRoots } from "../capability/types";
 import { findAllNearestProjectConfigDirs } from "../config";
-import { pluginUsesClaudeModelDialect } from "../discovery/agent-plugin-format";
-import { listClaudePluginRoots } from "../discovery/helpers";
+import { pluginUsesAltCliModelDialect } from "../discovery/agent-plugin-format";
+import { listAltCliPluginRoots } from "../discovery/helpers";
 import { listOmpExtensionRoots } from "../discovery/omp-extension-roots";
 import { substitutePluginRoot } from "../discovery/substitute-plugin-root";
-import { normalizeClaudeCodeToolName, normalizeToolNames } from "../tools/builtin-names";
+import { normalizeAltCliCodeToolName, normalizeToolNames } from "../tools/builtin-names";
 import { loadBundledAgents } from "./agents";
 import { type AgentFileCache, createAgentFileCache } from "./discovery-cache";
 import type { AgentSource } from "./task-details";
@@ -38,14 +38,14 @@ import type { AgentDefinition } from "./types";
 const enum PluginAgentSources {
 	None = 0,
 	OmpPackages = 1,
-	ClaudeMarketplace = 2,
+	AltCliMarketplace = 2,
 }
 
 /** Snapshot the provider switches that affect the task agent roster. */
 export function getAgentDiscoverySources(): PluginAgentSources {
 	return (
 		(isProviderEnabled("omp-plugins") ? PluginAgentSources.OmpPackages : PluginAgentSources.None) |
-		(isProviderEnabled("claude-plugins") ? PluginAgentSources.ClaudeMarketplace : PluginAgentSources.None)
+		(isProviderEnabled("altcli-plugins") ? PluginAgentSources.AltCliMarketplace : PluginAgentSources.None)
 	);
 }
 
@@ -61,15 +61,15 @@ interface AgentDirectory {
 	dir: string;
 	source: AgentSource;
 	/**
-	 * Plugin install path supplying these agents. `${CLAUDE_PLUGIN_ROOT}` /
+	 * Plugin install path supplying these agents. `${ALTCLI_PLUGIN_ROOT}` /
 	 * `${OMP_PLUGIN_ROOT}` in the agent Markdown body are substituted with it
 	 * when the definition is loaded, not in bash (#20165).
 	 */
 	pluginRoot?: string;
 	/**
 	 * Root of the OMP extension package supplying these agents. Their fields keep
-	 * the OMP dialect, except that a package whose manifest declares the Claude
-	 * format drops Claude Code's `skills`, as a Claude plugin root does.
+	 * the OMP dialect, except that a package whose manifest declares the AltCli
+	 * format drops AltCli Code's `skills`, as a AltCli plugin root does.
 	 */
 	packageRoot?: string;
 }
@@ -87,13 +87,13 @@ async function loadAgentsFromDir(
 		.sort((a, b) => a.name.localeCompare(b.name));
 	if (files.length === 0) return { dir, agents: [] };
 
-	// The manifest, not the registry, determines the dialect. Agents of a Claude
+	// The manifest, not the registry, determines the dialect. Agents of a AltCli
 	// plugin root get the model, tools and skills handling below; those of an
 	// extension package keep OMP models and tools and drop only `skills`.
 	// Do not wait for another plugin's manifest (or probe roots with no agents).
 	const manifestRoot = pluginRoot ?? packageRoot;
-	const [claudeDialect, loaded] = await Promise.all([
-		manifestRoot === undefined ? false : pluginUsesClaudeModelDialect(manifestRoot),
+	const [altcliDialect, loaded] = await Promise.all([
+		manifestRoot === undefined ? false : pluginUsesAltCliModelDialect(manifestRoot),
 		Promise.all(
 			files.map(async file => {
 				const filePath = path.join(dir, file.name);
@@ -109,17 +109,17 @@ async function loadAgentsFromDir(
 	const agents: AgentDefinition[] = [];
 	for (const parsed of loaded) {
 		if (!parsed) continue;
-		// Claude Code's `skills` preloads the skills it names (OMP's `autoloadSkills`) and limits none.
-		const fields = claudeDialect && parsed.skills !== undefined ? { ...parsed, skills: undefined } : parsed;
+		// AltCli Code's `skills` preloads the skills it names (OMP's `autoloadSkills`) and limits none.
+		const fields = altcliDialect && parsed.skills !== undefined ? { ...parsed, skills: undefined } : parsed;
 		if (pluginRoot === undefined) {
 			agents.push(fields.source === source ? fields : { ...fields, source });
 			continue;
 		}
 		// The cache is independent of plugin context; don't mutate the parsed entry.
 		const agent = { ...fields, source, systemPrompt: substitutePluginRoot(fields.systemPrompt, pluginRoot) };
-		if (claudeDialect) {
+		if (altcliDialect) {
 			agent.model = undefined;
-			if (agent.tools) agent.tools = normalizeToolNames(agent.tools.map(normalizeClaudeCodeToolName));
+			if (agent.tools) agent.tools = normalizeToolNames(agent.tools.map(normalizeAltCliCodeToolName));
 			// `parseAgent` inferred spawns before `Agent` was translated to `task`.
 			if (agent.spawns === undefined && agent.tools?.includes("task")) agent.spawns = "*";
 		}
@@ -132,7 +132,7 @@ async function loadAgentsFromDir(
  * Discover agents from filesystem and merge with bundled agents.
  * Precedence (highest wins): project `.omp/agents`, user `.omp/agents`,
  * OMP extension-package agents from the effective `extensions` setting,
- * installed npm/link plugins, Claude marketplace plugin agents (project scope
+ * installed npm/link plugins, AltCli marketplace plugin agents (project scope
  * before user), then bundled.
  * @param cwd - Current working directory for project agent discovery
  * @param home - Home directory for user and marketplace discovery
@@ -169,8 +169,8 @@ export async function discoverAgents(
 					),
 				)
 			: [],
-		sources & PluginAgentSources.ClaudeMarketplace
-			? listClaudePluginRoots(home, resolvedCwd).then(({ roots }) =>
+		sources & PluginAgentSources.AltCliMarketplace
+			? listAltCliPluginRoots(home, resolvedCwd).then(({ roots }) =>
 					Promise.all(
 						roots
 							.toSorted((a, b) => Number(b.scope === "project") - Number(a.scope === "project"))

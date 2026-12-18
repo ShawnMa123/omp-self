@@ -221,7 +221,7 @@ export class SkillshareClient {
 		await this.#fetch("DELETE", SKILLS_ROUTES.token(encodeURIComponent(id)), { auth: true });
 	}
 
-	/** Upload a Claude `.skill` zip; the server converts and publishes it. */
+	/** Upload a AltCli `.skill` zip; the server converts and publishes it. */
 	importSkill(zip: Uint8Array): Promise<SkillPublishResponse> {
 		return this.#json<SkillPublishResponse>("POST", SKILLS_ROUTES.importSkill, {
 			auth: true,

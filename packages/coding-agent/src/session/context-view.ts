@@ -1,5 +1,5 @@
 import type { AgentMessage, Tokenizer } from "@oh-my-pi/pi-agent-core";
-import type { AnthropicServerToolContent, AssistantMessage, UserContentBlock } from "@oh-my-pi/pi-ai";
+import type { MsgWireServerToolContent, AssistantMessage, UserContentBlock } from "@oh-my-pi/pi-ai";
 import { isSurvivingAssistant } from "@oh-my-pi/pi-ai/providers/transform-messages";
 import {
 	CONTEXT_CATEGORIES,
@@ -221,7 +221,7 @@ const OPAQUE_SERVER_TOOL_FIELDS: Record<string, true> = {
 
 function appendServerToolEntry(
 	state: SnapshotBuildState,
-	block: AnthropicServerToolContent["block"],
+	block: MsgWireServerToolContent["block"],
 	entryIdSuffix: string,
 	sourceMessage: AgentMessage,
 	info: string | undefined,
@@ -299,7 +299,7 @@ function appendAssistantMessageEntries(
 	}
 	let thinkingIndex = 0;
 	for (const [blockIndex, block] of message.content.entries()) {
-		if (block.type === "anthropicServerTool") {
+		if (block.type === "msgwireServerTool") {
 			appendServerToolEntry(
 				state,
 				block.block,

@@ -7,7 +7,7 @@ export function estimateCodexLiveVoiceCost(
 	seconds: number,
 ): { usdBudgetEquivalent: number; paidCreditsEquivalent: number } | undefined {
 	const rates = resolveCatalogAxis(
-		{ provider: "openai-codex", api: "openai-codex-responses", id: LIVE_MODEL },
+		{ provider: "wireapi-codex", api: "wireapi-codex-responses", id: LIVE_MODEL },
 		"voiceDurationRates",
 	);
 	if (!isRecord(rates)) return undefined;

@@ -1,5 +1,5 @@
 /**
- * Bracket-depth walks over call-argument text, shared by the Pythonic (gemini)
+ * Bracket-depth walks over call-argument text, shared by the Pythonic (auxwire)
  * and token-string (gemma) argument parsers; each dialect supplies how its
  * string literals (and comments) are skipped.
  */

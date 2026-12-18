@@ -90,7 +90,7 @@ export interface UsageLimit {
  * Per-credit detail for a saved/banked rate-limit reset.
  *
  * Populated when the provider's listing endpoint returns individual credit
- * metadata (e.g. OpenAI Codex credits or Claude Cedar grants). Callers that
+ * metadata (e.g. WireApi Codex credits or AltCli Cedar grants). Callers that
  * only need the count can ignore this; display layers use `expiresAt` to show
  * when banked resets expire ([#3339](https://github.com/can1357/oh-my-pi/issues/3339)).
  */
@@ -130,7 +130,7 @@ export interface UsageResetCredit extends UsageResetCreditDetail {
  * Saved/banked rate-limit resets an account can redeem on demand.
  *
  * Surfaced by providers that let users defer a usage-window reset and spend it
- * later (OpenAI Codex and Claude Cedar resets). The redeem itself is a
+ * later (WireApi Codex and AltCli Cedar resets). The redeem itself is a
  * separate, provider-specific action; this is the read-only state for display.
  */
 export interface UsageResetCredits {

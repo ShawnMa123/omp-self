@@ -18,7 +18,7 @@ export interface JsonSchemaToTsOptions {
 	readonly comments?: boolean;
 	/**
 	 * Output flavor. `default` renders JSDoc comments, `;` delimiters, and
-	 * indented bodies; `harmony` renders the flat OpenAI-Harmony convention —
+	 * indented bodies; `harmony` renders the flat WireApi-Harmony convention —
 	 * `//` line comments, `,` delimiters, no indentation.
 	 */
 	readonly style?: "default" | "harmony";

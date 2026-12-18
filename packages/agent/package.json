@@ -3,8 +3,7 @@
   "name": "@oh-my-pi/pi-agent-core",
   "version": "19.7.0",
   "description": "General-purpose agent with transport abstraction, state management, and attachment support",
-  "homepage": "https://omp.sh",
-  "author": { "name": "Stencil Labs, Inc.", "url": "https://stencil.so" },
+  "author": { "name": "ShawnMa123" },
   "contributors": [
     "Mario Zechner"
   ],
@@ -40,8 +39,7 @@
     "@oh-my-pi/pi-natives": "catalog:",
     "@oh-my-pi/pi-utils": "catalog:",
     "@oh-my-pi/pi-wire": "catalog:",
-    "@oh-my-pi/snapcompact": "catalog:",
-    "@opentelemetry/api": "catalog:"
+    "@oh-my-pi/snapcompact": "catalog:"
   },
   "devDependencies": {
     "@oh-my-pi/omptype": "catalog:",

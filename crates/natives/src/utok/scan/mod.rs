@@ -15,9 +15,12 @@
 //! whitespace trio).
 
 pub mod cl100k;
+#[cfg(feature = "full")]
 pub mod deepseek;
+#[cfg(feature = "full")]
 pub mod kimi;
 pub mod o200k;
+#[cfg(feature = "full")]
 pub mod qwen;
 
 use xutf::Unit;
@@ -32,7 +35,9 @@ use crate::utok::decode;
 /// reference regex engines (fancy-regex, tiktoken-rs), so lookups call
 /// `xutf` directly.
 pub mod cls {
-	use xutf::{GeneralCategory as GC, GeneralCategoryGroup as GCG, Script, Ucd};
+	#[cfg(any(feature = "full", test))]
+	use xutf::Script;
+	use xutf::{GeneralCategory as GC, GeneralCategoryGroup as GCG, Ucd};
 
 	#[inline]
 	pub fn category(c: char) -> GC {
@@ -60,6 +65,7 @@ pub mod cls {
 		group(c) == GCG::Number
 	}
 
+	#[cfg(any(feature = "full", test))]
 	#[inline]
 	pub fn is_mark(c: char) -> bool {
 		!c.is_ascii() && group(c) == GCG::Mark
@@ -74,6 +80,7 @@ pub mod cls {
 	/// The 17.0 additions include 4321 Han scalars (CJK ext. J, the ext.
 	/// B/F tail fills, and U+16FF2..=U+16FF6) that are `Script=Unknown` for
 	/// the reference engine.
+	#[cfg(any(feature = "full", test))]
 	#[inline]
 	pub fn is_han(c: char) -> bool {
 		!c.is_ascii() && c.script() == Script::Han

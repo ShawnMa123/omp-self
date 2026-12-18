@@ -98,7 +98,7 @@ const yieldTypeSchema: Record<string, unknown> = {
 };
 
 function parseYieldType(value: unknown): string | string[] | undefined {
-	// Strict-mode providers (OpenAI/Codex) make the optional `type` property
+	// Strict-mode providers (WireApi/Codex) make the optional `type` property
 	// required+nullable, so an untyped final yield arrives as `type: null`.
 	if (value === undefined || value === null) return undefined;
 	if (isYieldType(value)) return value;
@@ -141,8 +141,8 @@ function renderMalformedJsonHint(value: string, error: unknown, expectedTypes: r
 }
 
 /**
- * Read the optional `error` argument, trimmed. Strict-mode providers (OpenAI/Codex) send
- * omitted optionals as `null`; non-strict OpenAI-compatible backends routinely fill the
+ * Read the optional `error` argument, trimmed. Strict-mode providers (WireApi/Codex) send
+ * omitted optionals as `null`; non-strict WireApi-compatible backends routinely fill the
  * optional string with `""` (or a filler such as `"unused"`) next to a valid `data`
  * payload. `null`, `undefined` and blank strings mean "no error". When `hasData` is true,
  * a known filler string (see {@link PLACEHOLDER_YIELD_ERRORS}) also means "no error"; any
@@ -173,7 +173,7 @@ function formatYieldLabels(labels: readonly string[]): string {
 }
 
 /**
- * Filler strings that non-strict OpenAI-compatible backends put into the optional `error`
+ * Filler strings that non-strict WireApi-compatible backends put into the optional `error`
  * field when they have to fill every property next to a valid `data` payload. Consulted
  * only when `data` is present (see {@link parseYieldError}); an error-only yield keeps its
  * text as the failure reason. This is not a general error filter: do not grow it to hide
@@ -306,7 +306,7 @@ function assertSupportedRootFields(parameters: TSchema, args: Record<string, unk
 function buildYieldParameters(dataSchema: Record<string, unknown>): Record<string, unknown> {
 	// `data` xor `error`, and "omitted data requires a `type`", are enforced in
 	// `execute()` at runtime, NOT in this schema: a top-level combinator
-	// (`allOf`/`anyOf`/`oneOf`/...) makes OpenAI/Codex Responses reject the whole
+	// (`allOf`/`anyOf`/`oneOf`/...) makes WireApi/Codex Responses reject the whole
 	// tool with `invalid_function_parameters`, so the parameters stay a plain
 	// object with optional properties (strict enforcement makes them nullable).
 	return {

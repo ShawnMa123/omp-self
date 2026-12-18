@@ -299,7 +299,7 @@ export interface AgentLoopConfig extends SimpleStreamOptions, AgentToolCallingOp
 
 	/**
 	 * Optional session identifier forwarded to LLM providers.
-	 * Used by providers that support session-based caching (e.g., OpenAI Codex).
+	 * Used by providers that support session-based caching (e.g., WireApi Codex).
 	 */
 	sessionId?: string;
 
@@ -646,7 +646,7 @@ export interface AgentLoopConfig extends SimpleStreamOptions, AgentToolCallingOp
 	 * its telemetry. The resolver receives the model being requested so the
 	 * caller can scope the tier per provider/model without mutating the shared
 	 * session `serviceTier` (e.g. opting a Fireworks model into the Priority
-	 * serving path while leaving the OpenAI/Anthropic tier untouched).
+	 * serving path while leaving the WireApi/MsgWire tier untouched).
 	 */
 	getServiceTier?: (model: Model) => ServiceTier | undefined;
 
@@ -1292,7 +1292,7 @@ export interface AgentContext {
 	tools?: AgentTool<any>[];
 	/**
 	 * Inactive tools that may become active later in the conversation. A provider that announces tool changes
-	 * in-band (Anthropic `tool_addition`) declares them from the first request, so activating one leaves the
+	 * in-band (MsgWire `tool_addition`) declares them from the first request, so activating one leaves the
 	 * cached prefix intact. See {@link SentToolDefinitions.withInactiveTools}.
 	 */
 	standbyTools?: AgentTool<any>[];

@@ -52,13 +52,8 @@ import { cfgMnemopiInjectionTokenLimit } from "./settings";
 
 // `/diagnose` is the only user of this subpath; load it lazily alongside the
 // loaders in ./module to keep mnemopi off the CLI startup module graph.
-let mnemopiDiagnoseMod: typeof MnemopiDiagnoseNs | undefined;
-
 async function loadMnemopiDiagnose(): Promise<typeof MnemopiDiagnoseNs> {
-	if (!mnemopiDiagnoseMod) {
-		mnemopiDiagnoseMod = await import("@oh-my-pi/pi-mnemopi/diagnose");
-	}
-	return mnemopiDiagnoseMod;
+	throw new Error("Mnemopi diagnostics are disabled in kcode offline/intranet builds.");
 }
 
 /** Prompt turns for one Mnemopi completion. */
@@ -497,14 +492,11 @@ async function loadMnemopiConfigWithProviders(
  * "no key -> API embeddings unavailable" gating.
  */
 async function openrouterKeyResolver(
-	modelRegistry: ModelRegistry,
-	sessionId: string,
-	baseUrl: string | undefined,
+	_modelRegistry: ModelRegistry,
+	_sessionId: string,
+	_baseUrl: string | undefined,
 ): Promise<ApiKeyResolver | undefined> {
-	if (baseUrl !== undefined && !hostMatchesUrl(baseUrl, "openrouter")) return undefined;
-	const key = await modelRegistry.getApiKeyForProvider("openrouter", sessionId);
-	if (key === undefined || key === "") return undefined;
-	return modelRegistry.resolver("openrouter", { sessionId });
+	return undefined;
 }
 
 async function resolveMnemopiProviderOptions(

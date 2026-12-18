@@ -1,5 +1,5 @@
 import type { Settings } from "../config/settings";
-import { clearClaudePluginRootsCache } from "../discovery/helpers";
+import { clearAltCliPluginRootsCache } from "../discovery/helpers";
 import { memoryBeforeCwdMove, rebindMemoryBackendForCwd } from "../hindsight/backend";
 import { discoverTitleSystemPromptFile, resolvePromptInput } from "../system-prompt";
 import type { AgentSession } from "./agent-session";
@@ -43,7 +43,7 @@ export async function rescopeSessionToCwd(
 		// commits so the next prompt cannot recall or retain against the source project.
 		memoryWarning = await rebindMemoryBackendForCwd(session, memoryBefore);
 	}
-	clearClaudePluginRootsCache();
+	clearAltCliPluginRootsCache();
 	session.setTitleSystemPrompt(await resolvePromptInput(discoverTitleSystemPromptFile(cwd), "title system prompt"));
 	await session.refreshProjectScope();
 	await session.refreshSkillsAndCommands();

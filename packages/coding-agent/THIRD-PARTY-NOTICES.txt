@@ -80,10 +80,10 @@ This software contains code derived from the Puppeteer project (https://github.c
 available under the Apache 2.0 license (https://github.com/puppeteer/puppeteer/blob/master/LICENSE).
 
 -------------------------------------------------------------------------------
-openai-node 6.42.0 — packages/ai/src/providers/openai-chat-wire.ts, openai-responses-wire.ts
+wireapi-node 6.42.0 — packages/ai/src/providers/wireapi-chat-wire.ts, wireapi-responses-wire.ts
 
 The Chat Completions and Responses wire types are vendored, trimmed, and
-flattened from openai-node (https://github.com/openai/openai-node), used under
+flattened from wireapi-node (https://github.com/wireapi/wireapi-node), used under
 the Apache License 2.0.
 
 -------------------------------------------------------------------------------
@@ -1177,7 +1177,7 @@ SOFTWARE.
 
 -------------------------------------------------------------------------------
 Used by:
-- openai-node 6.42.0 (LICENSE)
+- wireapi-node 6.42.0 (LICENSE)
 
                                  Apache License
                            Version 2.0, January 2004
@@ -1367,7 +1367,7 @@ Used by:
       same "printed page" as the copyright notice for easier
       identification within third-party archives.
 
-   Copyright 2026 OpenAI
+   Copyright 2026 WireApi
 
    Licensed under the Apache License, Version 2.0 (the "License");
    you may not use this file except in compliance with the License.

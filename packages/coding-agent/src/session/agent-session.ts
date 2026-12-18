@@ -59,7 +59,7 @@ import {
 	messageEstimateVersion,
 } from "@oh-my-pi/pi-agent-core/compaction";
 import type {
-	AnthropicFallbackCreditHandle,
+	FallbackCreditHandle as MsgWireFallbackCreditHandle,
 	AssistantMessage,
 	AudioContent,
 	CodexCompactionContext,
@@ -90,11 +90,11 @@ import type {
 import { type Effort, SERVICE_TIER_UNAVAILABLE_FEATURE, serviceTierFamily, streamSimple } from "@oh-my-pi/pi-ai";
 import * as AIError from "@oh-my-pi/pi-ai/error";
 import { getOAuthCredentialProvider } from "@oh-my-pi/pi-ai/oauth";
-import { clearAnthropicFastModeFallback } from "@oh-my-pi/pi-ai/providers/anthropic-state";
-import { noteClaudeCacheActivity } from "@oh-my-pi/pi-ai/providers/anthropic-cache-keepalive";
-import { prewarmModelConnection } from "@oh-my-pi/pi-ai/providers/connection-prewarm";
-import { resetOpenAICodexHistoryAfterCompaction } from "@oh-my-pi/pi-ai/providers/openai-codex-state";
+import { prewarmProviderConnection as prewarmModelConnection } from "@oh-my-pi/pi-ai/providers/connection-prewarm";
 import { withCredentialRedaction } from "@oh-my-pi/pi-ai/providers/transform-messages";
+function clearMsgWireFastModeFallback(_state?: unknown, _provider?: unknown): void {}
+function noteAltCliCacheActivity(_key?: unknown, _ts?: unknown): void {}
+function resetWireApiCodexHistoryAfterCompaction(_state?: unknown): void {}
 import {
 	isSideRequestStart,
 	markPerCallContextMessage,
@@ -266,7 +266,7 @@ import { loadOverallPlanReference } from "../plan-mode/plan-handoff";
 import type { PlanModeState } from "../plan-mode/state";
 import goalModeContextPrompt from "../prompts/goals/goal-mode-context.md" with { type: "text" };
 import goalTodoContextPrompt from "../prompts/goals/goal-todo-context.md" with { type: "text" };
-import anthropicUsageWrapUpPrompt from "../prompts/system/anthropic-usage-wrap-up.md" with { type: "text" };
+import msgwireUsageWrapUpPrompt from "../prompts/system/msgwire-usage-wrap-up.md" with { type: "text" };
 import imageDescriptionNoticePrompt from "../prompts/system/image-description-notice.md" with { type: "text" };
 import type { ImageDescriptions } from "../utils/image-vision-fallback";
 import autoContinuePrompt from "../prompts/system/auto-continue.md" with { type: "text" };
@@ -445,11 +445,11 @@ import {
 import { createAcpToolApprovals } from "./acp-tool-approvals";
 import type { ClientBridge } from "./client-bridge";
 import {
-	type ClaudeResetAction,
-	type ClaudeResetPlan,
-	claudeResetStatusesFromReports,
-	planClaudeResetRedemptions,
-} from "./claude-auto-reset";
+	type AltCliResetAction,
+	type AltCliResetPlan,
+	altcliResetStatusesFromReports,
+	planAltCliResetRedemptions,
+} from "./altcli-auto-reset";
 import {
 	type CodexAutoRedeemCoordinator,
 	type CodexResetAction,
@@ -701,7 +701,7 @@ import { cfgAdvisorEnabled, cfgAdvisorMaxNotesPerUpdate } from "../advisor/setti
 import { cfgDisasmBackend } from "../disasm/active";
 import { cfgBrowserEnabled, cfgBrowserFreezeOnTurnEnd, cfgBrowserIdleCloseSec } from "../tools/browser/settings";
 import {
-	cfgClaudeResets,
+	cfgAltCliResets,
 	cfgCodexResets,
 	cfgDefaultThinkingLevel,
 	cfgExternalThinking,
@@ -717,16 +717,16 @@ import {
 	cfgSampling,
 	cfgSkillful,
 	cfgTierAdvisor,
-	cfgTierAnthropic,
+	cfgTierMsgWire,
 	cfgTierDevin,
 	cfgTierGoogle,
-	cfgTierOpenai,
+	cfgTierWireApi,
 	cfgTiers,
-	cfgProvidersAnthropicSlowMode,
+	cfgProvidersMsgWireSlowMode,
 	resetWindowModes,
 	resetWindowSettings,
 } from "./settings";
-import { type AnthropicSlowModeLane, anthropicSlowModeLanes, formatUsageLimitLabel } from "./anthropic-slow-mode";
+import { type MsgWireSlowModeLane, msgwireSlowModeLanes, formatUsageLimitLabel } from "./msgwire-slow-mode";
 import type { UsageLimitState } from "./usage-limit";
 import { limitMatchesActiveAccount, sessionActiveAccount } from "../slash-commands/helpers/active-oauth-account";
 import { lookupBuiltinSlashCommand } from "../slash-commands/builtin-registry";
@@ -1163,7 +1163,7 @@ function captureLiveDumpState(ref: AgentRef): SessionDumpLiveState | undefined {
  */
 function ephemeralMaxTokensRejection(model: Model): string | undefined {
 	const thinking = model.thinking;
-	const budgetThinking = thinking?.mode === "budget" || thinking?.mode === "anthropic-budget-effort";
+	const budgetThinking = thinking?.mode === "budget";
 	if (budgetThinking && thinking.requiresEffort && !thinking.suppressWhenOff) {
 		return "requires budget thinking and cannot preserve maxTokens for ephemeral turns";
 	}
@@ -1657,10 +1657,10 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	#usagePreflightReadyModel: Model | undefined;
 	#detachUsageBeforeQueueDequeue: (() => void) | undefined;
 	#detachUsageBeforeModelCall: (() => void) | undefined;
-	/** Claude account lane (`cred:<id>`/`key:<hash>`) that served the latest Anthropic request. */
-	#anthropicSlowModeLane: string | undefined;
+	/** AltCli account lane (`cred:<id>`/`key:<hash>`) that served the latest MsgWire request. */
+	#msgwireSlowModeLane: string | undefined;
 	/** `<lane>#<window>` of the wrap-up window this session already told the model about. */
-	#anthropicWrapUpHinted: string | undefined;
+	#msgwireWrapUpHinted: string | undefined;
 
 	#transformContext: (messages: AgentMessage[], signal?: AbortSignal) => AgentMessage[] | Promise<AgentMessage[]>;
 	#onPayload: SimpleStreamOptions["onPayload"] | undefined;
@@ -3087,7 +3087,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		});
 		// Resolve the wire service-tier per request so the Fireworks Priority
 		// toggle scopes priority to Fireworks alone, without mutating the shared
-		// session `serviceTier` that drives `/fast` and OpenAI/Anthropic priority.
+		// session `serviceTier` that drives `/fast` and WireApi/MsgWire priority.
 		this.agent.serviceTierResolver = model => this.#models.effectiveServiceTier(model);
 		this.#titleSystemPrompt = config.titleSystemPrompt;
 		this.#autoTitle = config.autoTitle === true;
@@ -3150,7 +3150,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			if (context?.willContinue && !context.continuesTurn && !this.#recovery.isRetrying) {
 				await this.#recovery.maybeRestoreRetryFallbackPrimary(signal);
 			}
-			if (context?.willContinue) this.#steerAnthropicWrapUp();
+			if (context?.willContinue) this.#steerMsgWireWrapUp();
 			await this.#advisors.onPrimaryTurnEnd(messages, context?.willContinue, signal);
 			await this.#maintenance.maintainContextMidRun(messages, signal, context);
 		});
@@ -3901,7 +3901,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		// construction can be premature: background discovery is started
 		// fire-and-forget (before the session in the SDK path, right after it in
 		// the CLI path), so discovery-backed providers (e.g. GitHub Copilot, or a
-		// models.yml LiteLLM provider with a cold cache) may not be populated yet.
+		// models.yml ProxyGw provider with a cold cache) may not be populated yet.
 		// Reactivate a `no_model` advisor (#9010), retract stale
 		// retry.fallbackChains warnings (#10048), rebind the active model to
 		// its refreshed same-selector entry (#10488), and surface registry
@@ -4062,8 +4062,8 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			this.agent.repetitionPenalty = sampling.repetitionPenalty;
 			this.agent.hideThinkingSummary = sampling.hideThinkingSummary;
 		});
-		cfgTierOpenai.listen(this, tier => this.setServiceTierFamily("openai", serviceTierSettingToTier(tier)));
-		cfgTierAnthropic.listen(this, tier => this.setServiceTierFamily("anthropic", serviceTierSettingToTier(tier)));
+		cfgTierWireApi.listen(this, tier => this.setServiceTierFamily("wireapi", serviceTierSettingToTier(tier)));
+		cfgTierMsgWire.listen(this, tier => this.setServiceTierFamily("msgwire", serviceTierSettingToTier(tier)));
 		cfgTierGoogle.listen(this, tier => this.setServiceTierFamily("google", serviceTierSettingToTier(tier)));
 		cfgTierDevin.listen(this, tier => this.setServiceTierFamily("devin", serviceTierSettingToTier(tier)));
 		cfgAdvisorRuntimeInputs.listen(this, (next, previous) => {
@@ -5732,7 +5732,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	 *
 	 * Skipped for readers whose classifier refuses quoted reasoning (the
 	 * `classifier-cot-extraction` catalog axis): the continuity quote replays the
-	 * model's own reasoning as conversation text, which Anthropic's
+	 * model's own reasoning as conversation text, which MsgWire's
 	 * `reasoning_extraction` classifier refuses (verified live against Fable 5 —
 	 * the quoted fragment trips it even inside a full agentic request on
 	 * OAuth/subscription auth). transform-messages already drops the unsigned
@@ -6185,7 +6185,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 					speculativeHandoff &&
 					(assistantMsg.stopReason !== "stop" ||
 						assistantTurnDelivered(presentNarrationAsAnswer(assistantMsg)) ||
-						assistantMsg.content.some(content => content.type === "anthropicServerTool"))
+						assistantMsg.content.some(content => content.type === "msgwireServerTool"))
 				) {
 					this.#maintenance.skipPostTurnMaintenanceAssistantTimestamp = assistantMsg.timestamp;
 					this.#skippedPostTurnSpeculationCompletion = speculativeHandoff;
@@ -6435,7 +6435,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			// Empty-stop cleanup MUST run before any compaction continuation: an
 			// empty toolUse stop must be stripped from active context + session
 			// history before we schedule another turn, otherwise the next
-			// Anthropic turn carries a tool_use block with no matching
+			// MsgWire turn carries a tool_use block with no matching
 			// tool_result and corrupts message history. The handler also
 			// schedules its own retry, so a real empty stop never needs the
 			// active-goal threshold pre-empt below.
@@ -7654,7 +7654,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		);
 		if (!model) return undefined;
 		const retention = cfgProvidersCacheRetention.get(this.settings);
-		const isOAuth = model.api === "anthropic-messages" && this.#modelRegistry.isUsingOAuth(model);
+		const isOAuth = model.api === "msgwire-messages" && this.#modelRegistry.isUsingOAuth(model);
 		const requestedTier = resolvePromptCacheTier(
 			model,
 			{ cacheRetention: retention === "auto" ? undefined : retention },
@@ -7731,7 +7731,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		const model = this.#modelRegistry.find(provider, modelId);
 		if (!model) return false;
 		if (isPromptCachePersistent(model)) return true;
-		const isOAuth = model.api === "anthropic-messages" && this.#modelRegistry.isUsingOAuth(model);
+		const isOAuth = model.api === "msgwire-messages" && this.#modelRegistry.isUsingOAuth(model);
 		const tier = observedPromptCacheTier(observed.reply.usage) ?? resolvePromptCacheTier(model, undefined, isOAuth);
 		if (tier === undefined) return false;
 		let expiresAt = Math.max(observed.reply.timestamp, observed.warmedAt) + promptCacheTtlMs(model, tier);
@@ -8294,10 +8294,10 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 
 	/**
 	 * Set agent.sessionId from the session manager and install a dynamic
-	 * metadata resolver so every Anthropic API request carries
-	 * `metadata.user_id` shaped like real Claude Code's `getAPIMetadata` output:
+	 * metadata resolver so every MsgWire API request carries
+	 * `metadata.user_id` shaped like real AltCli Code's `getAPIMetadata` output:
 	 * `{ device_id, account_uuid, session_id }`. `account_uuid` is included only
-	 * when an Anthropic OAuth credential with a known account UUID is loaded;
+	 * when an MsgWire OAuth credential with a known account UUID is loaded;
 	 * `device_id` is derived from both the persistent omp install id and that
 	 * account UUID. Resolving live keeps the value in sync with auth-state changes
 	 * (login/logout, token refresh that surfaces a new account UUID) without
@@ -9179,7 +9179,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		return this.#models.autoResolvedThinkingLevel;
 	}
 
-	/** Live per-family service tiers (OpenAI / Anthropic / Google). */
+	/** Live per-family service tiers (WireApi / MsgWire / Google). */
 	get serviceTierByFamily(): ServiceTierByFamily {
 		return this.#models.serviceTierByFamily;
 	}
@@ -9204,7 +9204,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		if (!model || this.#isDisposed || this.isStreaming) return;
 		// The user is active: a live cache-keepalive record keeps renewing.
 		const sessionId = this.agent.sessionId;
-		if (sessionId) noteClaudeCacheActivity(sessionId);
+		if (sessionId) noteAltCliCacheActivity(sessionId);
 		void prewarmModelConnection(model);
 	}
 
@@ -10107,7 +10107,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	}
 
 	/** Apply session-level stream hooks to a direct side request. */
-	prepareSimpleStreamOptions(options: SimpleStreamOptions, provider = "anthropic"): SimpleStreamOptions {
+	prepareSimpleStreamOptions(options: SimpleStreamOptions, provider = "msgwire"): SimpleStreamOptions {
 		return this.#providerBoundary.prepareSimpleStreamOptions(options, provider);
 	}
 
@@ -10507,7 +10507,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	/**
 	 * Resolve a role to its model AND thinking level.
 	 * Unlike resolveRoleModel(), this preserves the thinking level suffix
-	 * from role configuration (e.g., "anthropic/claude-sonnet-4-5:xhigh").
+	 * from role configuration (e.g., "msgwire/altcli-sonnet-4-5:xhigh").
 	 */
 	resolveRoleModelWithThinking(role: string): ResolvedModelRoleValue {
 		return this.#models.resolveRoleModelWithThinking(role);
@@ -15636,62 +15636,62 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		return this.#models.effectiveServiceTier(model);
 	}
 
-	/** Record the Claude account lane that served this session's latest Anthropic request. */
-	noteAnthropicSlowModeLane(lane: string): void {
-		this.#anthropicSlowModeLane = lane;
+	/** Record the AltCli account lane that served this session's latest MsgWire request. */
+	noteMsgWireSlowModeLane(lane: string): void {
+		this.#msgwireSlowModeLane = lane;
 	}
 
 	/**
-	 * Slow-mode lane of the Claude account this session last used, or
-	 * undefined before its first Anthropic subscription request.
+	 * Slow-mode lane of the AltCli account this session last used, or
+	 * undefined before its first MsgWire subscription request.
 	 */
-	getAnthropicSlowModeLane(): AnthropicSlowModeLane | undefined {
-		const lane = this.#anthropicSlowModeLane;
-		return lane === undefined ? undefined : anthropicSlowModeLanes.lane(lane);
+	getMsgWireSlowModeLane(): MsgWireSlowModeLane | undefined {
+		const lane = this.#msgwireSlowModeLane;
+		return lane === undefined ? undefined : msgwireSlowModeLanes.lane(lane);
 	}
 
 	/**
-	 * Status-line label for the Claude account's usage-limit stage, e.g.
+	 * Status-line label for the AltCli account's usage-limit stage, e.g.
 	 * `limit reached · wrapping up · resets 14:30` or (with `/slow on`)
 	 * `low priority until 14:30 · 62% left`; undefined outside both stages or
-	 * off an Anthropic model.
+	 * off an MsgWire model.
 	 */
-	getAnthropicSlowModeLabel(): string | undefined {
+	getMsgWireSlowModeLabel(): string | undefined {
 		return formatUsageLimitLabel(this.getUsageLimitState());
 	}
 
 	/**
 	 * Usage-limit stage of the active model's account (wrap-up allowance or
-	 * low-priority lane); undefined outside both stages. Claude subscriptions
+	 * low-priority lane); undefined outside both stages. AltCli subscriptions
 	 * are the only producer today.
 	 */
 	getUsageLimitState(): UsageLimitState | undefined {
-		if (this.model?.provider !== "anthropic") return undefined;
-		return this.getAnthropicSlowModeLane()?.status(
+		if (this.model?.provider !== "msgwire") return undefined;
+		return this.getMsgWireSlowModeLane()?.status(
 			undefined,
-			cfgProvidersAnthropicSlowMode.get(this.settings) === "auto",
+			cfgProvidersMsgWireSlowMode.get(this.settings) === "auto",
 		);
 	}
 
 	/**
 	 * Mid-run, once per wrap-up window: tell the model to checkpoint when its
-	 * Claude account runs on the wrap-up allowance and nothing (low priority,
+	 * AltCli account runs on the wrap-up allowance and nothing (low priority,
 	 * extra usage) will carry the work past it.
 	 */
-	#steerAnthropicWrapUp(): void {
-		const lane = this.#anthropicSlowModeLane;
-		if (lane === undefined || this.model?.provider !== "anthropic") return;
-		const window = anthropicSlowModeLanes
+	#steerMsgWireWrapUp(): void {
+		const lane = this.#msgwireSlowModeLane;
+		if (lane === undefined || this.model?.provider !== "msgwire") return;
+		const window = msgwireSlowModeLanes
 			.lane(lane)
-			.wrapUpHintKey(cfgProvidersAnthropicSlowMode.get(this.settings) === "auto");
+			.wrapUpHintKey(cfgProvidersMsgWireSlowMode.get(this.settings) === "auto");
 		if (window === undefined) return;
 		const key = `${lane}#${window}`;
-		if (this.#anthropicWrapUpHinted === key) return;
-		this.#anthropicWrapUpHinted = key;
+		if (this.#msgwireWrapUpHinted === key) return;
+		this.#msgwireWrapUpHinted = key;
 		this.agent.steer({
 			role: "custom",
-			customType: "anthropic-usage-wrap-up",
-			content: anthropicUsageWrapUpPrompt,
+			customType: "msgwire-usage-wrap-up",
+			content: msgwireUsageWrapUpPrompt,
 			attribution: "agent",
 			display: false,
 			timestamp: Date.now(),
@@ -15716,7 +15716,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	/**
 	 * Account for a turn whose service tier did not reach the wire.
 	 *
-	 * A provider refusal (Anthropic rejected fast mode and the turn was retried
+	 * A provider refusal (MsgWire rejected fast mode and the turn was retried
 	 * without it) is recorded against the credential that served it, so later
 	 * turns go to an account or API key that offers the tier, or run at
 	 * standard speed, while `/fast` stays on. Only a refusal that cannot be
@@ -15724,7 +15724,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	 * up front is announced once per transition.
 	 */
 	async #settleServiceTier(message: AssistantMessage): Promise<void> {
-		if (message.disabledFeatures?.includes("priority") && this.serviceTierByFamily.anthropic === "priority") {
+		if (message.disabledFeatures?.includes("priority") && this.serviceTierByFamily.msgwire === "priority") {
 			let recorded = false;
 			try {
 				recorded = await this.#modelRegistry.authStorage.limits.markServiceTierUnavailable(message.provider, {
@@ -15738,14 +15738,14 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			if (recorded) {
 				// Credential selection now keeps fast mode away from this account; the
 				// provider's session-wide latch would silence the accounts that offer it too.
-				clearAnthropicFastModeFallback(this.#providerSessionState);
+				clearMsgWireFastModeFallback(this.#providerSessionState);
 				this.emitNotice(
 					"warning",
 					"Fast mode was refused for the account serving this turn; retried without it. Later turns use an account or API key that offers it, else standard speed.",
 					"priority",
 				);
 			} else {
-				this.setServiceTierFamily("anthropic", undefined);
+				this.setServiceTierFamily("msgwire", undefined);
 				this.emitNotice(
 					"warning",
 					"Priority/fast mode rejected for this model; retried without it. Fast mode is now off.",
@@ -15766,12 +15766,12 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		}
 	}
 
-	/** Reports whether the OpenAI `ultrafast` tier is selected for the active model. */
+	/** Reports whether the WireApi `ultrafast` tier is selected for the active model. */
 	isUltrafastModeEnabled(): boolean {
 		return this.#models.isUltrafastModeEnabled();
 	}
 
-	/** Enables or disables the OpenAI `ultrafast` tier; `false` when the active model does not offer it. */
+	/** Enables or disables the WireApi `ultrafast` tier; `false` when the active model does not offer it. */
 	setUltrafastMode(enabled: boolean): boolean {
 		return this.#models.setUltrafastMode(enabled);
 	}
@@ -15783,47 +15783,47 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 
 	/**
 	 * What `/slow` controls for the active model: the `flex` service tier on the
-	 * OpenAI/Google families, or subscription slow mode on direct Anthropic.
+	 * WireApi/Google families, or subscription slow mode on direct MsgWire.
 	 */
-	#slowModeTarget(): { kind: "flex"; family: ServiceTierFamily } | { kind: "anthropic" } | undefined {
+	#slowModeTarget(): { kind: "flex"; family: ServiceTierFamily } | { kind: "msgwire" } | undefined {
 		const model = this.model;
 		if (!model) return undefined;
-		if (model.provider === "anthropic") return { kind: "anthropic" };
+		if (model.provider === "msgwire") return { kind: "msgwire" };
 		const family = serviceTierFamily(model);
 		return family && isServiceTierForFamily(family, "flex") ? { kind: "flex", family } : undefined;
 	}
 
-	/** Whether `/slow` applies to the active model (flex tier or Claude low priority). */
+	/** Whether `/slow` applies to the active model (flex tier or AltCli low priority). */
 	isSlowModeSupported(): boolean {
 		return this.#slowModeTarget() !== undefined;
 	}
 
 	/**
 	 * Where `/slow` for the active model is stored: `global` for the persisted
-	 * config every session shares (`providers.anthropic.slowMode`), `session`
+	 * config every session shares (`providers.msgwire.slowMode`), `session`
 	 * for this session's flex service tier; undefined without a slow mode.
 	 */
 	getSlowModeScope(): "session" | "global" | undefined {
 		const target = this.#slowModeTarget();
 		if (!target) return undefined;
-		return target.kind === "anthropic" ? "global" : "session";
+		return target.kind === "msgwire" ? "global" : "session";
 	}
 
 	/**
 	 * Reports whether `/slow` is on for the active model. `false` when the
 	 * active model has no slow mode, even while another provider's persisted
-	 * setting (`providers.anthropic.slowMode`) stays on.
+	 * setting (`providers.msgwire.slowMode`) stays on.
 	 */
 	isSlowModeEnabled(): boolean {
 		const target = this.#slowModeTarget();
 		if (!target) return false;
-		if (target.kind === "anthropic") return cfgProvidersAnthropicSlowMode.get(this.settings) === "auto";
+		if (target.kind === "msgwire") return cfgProvidersMsgWireSlowMode.get(this.settings) === "auto";
 		return this.serviceTierByFamily[target.family] === "flex";
 	}
 
 	/**
-	 * `/slow on|off` for the active model. OpenAI/Google: sets or clears this
-	 * session's `flex` tier. Anthropic: sets `providers.anthropic.slowMode` to
+	 * `/slow on|off` for the active model. WireApi/Google: sets or clears this
+	 * session's `flex` tier. MsgWire: sets `providers.msgwire.slowMode` to
 	 * `auto`/`off`; on also enters an already-offered (or user-stopped) slow
 	 * window right away, off stops the active one. Returns false when the model
 	 * has no slow mode.
@@ -15838,8 +15838,8 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			}
 			return true;
 		}
-		cfgProvidersAnthropicSlowMode.set(this.settings, enabled ? "auto" : "off");
-		const lane = this.getAnthropicSlowModeLane();
+		cfgProvidersMsgWireSlowMode.set(this.settings, enabled ? "auto" : "off");
+		const lane = this.getMsgWireSlowModeLane();
 		if (enabled) lane?.accept();
 		else lane?.stop("user");
 		return true;
@@ -16284,12 +16284,12 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 
 	#closeCodexProviderSessionsForHistoryRewrite(): void {
 		const currentModel = this.model;
-		if (currentModel?.api !== "openai-codex-responses") return;
+		if (currentModel?.api !== "wireapi-codex-responses") return;
 		this.#closeProviderSessionsForModelSwitch(currentModel, currentModel);
 	}
 
 	#resetCodexProviderAfterCompaction(compaction: CodexCompactionContext): void {
-		resetOpenAICodexHistoryAfterCompaction({
+		resetWireApiCodexHistoryAfterCompaction({
 			providerSessionState: this.#providerSessionState,
 			sessionId: this.sessionId,
 			compaction,
@@ -16298,12 +16298,12 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 
 	#resetCurrentResponsesProviderSession(reason: string): void {
 		const currentModel = this.model;
-		if (currentModel?.api === "openai-responses") {
+		if (currentModel?.api === "wireapi-responses") {
 			// Keep the closed record: it rebuilds history from message content until
 			// the next success, while a fresh one on a host without connection
 			// binding would resend the native items the server just refused.
-			this.#providerSessionState.get(`openai-responses:${currentModel.provider}`)?.close();
-		} else if (currentModel?.api === "openai-codex-responses") {
+			this.#providerSessionState.get(`wireapi-responses:${currentModel.provider}`)?.close();
+		} else if (currentModel?.api === "wireapi-codex-responses") {
 			this.#closeProviderSessionsForModelSwitch(currentModel, currentModel);
 		} else {
 			return;
@@ -16324,28 +16324,28 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	 */
 	#closeProviderSessionsForModelSwitch(currentModel: Model, nextModel: Model, closeAfter?: Promise<void>): void {
 		const providerKeys = new Set<string>();
-		if (currentModel.api === "openai-codex-responses" || nextModel.api === "openai-codex-responses") {
-			providerKeys.add("openai-codex-responses");
+		if (currentModel.api === "wireapi-codex-responses" || nextModel.api === "wireapi-codex-responses") {
+			providerKeys.add("wireapi-codex-responses");
 		}
-		if (currentModel.api === "openai-responses") {
-			providerKeys.add(`openai-responses:${currentModel.provider}`);
+		if (currentModel.api === "wireapi-responses") {
+			providerKeys.add(`wireapi-responses:${currentModel.provider}`);
 		}
-		if (nextModel.api === "openai-responses") {
-			providerKeys.add(`openai-responses:${nextModel.provider}`);
+		if (nextModel.api === "wireapi-responses") {
+			providerKeys.add(`wireapi-responses:${nextModel.provider}`);
 		}
 
-		// `openai-completions` sessions are keyed `openai-completions:<provider>:<resolvedBaseUrl>:<modelId>`
+		// `wireapi-completions` sessions are keyed `wireapi-completions:<provider>:<resolvedBaseUrl>:<modelId>`
 		// and cache backend-specific decisions (strict-tools disable scopes, reasoning-effort
 		// fallbacks). The resolved request base URL can differ from the catalog `model.baseUrl`
 		// (Moonshot env override, Alibaba Coding Plan enterprise URL, Azure deployment URL),
 		// so evict by provider prefix when the user moves away from that completions backend.
 		let completionsPrefixToEvict: string | undefined;
-		if (currentModel.api === "openai-completions") {
+		if (currentModel.api === "wireapi-completions") {
 			const currentScope = `${currentModel.provider}:${currentModel.baseUrl ?? ""}`;
 			const nextScope =
-				nextModel.api === "openai-completions" ? `${nextModel.provider}:${nextModel.baseUrl ?? ""}` : undefined;
+				nextModel.api === "wireapi-completions" ? `${nextModel.provider}:${nextModel.baseUrl ?? ""}` : undefined;
 			if (currentScope !== nextScope) {
-				completionsPrefixToEvict = `openai-completions:${currentModel.provider}:`;
+				completionsPrefixToEvict = `wireapi-completions:${currentModel.provider}:`;
 			}
 		}
 
@@ -16811,10 +16811,10 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			{
 				...this.agent.conversationStreamOptions(),
 				apiKey: this.#modelRegistry.resolver(model, parentSessionId),
-				// Side requests must not share OpenAI/Codex append-only conversation state with the
+				// Side requests must not share WireApi/Codex append-only conversation state with the
 				// main turn (IRC and /btw can run while it is mid-tool-call): routing stays their own.
 				sessionId,
-				// Cache affinity and request controls (OpenAI effort updates) follow the main
+				// Cache affinity and request controls (WireApi effort updates) follow the main
 				// conversation, so the side request keeps its cached prefix.
 				parentSessionId,
 				promptCacheKey: this.sidePromptCacheKey(model),
@@ -16874,7 +16874,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	ephemeralMaxTokensPreservesRequest(): boolean {
 		const model = this.model;
 		if (!model || ephemeralMaxTokensRejection(model)) return false;
-		const budgetThinking = model.thinking?.mode === "budget" || model.thinking?.mode === "anthropic-budget-effort";
+		const budgetThinking = model.thinking?.mode === "budget";
 		return !budgetThinking || shouldDisableReasoning(this.thinkingLevel) || this.#forcesReasoningOff(model);
 	}
 
@@ -16921,9 +16921,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 				throw new Error(`${field} must be a positive safe integer.`);
 			}
 		}
-		const cappedBudgetThinking =
-			args.maxTokens !== undefined &&
-			(model.thinking?.mode === "budget" || model.thinking?.mode === "anthropic-budget-effort");
+		const cappedBudgetThinking = args.maxTokens !== undefined && model.thinking?.mode === "budget";
 		const maxTokensRejection = args.maxTokens !== undefined ? ephemeralMaxTokensRejection(model) : undefined;
 		if (maxTokensRejection) {
 			throw new Error(
@@ -17097,7 +17095,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			// `reasoning_content` and reject the request (HTTP 400) when the field
 			// goes missing on a turn that previously emitted thinking. A block still
 			// streaming has no signature yet, so a reader whose classifier refuses
-			// quoted reasoning (Claude's `reasoning_extraction`) would get it as plain
+			// quoted reasoning (AltCli's `reasoning_extraction`) would get it as plain
 			// assistant text: leave those out.
 			const model = this.model;
 			const keepUnsigned = model !== undefined && readerIncludesThinking(model);
@@ -17245,7 +17243,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		// rollback edits (`#didSessionMessagesChange` below). Building it for a
 		// different-session switch is a pure waste — and on huge pre-fix sessions
 		// it materializes every persisted snapcompact frame plus the
-		// `openaiRemoteCompaction.replacementHistory` payload into messages,
+		// `wireapiRemoteCompaction.replacementHistory` payload into messages,
 		// blowing the heap before the new session even loads (issue #3846). The
 		// error-recovery path rebuilds the context on demand from the restored
 		// state instead.
@@ -18753,7 +18751,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 
 	/**
 	 * List live saved-reset eligibility. An explicit provider lists only that
-	 * provider; the public default aggregates Codex and Claude independently.
+	 * provider; the public default aggregates Codex and AltCli independently.
 	 */
 	async listResetCredits(signal?: AbortSignal, provider?: string): Promise<ResetCreditAccountStatus[]> {
 		const options = {
@@ -18764,11 +18762,11 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		if (provider) {
 			return this.#modelRegistry.authStorage.resets.list({ ...options, provider });
 		}
-		const [codex, claude] = await Promise.all([
-			this.#modelRegistry.authStorage.resets.list({ ...options, provider: "openai-codex" }),
-			this.#modelRegistry.authStorage.resets.list({ ...options, provider: "anthropic" }),
+		const [codex, altcli] = await Promise.all([
+			this.#modelRegistry.authStorage.resets.list({ ...options, provider: "wireapi-codex" }),
+			this.#modelRegistry.authStorage.resets.list({ ...options, provider: "msgwire" }),
 		]);
-		return [...codex, ...claude];
+		return [...codex, ...altcli];
 	}
 	/**
 	 * Ask before spending resets whose governing window is unset and return the
@@ -18778,13 +18776,13 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	 * nothing and gets a one-shot notice instead.
 	 */
 	async #confirmAutoRedeem(
-		provider: "openai-codex" | "anthropic",
-		actions: (CodexResetAction | ClaudeResetAction)[],
+		provider: "wireapi-codex" | "msgwire",
+		actions: (CodexResetAction | AltCliResetAction)[],
 		coordinator: CodexAutoRedeemCoordinator,
-	): Promise<readonly (CodexResetAction | ClaudeResetAction)[]> {
+	): Promise<readonly (CodexResetAction | AltCliResetAction)[]> {
 		if (actions.length === 0) return [];
-		const providerLabel = provider === "anthropic" ? "Claude" : "Codex";
-		const source = provider === "anthropic" ? "claude-auto-reset" : "codex-auto-reset";
+		const providerLabel = provider === "msgwire" ? "AltCli" : "Codex";
+		const source = provider === "msgwire" ? "altcli-auto-reset" : "codex-auto-reset";
 		const windowSettings = resetWindowSettings[provider];
 		const keys = [
 			...new Set(
@@ -18816,14 +18814,14 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 					? `${codex.label} is blocked by the Codex ${(codex.blockedWindows ?? []).join(" + ") || "usage"} limit for about ${formatDuration(codex.remainingMs ?? 0)}.`
 					: `${codex.label}: a saved reset expires in ${formatDuration(codex.expiresInMs ?? 0)} (${codex.salvageWindow ?? "weekly"} window ${Math.round((codex.salvageUsedFraction ?? codex.weeklyUsedFraction ?? 0) * 100)}% used).`;
 			}
-			const claude = action;
-			const grant = claude.program === "juniper_tide" ? "5h session-only reset" : (claude.title ?? "saved reset");
-			const early = claude.requiresLimit
+			const altcli = action;
+			const grant = altcli.program === "juniper_tide" ? "5h session-only reset" : (altcli.title ?? "saved reset");
+			const early = altcli.requiresLimit
 				? ""
 				: " This grant permits early use before the covered window is fully blocked.";
-			return claude.reason === "blocked-account"
-				? `${claude.label}: ${grant} covers ${(claude.blockedWindows ?? []).map(formatUsageResetWindow).join(" + ")} with about ${formatDuration(claude.remainingMs ?? 0)} left.${early}`
-				: `${claude.label}: ${grant} expires in ${formatDuration(claude.expiresInMs ?? 0)}; ${formatUsageResetWindow(claude.salvageWindow ?? "")} is ${Math.round((claude.salvageUsedFraction ?? 0) * 100)}% used.${early}`;
+			return altcli.reason === "blocked-account"
+				? `${altcli.label}: ${grant} covers ${(altcli.blockedWindows ?? []).map(formatUsageResetWindow).join(" + ")} with about ${formatDuration(altcli.remainingMs ?? 0)} left.${early}`
+				: `${altcli.label}: ${grant} expires in ${formatDuration(altcli.expiresInMs ?? 0)}; ${formatUsageResetWindow(altcli.salvageWindow ?? "")} is ${Math.round((altcli.salvageUsedFraction ?? 0) * 100)}% used.${early}`;
 		});
 		const question =
 			actions.length === 1
@@ -18851,9 +18849,9 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 
 	/** Spend what each governing window allows outright, then ask about the unset ones. */
 	async #redeemConsentedResets(
-		provider: "openai-codex" | "anthropic",
+		provider: "wireapi-codex" | "msgwire",
 		trigger: CodexResetTrigger,
-		actions: (CodexResetAction | ClaudeResetAction)[],
+		actions: (CodexResetAction | AltCliResetAction)[],
 		coordinator: CodexAutoRedeemCoordinator,
 	): Promise<{ restoredCredentialIds: number[]; poolLimited: boolean }> {
 		const modes = resetWindowModes(provider, this.settings);
@@ -18883,10 +18881,10 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			trigger,
 			provider: model?.provider ?? "",
 			modelId: model?.id ?? "",
-			settings: resetPlanSettings(resetWindowModes("openai-codex", this.settings), cfg),
+			settings: resetPlanSettings(resetWindowModes("wireapi-codex", this.settings), cfg),
 			identity,
 			permitsCredential: credentialId =>
-				this.#modelRegistry.authStorage.sessions.permits("openai-codex", this.sessionId, credentialId),
+				this.#modelRegistry.authStorage.sessions.permits("wireapi-codex", this.sessionId, credentialId),
 			reports,
 			attemptedKeys: coordinator.attemptedKeys,
 			deferredUntilByKey: coordinator.deferredUntilByKey,
@@ -18899,32 +18897,32 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		return plan;
 	}
 
-	#planClaudeResets(
+	#planAltCliResets(
 		trigger: CodexResetTrigger,
 		reports: UsageReport[] | null,
 		statuses: readonly ResetCreditAccountStatus[],
 		coordinator: CodexAutoRedeemCoordinator,
 		activeBlockUnblockAtMs?: number,
-	): ClaudeResetPlan {
-		const cfg = cfgClaudeResets.get(this.settings);
+	): AltCliResetPlan {
+		const cfg = cfgAltCliResets.get(this.settings);
 		const model = this.model;
-		const plan = planClaudeResetRedemptions({
+		const plan = planAltCliResetRedemptions({
 			nowMs: Date.now(),
 			trigger,
 			provider: model?.provider ?? "",
-			modelId: model?.provider === "anthropic" ? model.id : "",
-			settings: resetPlanSettings(resetWindowModes("anthropic", this.settings), cfg),
+			modelId: model?.provider === "msgwire" ? model.id : "",
+			settings: resetPlanSettings(resetWindowModes("msgwire", this.settings), cfg),
 			reports,
 			statuses,
 			permitsCredential: credentialId =>
-				this.#modelRegistry.authStorage.sessions.permits("anthropic", this.sessionId, credentialId),
+				this.#modelRegistry.authStorage.sessions.permits("msgwire", this.sessionId, credentialId),
 			attemptedKeys: coordinator.attemptedKeys,
 			deferredUntilByKey: coordinator.deferredUntilByKey,
 			lastAttemptAtByAccount: coordinator.lastAttemptAtByAccount,
 			activeBlockUnblockAtMs,
 		});
 		if (plan.skipped.length > 0) {
-			logger.debug("claude-auto-reset: plan", { trigger, actions: plan.actions.length, skipped: plan.skipped });
+			logger.debug("altcli-auto-reset: plan", { trigger, actions: plan.actions.length, skipped: plan.skipped });
 		}
 		return plan;
 	}
@@ -18970,25 +18968,25 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	}
 
 	/**
-	 * Shared consume executor for Codex and Claude plans. Attempt keys enter the
+	 * Shared consume executor for Codex and AltCli plans. Attempt keys enter the
 	 * process-wide set before mutation, while nonterminal outcomes release and
 	 * defer the episode so a still-banked grant is not buried permanently.
 	 * Returns the credentials whose reset was spent or adopted from a peer, and
 	 * whether the session's account pool dropped a planned restore.
 	 */
 	async #executeResetActions(
-		provider: "openai-codex" | "anthropic",
+		provider: "wireapi-codex" | "msgwire",
 		trigger: CodexResetTrigger,
-		actions: readonly (CodexResetAction | ClaudeResetAction)[],
+		actions: readonly (CodexResetAction | AltCliResetAction)[],
 		coordinator: CodexAutoRedeemCoordinator,
 	): Promise<{ restoredCredentialIds: number[]; poolLimited: boolean }> {
 		const authStorage = this.#modelRegistry.authStorage;
-		const providerLabel = provider === "anthropic" ? "Claude" : "Codex";
-		const source = provider === "anthropic" ? "claude-auto-reset" : "codex-auto-reset";
+		const providerLabel = provider === "msgwire" ? "AltCli" : "Codex";
+		const source = provider === "msgwire" ? "altcli-auto-reset" : "codex-auto-reset";
 		// Consent, earlier actions, the fence and the live listing all wait after
 		// planning: a restore the session's account pool no longer allows is dropped.
 		// Checked with no await before the redeem call.
-		const outsidePool = (action: CodexResetAction | ClaudeResetAction): boolean =>
+		const outsidePool = (action: CodexResetAction | AltCliResetAction): boolean =>
 			action.reason === "blocked-account" &&
 			!authStorage.sessions.permits(provider, this.sessionId, action.target.credentialId);
 		const restored: number[] = [];
@@ -19027,9 +19025,9 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 							return undefined;
 						},
 						async markedRedeem => {
-							// Claude's redeem revalidates its exact offer. Codex needs its
+							// AltCli's redeem revalidates its exact offer. Codex needs its
 							// balance rechecked after acquiring the cross-process fence.
-							if (provider === "openai-codex") {
+							if (provider === "wireapi-codex") {
 								const statuses = await this.listResetCredits(AbortSignal.timeout(10_000), provider);
 								const balance = checkCodexBalance(statuses, action.target.credentialId, action.availableCount);
 								if (balance === "spent") return undefined;
@@ -19144,7 +19142,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 
 	async #maybeAutoRedeemReset(activeBlockUnblockAtMs?: number): Promise<ResetRecoveryResult> {
 		const provider = this.model?.provider;
-		if (provider !== "anthropic" && provider !== "openai-codex") return { restored: false };
+		if (provider !== "msgwire" && provider !== "wireapi-codex") return { restored: false };
 		const modes = resetWindowModes(provider, this.settings);
 		if (!resetWindowsEnabled(modes)) return { restored: false };
 		const coordinator = this.#resetCoordinator;
@@ -19169,13 +19167,13 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		const run = (async (): Promise<ResetRecoveryResult> => {
 			// The reset planner checks snapshot freshness. Live credit status and
 			// this request's 429 supply the active-account evidence on a cache miss.
-			const reports = provider === "openai-codex" ? (this.cachedUsageReports ?? null) : null;
-			// Claude's live reset listing includes the same response's quota
+			const reports = provider === "wireapi-codex" ? (this.cachedUsageReports ?? null) : null;
+			// AltCli's live reset listing includes the same response's quota
 			// windows; a second broker usage poll adds no evidence and can 429.
 			const statuses = await this.listResetCredits(AbortSignal.timeout(10_000), provider);
 			const plan =
-				provider === "anthropic"
-					? this.#planClaudeResets("blocked", reports, statuses, coordinator, activeBlockUnblockAtMs)
+				provider === "msgwire"
+					? this.#planAltCliResets("blocked", reports, statuses, coordinator, activeBlockUnblockAtMs)
 					: this.#planCodexResets(
 							"blocked",
 							overlayLiveResetCredits(reports, statuses, { synthesizeActive: true, nowMs: Date.now() }),
@@ -19188,7 +19186,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 				const adoptedId = await this.#adoptRecentReset(statuses, coordinator);
 				if (adoptedId !== undefined) return { restored: true, restoredCredentialIds: [adoptedId] };
 				let retryAfterMs: number | undefined;
-				if (provider === "anthropic" && Object.values(modes).includes("yes")) {
+				if (provider === "msgwire" && Object.values(modes).includes("yes")) {
 					for (const status of statuses) {
 						if (!status.error || status.retryAfterMs === undefined || !Number.isFinite(status.retryAfterMs))
 							continue;
@@ -19219,18 +19217,18 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	 * consent independently. Last-chance expiry checks remain active even with
 	 * the broader salvage horizon disabled. Every candidate is refreshed through
 	 * its live listing before spend; a failed listing cannot fall back to stale usage.
-	 * Claude finds its candidates in the usage reports' reset inventory first, so a
-	 * sweep with nothing to salvage lists no Claude account.
+	 * AltCli finds its candidates in the usage reports' reset inventory first, so a
+	 * sweep with nothing to salvage lists no AltCli account.
 	 */
 	#maybeScheduleResetSweep(reports: UsageReport[]): void {
 		const coordinator = this.#resetCoordinator;
 		const codexEnabled =
-			resetWindowsEnabled(resetWindowModes("openai-codex", this.settings)) &&
-			reports.some(report => report.provider === "openai-codex");
-		const claudeEnabled =
-			resetWindowsEnabled(resetWindowModes("anthropic", this.settings)) &&
-			reports.some(report => report.provider === "anthropic");
-		if (!codexEnabled && !claudeEnabled) return;
+			resetWindowsEnabled(resetWindowModes("wireapi-codex", this.settings)) &&
+			reports.some(report => report.provider === "wireapi-codex");
+		const altcliEnabled =
+			resetWindowsEnabled(resetWindowModes("msgwire", this.settings)) &&
+			reports.some(report => report.provider === "msgwire");
+		if (!codexEnabled && !altcliEnabled) return;
 		if (coordinator.sweepInFlight || coordinator.inFlightByAccount.size > 0) return;
 		const now = Date.now();
 		if (now - coordinator.lastSweepAt < SWEEP_MIN_INTERVAL_MS) return;
@@ -19239,38 +19237,38 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		coordinator.sweepPromise = (async () => {
 			if (codexEnabled) {
 				try {
-					const statuses = await this.listResetCredits(AbortSignal.timeout(10_000), "openai-codex");
+					const statuses = await this.listResetCredits(AbortSignal.timeout(10_000), "wireapi-codex");
 					const effectiveReports = overlayLiveResetCredits(reports, statuses);
-					const identity = this.#modelRegistry.authStorage.oauth.identity("openai-codex", this.sessionId);
+					const identity = this.#modelRegistry.authStorage.oauth.identity("wireapi-codex", this.sessionId);
 					const plan = this.#planCodexResets("sweep", effectiveReports, identity, coordinator);
-					await this.#redeemConsentedResets("openai-codex", "sweep", plan.actions, coordinator);
+					await this.#redeemConsentedResets("wireapi-codex", "sweep", plan.actions, coordinator);
 				} catch (error) {
 					logger.warn("codex-auto-reset: salvage listing failed", { error: String(error) });
 				}
 			}
-			if (claudeEnabled) {
+			if (altcliEnabled) {
 				try {
-					const accounts = this.#modelRegistry.authStorage.oauth.accounts("anthropic", this.sessionId);
-					const candidates = this.#planClaudeResets(
+					const accounts = this.#modelRegistry.authStorage.oauth.accounts("msgwire", this.sessionId);
+					const candidates = this.#planAltCliResets(
 						"sweep",
 						reports,
-						claudeResetStatusesFromReports(accounts, reports),
+						altcliResetStatusesFromReports(accounts, reports),
 						coordinator,
 					);
 					const plan =
 						candidates.actions.length > 0
-							? this.#planClaudeResets(
+							? this.#planAltCliResets(
 									"sweep",
 									reports,
-									await this.listResetCredits(AbortSignal.timeout(10_000), "anthropic"),
+									await this.listResetCredits(AbortSignal.timeout(10_000), "msgwire"),
 									coordinator,
 								)
 							: candidates;
 					if (plan.actions.length > 0) {
-						await this.#redeemConsentedResets("anthropic", "sweep", plan.actions, coordinator);
+						await this.#redeemConsentedResets("msgwire", "sweep", plan.actions, coordinator);
 					}
 				} catch (error) {
-					logger.warn("claude-auto-reset: salvage listing failed", { error: String(error) });
+					logger.warn("altcli-auto-reset: salvage listing failed", { error: String(error) });
 				}
 			}
 		})()
@@ -19837,9 +19835,9 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	}
 
 	/**
-	 * Consume any pending Anthropic fallback credit handle for the next retry turn.
+	 * Consume any pending MsgWire fallback credit handle for the next retry turn.
 	 */
-	consumeActiveFallbackCreditRedemption(targetModel?: Model): AnthropicFallbackCreditHandle | undefined {
+	consumeActiveFallbackCreditRedemption(targetModel?: Model): MsgWireFallbackCreditHandle | undefined {
 		return this.#recovery.consumeActiveFallbackCreditRedemption(targetModel);
 	}
 

@@ -21,7 +21,7 @@ import { isAlternateFormReadSelector, splitReadSelector } from "./utils";
 export interface CacheLookbackConfig {
 	/**
 	 * Prompt-cache lookback of the model the next request goes to, in block
-	 * positions (catalog `prompt-cache-lookback`; Anthropic: 20). When set,
+	 * positions (catalog `prompt-cache-lookback`; MsgWire: 20). When set,
 	 * warm-cache pruning also leaves a result whose rewrite would put the next
 	 * request's cache lookup out of reach, whatever its token suffix (see
 	 * `cacheLookbackFloor`). Undefined = no lookback bound.
@@ -164,7 +164,7 @@ export interface SupersedePruneConfig extends CacheLookbackConfig {
 	/**
 	 * Prune all candidates when the last message is at least this old: the
 	 * provider prompt cache is then cold, so re-writing it is free. MUST exceed
-	 * the cache retention (Anthropic "long" = 1h) or a still-warm prefix is busted
+	 * the cache retention (MsgWire "long" = 1h) or a still-warm prefix is busted
 	 * by the flush. Default 30 min — callers on long retention override it.
 	 */
 	idleFlushMs?: number;
@@ -188,7 +188,7 @@ const DEFAULT_IDLE_FLUSH_MS = 30 * 60_000;
  * Positions kept free for the next request's own input (prompt, date/cwd
  * reminder, attachments) and for request projections the count below does not
  * model (orphan-result notes, replayed compaction file metadata, tool-change
- * controls): with Anthropic's 20, stored history gets at most 13.
+ * controls): with MsgWire's 20, stored history gets at most 13.
  */
 const RESERVED_LOOKBACK_POSITIONS = 6;
 
@@ -211,7 +211,7 @@ type LookbackBlock = "tool_use" | "tool_result" | undefined;
  * fit in the lookback window; otherwise the lookup falls back to that
  * checkpoint and the whole conversation since is re-written, not the small
  * suffix the token limits budget for. Each entry is projected through
- * `convertToLlm` and counted the way the Anthropic request converter emits it.
+ * `convertToLlm` and counted the way the MsgWire request converter emits it.
  */
 function cacheLookbackFloor(
 	entries: readonly SessionEntry[],
@@ -237,7 +237,7 @@ function cacheLookbackFloor(
 			if (llm.role === "toolResult") {
 				if (later !== "tool_result") runHoistsImages = false;
 				add("tool_result");
-				// Anthropic rejects images in error results, so the converter moves
+				// MsgWire rejects images in error results, so the converter moves
 				// them after the result run behind one explanatory text block.
 				let images = 0;
 				if (llm.isError) {

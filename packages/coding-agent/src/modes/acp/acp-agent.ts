@@ -152,7 +152,7 @@ const THINKING_OFF = "off";
 const SESSION_PAGE_SIZE = 50;
 const SPEECH_MODELS_LIST_METHOD = "speech.models.list";
 /**
- * `_session/steering` — the steering extension method from claude-agent-acp /
+ * `_session/steering` — the steering extension method from altcli-agent-acp /
  * codex-acp (spec proposal: ACP `session/inject`,
  * agentclientprotocol/agent-client-protocol#1261, still open). Advertised via
  * top-level `_meta.steering.supported` in the `initialize` response; params
@@ -1122,7 +1122,7 @@ export class AcpAgent implements Agent {
 				},
 			},
 			// Top-level `_meta` (sibling of `agentCapabilities`) is where
-			// claude-agent-acp and codex-acp advertise steering; clients such as
+			// altcli-agent-acp and codex-acp advertise steering; clients such as
 			// agent-shell gate `_session/steering` on it.
 			_meta: {
 				steering: { supported: true },
@@ -1849,7 +1849,7 @@ export class AcpAgent implements Agent {
 
 	/**
 	 * `_session/steering` — the steering extension method implemented by
-	 * claude-agent-acp and codex-acp (spec proposal: ACP `session/inject`,
+	 * altcli-agent-acp and codex-acp (spec proposal: ACP `session/inject`,
 	 * agentclientprotocol/agent-client-protocol#1261). Admission goes through
 	 * `AgentSession.joinActiveTurn()`, which atomically classifies the target
 	 * run and enqueues onto its native steering/follow-up queue:
@@ -1866,10 +1866,10 @@ export class AcpAgent implements Agent {
 	 *   always `promptRequired`, so the host submits the content through
 	 *   `session/prompt` and keeps owning the turn.
 	 *
-	 * omp deliberately never returns `startedNewTurn` (claude-agent-acp's
+	 * omp deliberately never returns `startedNewTurn` (altcli-agent-acp's
 	 * behavior without the `idleBehavior` opt-in) because a detached turn has
 	 * no `session/prompt` response to carry a failed start, so a rejection
-	 * would be invisible to the client (claude-agent-acp#903). `queue` is
+	 * would be invisible to the client (altcli-agent-acp#903). `queue` is
 	 * `followUp` when the request opts into the omp-specific
 	 * `_meta.steering.queue: "followUp"` routing.
 	 */

@@ -14,12 +14,12 @@
 
 import type { Api, FetchImpl, Model, SimpleStreamOptions, StreamOptions } from "../types";
 import type { OAuthRefreshReason } from "../auth/types";
-import type { SignOutHook } from "./hooks/types";
+export type SignOutHook = (provider: string) => Promise<void> | void;
 import type { OAuthController, OAuthCredentials } from "./oauth/types";
 
 /**
  * API-key environment fallback: either a single env var name (e.g.
- * `"OPENAI_API_KEY"`) or a resolver that inspects several env vars / probes
+ * `"WIREAPI_API_KEY"`) or a resolver that inspects several env vars / probes
  * the host (Vertex ADC, Bedrock credential chains, …).
  */
 export type KeyResolver = string | (() => string | undefined);
@@ -96,7 +96,7 @@ export interface ProviderDefinition {
 	readonly getApiKey?: (credentials: OAuthCredentials) => string;
 	/** Forget a removed login's secrets kept outside `agent.db` and revoke it upstream (`sign-out hook=`). */
 	readonly signOut?: SignOutHook;
-	/** Store OAuth credentials under a different provider id (e.g. `openai-codex-device` ⇒ `openai-codex`). */
+	/** Store OAuth credentials under a different provider id (e.g. `wireapi-codex-device` ⇒ `wireapi-codex`). */
 	readonly storeCredentialsAs?: string;
 	// --- coding-agent login UX ---
 	/** Auth-broker local callback-server port. Presence ⇒ entry in `CALLBACK_PORTS`. */

@@ -1,10 +1,10 @@
 import { STANDARD_EFFORTS } from "@oh-my-pi/pi-catalog/effort";
 import { isTransientErrnoCode, isUnexpectedSocketCloseMessage } from "@oh-my-pi/pi-utils/fetch-retry";
 import type { Api, AssistantMessage, Usage } from "../types";
-import { AwsCredentialsError } from "./aws";
+class AwsCredentialsError extends Error {}
 import {
-	AnthropicConnectionError,
-	AnthropicConnectionTimeoutError,
+	MsgWireConnectionError,
+	MsgWireConnectionTimeoutError,
 	ProviderHttpError,
 	STREAM_ENVELOPE_ERROR_PREFIX,
 } from "./classes";
@@ -39,12 +39,12 @@ export const Flag = {
 	Abort: 0x0800_0000,
 	/** Strict-tool rejection (400): grammar too large, schema too complex, or structured outputs unsupported by the model/endpoint. */
 	Grammar: 0x1000_0000,
-	/** Anthropic model/account does not support fast mode / the `speed` parameter. */
+	/** MsgWire model/account does not support fast mode / the `speed` parameter. */
 	FastModeUnsupported: 0x2000_0000,
 	/** OAuth refresh failed definitively — the stored grant is dead, re-login required. */
 	OAuthExpiry: 0x4000_0000,
 	/**
-	 * An Anthropic-compatible endpoint rejected the `cache_control` field with a
+	 * An MsgWire-compatible endpoint rejected the `cache_control` field with a
 	 * 400, so prompt-cache breakpoints must be dropped for it.
 	 *
 	 * Every bit from {@link Flag.Class} up is already taken, so this claims a low
@@ -99,17 +99,17 @@ const RETRIABLE_KINDS =
 	Flag.EmptyResponse;
 
 const CONTEXT_OVERFLOW_EVIDENCE_PATTERNS = [
-	/prompt is too long/i, // Anthropic
+	/prompt is too long/i, // MsgWire
 	/input is too long for requested model/i, // Amazon Bedrock
-	/exceeds the context window/i, // OpenAI (Completions & Responses API)
-	/input token count.*exceeds the maximum/i, // Google (Gemini)
+	/exceeds the context window/i, // WireApi (Completions & Responses API)
+	/input token count.*exceeds the maximum/i, // Google (AuxWire)
 	/maximum prompt length is \d+/i, // xAI (Grok)
 	/reduce the length of the messages/i, // Groq
 	/maximum context length is \d+ tokens/i, // OpenRouter (all backends)
 	/exceeds the available context size/i, // llama.cpp server
 	/\bprompt\s*\(\s*\d+\s+tokens\s*\)\s*\+\s*max\s+tokens\s*\(\s*\d+\s*\)\s+exceeds\s+the\s+context\s*\(\s*\d+\s*\)/i, // Strata server
 	/\bprompt\s*\(\s*\d+\s+tokens\s*\)\s+leaves\s+no\s+room\s+to\s+answer\s+in\s+the\s+context\s*\(\s*\d+\s*\)/i, // Strata server
-	/requested tokens?.*exceed.*context (window|length|size)/i, // llama.cpp / OpenAI-compatible local servers
+	/requested tokens?.*exceed.*context (window|length|size)/i, // llama.cpp / WireApi-compatible local servers
 	/context (window|length|size).*(exceeded|overflow|too small)/i, // Generic local server variants
 	/(prompt|input).*(too long|too large).*(context|n_ctx)/i, // llama.cpp phrasing variants
 	/requested tokens?.*(exceeds?|greater than).*(n_ctx|context)/i, // llama.cpp n_ctx variants
@@ -122,7 +122,7 @@ const CONTEXT_OVERFLOW_EVIDENCE_PATTERNS = [
 	/request_too_large[^\n]*\btokens?\b/i,
 	/\btokens?\b[^\n]*request_too_large/i,
 	/model_context_window_exceeded/i, // z.ai non-standard finish_reason surfaced as error text
-	/prompt filled the context window/i, // Ollama OpenAI-compatible empty length completion
+	/prompt filled the context window/i, // Ollama WireApi-compatible empty length completion
 	/exceeds the limit of \d+ tokens?\b/i,
 	/chat history exceeds the \d+-message limit/i, // Provider message-count cap
 ] as const;
@@ -177,7 +177,7 @@ const PAYLOAD_REJECTION_PATTERNS = [
 	/request_too_large/i,
 	/(?:payload|entity) too large/i,
 	/request exceeds the maximum (?:size|number of bytes)/i,
-	// Vertex AI's 30 MB request cap, a 400 also relayed by gateways routing there (OpenRouter's Muse and Claude):
+	// Vertex AI's 30 MB request cap, a 400 also relayed by gateways routing there (OpenRouter's Muse and AltCli):
 	// "The message size (30037042 bytes) exceeds 30.000MB limit."
 	/\bmessage size \(\d+ bytes\) exceeds [\d.]+\s*MB limit/i,
 ] as const;
@@ -190,7 +190,7 @@ function matchesPayloadRejectionText(text: string): boolean {
 }
 
 const TIMEOUT_PATTERN = /\b(?:operation\s+)?timed?\s*out\b|\btimeout\b|\bstream stall(?:ed|s|ing)?\b/i;
-const TRANSIENT_ENVELOPE_PATTERN = /anthropic stream envelope error:/i;
+const TRANSIENT_ENVELOPE_PATTERN = /msgwire stream envelope error:/i;
 const TRANSIENT_ENVELOPE_TRUNCATION_PATTERN = /before message_(?:start|delta|stop)/i;
 export const STREAM_READ_ERROR_PATTERN = /stream[_ -]?read[_ -]?error/i;
 /** Python h2/httpx diagnostics forwarded through provider or proxy error events. */
@@ -216,7 +216,7 @@ export function isResponsesRequestBodyReadTimeout(message: {
 	requestBodyReadTimeoutFullReplay?: boolean;
 }): boolean {
 	return (
-		message.api === "openai-responses" &&
+		message.api === "responses-wire" &&
 		message.requestBodyReadTimeoutFullReplay === true &&
 		isRequestBodyReadTimeout(message.errorStatus, message.errorMessage)
 	);
@@ -236,7 +236,7 @@ export const CODEX_NATIVE_LANE_STEER_REJECTED_CODE = "unsupported_native_infligh
  */
 export function isCodexSteerRejection(message: { api?: Api; errorMessage?: string }): boolean {
 	return (
-		message.api === "openai-codex-responses" &&
+		message.api === "wireapi-codex-responses" &&
 		message.errorMessage?.includes(`code=${CODEX_NATIVE_LANE_STEER_REJECTED_CODE}`) === true
 	);
 }
@@ -258,35 +258,35 @@ const MALFORMED_FUNCTION_CALL_PATTERN =
 	/\b(?:malformed[_. ]?(?:(?:function|tool)[_. ]?call|response)|unexpected[_. ]?tool[_. ]?call)\b/i;
 const PROVIDER_FINISH_ERROR_PATTERN = /\bProvider (?:returned error finish_reason|finish_reason:\s*error)\b/i;
 const EMPTY_RESPONSE_PATTERN = /\bthought-only response without final output\b/i;
-/** Gemini's MALFORMED_RESPONSE finish is a backend fault: the same request can succeed. Kept narrow so
+/** AuxWire's MALFORMED_RESPONSE finish is a backend fault: the same request can succeed. Kept narrow so
  *  other "malformed response" errors (e.g. an image API's) stay terminal. */
 export const MALFORMED_RESPONSE_FINISH_PATTERN = /\bfinish reason:\s*MALFORMED_RESPONSE\b/i;
 const CONTENT_FILTER_PATTERN = /\b(?:incomplete:\s*)?content_filter\b/i;
 const ACCOUNT_POLICY_PATTERN = /\bcyber_policy\b|trusted access for cyber/i;
 /**
- * A refusal of an account without an eligible Google AI plan: Gemini's own
+ * A refusal of an account without an eligible Google AI plan: AuxWire's own
  * "Using your Google AI plan in third-party apps requires an active Google AI
  * Pro or Google AI Ultra subscription", and the copy `google-interactions`
  * gives every plan-eligibility 403. Another signed-in account may hold a plan,
  * so the credential is parked rather than invalidated.
  */
 const GOOGLE_AI_PLAN_REQUIRED_PATTERN = /\brequires an active Google AI\b[^\n]{0,60}\bsubscription\b/i;
-export const ANTHROPIC_ACCOUNT_POLICY_PATTERN =
+export const MSGWIRE_ACCOUNT_POLICY_PATTERN =
 	/\b(?:oauth_not_allowed_for_organization|permission_error)\b|\bOAuth authentication is currently not allowed for this organization\b/i;
 
-/** Whether an error message represents an Anthropic account-scoped permission/policy denial. */
-export function isAnthropicAccountPolicyText(text: string, provider?: string, statusArg?: number): boolean {
-	if (provider !== undefined && provider !== "anthropic") return false;
+/** Whether an error message represents an MsgWire account-scoped permission/policy denial. */
+export function isMsgWireAccountPolicyText(text: string, provider?: string, statusArg?: number): boolean {
+	if (provider !== undefined && provider !== "msgwire") return false;
 	const statusCandidate = statusArg ?? (text ? status({ message: text }) : undefined);
 	if (statusCandidate !== undefined && statusCandidate !== 403) return false;
-	return ANTHROPIC_ACCOUNT_POLICY_PATTERN.test(text);
+	return MSGWIRE_ACCOUNT_POLICY_PATTERN.test(text);
 }
 
 const IMMUTABLE_LATEST_THINKING_PATTERN =
 	/messages\.\d+\.content\.\d+.*\b(?:thinking|redacted_thinking)\b.*\blatest assistant message cannot be modified\b/is;
 
 /**
- * Anthropic's rejection of a replayed latest assistant turn whose `thinking` or
+ * MsgWire's rejection of a replayed latest assistant turn whose `thinking` or
  * `redacted_thinking` blocks no longer verify. Resending the same turn fails the
  * same way; only a request that changes that turn's reasoning can succeed.
  */
@@ -297,7 +297,7 @@ export function isImmutableLatestThinkingText(text: string): boolean {
 const COMPACTION_CONTENT_MISMATCH_PATTERN = /\bcompaction_content_mismatch\b/i;
 
 /**
- * An Anthropic 400 rejecting replayed signed content as modified: latest-turn thinking that no longer
+ * An MsgWire 400 rejecting replayed signed content as modified: latest-turn thinking that no longer
  * verifies, or a server-compaction block (`compaction_content_mismatch`). The same request fails the
  * same way on any credential or model and whatever its length, so nothing retries, rotates, falls back
  * or compacts it (#15377). `api` is the API the request went to.
@@ -306,7 +306,7 @@ export function isSignedContentRejection(
 	api: Api | undefined,
 	message: { readonly errorStatus?: number; readonly errorId?: number; readonly errorMessage?: string },
 ): boolean {
-	if (api !== "anthropic-messages") return false;
+	if (api !== "msgwire-messages") return false;
 	const text = message.errorMessage ?? "";
 	if (message.errorStatus !== 400 && message.errorId !== 400 && !text.startsWith("400 ")) return false;
 	return IMMUTABLE_LATEST_THINKING_PATTERN.test(text) || COMPACTION_CONTENT_MISMATCH_PATTERN.test(text);
@@ -342,7 +342,7 @@ function isCodexChatGPTAccountPolicyText(
 	provider: string | undefined,
 	modelId: string | undefined,
 ): boolean {
-	if (provider !== "openai-codex") return false;
+	if (provider !== "wireapi-codex") return false;
 	const deniedModel = codexChatGPTAccountPolicyModelFromText(text);
 	const deniedIdentity = normalizeCodexChatGPTAccountPolicyModel(deniedModel);
 	const requestedIdentity = normalizeCodexChatGPTAccountPolicyModel(modelId);
@@ -359,7 +359,7 @@ const STALE_RESPONSE_ITEM_DETAIL_PATTERN = /not[ _]?found|invalid|expired|stale|
 export const LLAMA_CPP_TOOL_CALL_PARSE_PATTERN =
 	/failed to parse tool call arguments as json|\[json\.exception\.parse_error\.101\]/i;
 
-// Fireworks (and other OpenAI-compat backends) can abort mid-generation with an
+// Fireworks (and other WireApi-compat backends) can abort mid-generation with an
 // HTTP 400 `invalid_request_error` whose body reports a model-side numerical
 // fault: "Floating point NaN (not-a-number) is detected in generation". Despite
 // the request-validation wrapper this is a decode-time logits overflow, not a
@@ -378,7 +378,7 @@ const GENERATION_NAN_PATTERN = /floating[ _-]?point nan\b.*\bdetected in generat
 // request-validation 400s stay terminal; the retry budget bounds a truly bad
 // payload to maxRetries attempts before it surfaces anyway.
 export const ALIYUN_MM_GATEWAY_PATTERN = /provided url does not appear to be valid|download multimodal file timed out/i;
-// Anthropic strict-tool grammar too large / schema too complex (400 invalid_request_error).
+// MsgWire strict-tool grammar too large / schema too complex (400 invalid_request_error).
 // Feature-gated deployments (Azure Foundry, Baseten, …) reject `strict: true`
 // tools outright when the hosted model lacks structured outputs, e.g.
 // "structured_outputs not supported" — without an invalid_request_error wrapper.
@@ -390,7 +390,7 @@ const SCHEMA_COMPILE_PATTERN = /compil/i;
 const INVALID_REQUEST_PATTERN = /invalid_request_error/i;
 const STRUCTURED_OUTPUTS_PATTERN = /structured[_ -]?outputs?/i;
 const FEATURE_NOT_SUPPORTED_PATTERN = /not (?:supported|available|enabled)|unsupported|does(?: not|n'?t) support/i;
-// Claude on Vertex AI: a GCP organization policy
+// AltCli on Vertex AI: a GCP organization policy
 // (`constraints/vertexai.allowedPartnerModelFeatures`) denies the partner
 // feature `structured_outputs` by default, so a request carrying `strict` tools
 // fails with `400 FAILED_PRECONDITION: ... attempting to use a disallowed
@@ -399,24 +399,24 @@ const FEATURE_NOT_SUPPORTED_PATTERN = /not (?:supported|available|enabled)|unsup
 // on the adjacent `disallowed feature structured_outputs` phrase so a 400 that
 // only mentions both words apart stays terminal.
 const VERTEX_STRUCTURED_OUTPUTS_POLICY_PATTERN = /\bdisallowed feature\s+structured[_ -]?outputs?\b/i;
-const ANTHROPIC_STRICT_FIELD_PATTERN = /\btools\.\d+\.custom\.strict\b/i;
+const MSGWIRE_STRICT_FIELD_PATTERN = /\btools\.\d+\.custom\.strict\b/i;
 const EXTRA_INPUTS_NOT_PERMITTED_PATTERN = /extra inputs? (?:are|is) not permitted/i;
 // Upstream strict-schema validation surfaced through a translating gateway.
-// Vercel AI Gateway serves non-Anthropic upstreams on its Anthropic
-// `/v1/messages` route and applies Anthropic's `strict: true` to an OpenAI
-// function tool. OpenAI strict mode additionally demands every `properties`
-// key in `required`, which Anthropic's strict subset does not, so a
+// Vercel AI Gateway serves non-MsgWire upstreams on its MsgWire
+// `/v1/messages` route and applies MsgWire's `strict: true` to an WireApi
+// function tool. WireApi strict mode additionally demands every `properties`
+// key in `required`, which MsgWire's strict subset does not, so a
 // legally-optional parameter is rejected only after translation and the sole
 // recovery is dropping `strict`. Mirrors the phrasings
-// `shouldRetryWithoutStrictTools` already recognizes on the OpenAI-family path.
+// `shouldRetryWithoutStrictTools` already recognizes on the WireApi-family path.
 const STRICT_TOOL_SCHEMA_REJECTION_PATTERN = /invalid schema for function|invalid tool parameters schema/i;
-// Anthropic fast-mode unsupported: 400 rejecting `speed`, or 429 rate_limit_error
+// MsgWire fast-mode unsupported: 400 rejecting `speed`, or 429 rate_limit_error
 // because the account lacks the extra-usage entitlement fast mode requires.
 const FAST_MODE_SPEED_PARAM_PATTERN = /\bspeed\b/i;
 const FAST_MODE_NOT_SUPPORTED_PATTERN = /not support/i;
 const FAST_MODE_RATE_LIMIT_PATTERN = /rate_limit_error/i;
 const FAST_MODE_ENTITLEMENT_PATTERN = /fast mode/i;
-// Anthropic-compatible proxies that do not implement prompt caching reject the
+// MsgWire-compatible proxies that do not implement prompt caching reject the
 // `cache_control` field itself with a 400 naming it. Requires rejection wording
 // so a 400 that merely mentions the field for another reason stays terminal.
 //
@@ -434,7 +434,7 @@ const FAST_MODE_ENTITLEMENT_PATTERN = /fast mode/i;
 // caller a partition the caller cannot trust.
 //
 // So this predicate answers only "this 400 is about `cache_control`", and the
-// retry ladder in `providers/anthropic.ts` asks the endpoint the rest. When the
+// retry ladder in `providers/msgwire.ts` asks the endpoint the rest. When the
 // failing request carried `ttl` or `scope`, the ladder replays with every
 // breakpoint intact and those options removed, and the rung that carries the
 // turn names what was refused: that rung succeeding means the field is
@@ -449,13 +449,13 @@ const CACHE_CONTROL_REJECTION_PATTERN =
 // The bare-word gate above reads prose, and `_` is a word character, so it
 // misses every snake_cased error code: `\bunsupported\b` never fires on
 // `unsupported_parameter`, `\bunrecognized\b` never fires on
-// `unrecognized_keys`. Strict decoders and OpenAI-compatible validators report
+// `unrecognized_keys`. Strict decoders and WireApi-compatible validators report
 // a refused *member* rather than a forbidden extra input, either as a negation
 // (`json: unknown field "cache_control"` — Go `DisallowUnknownFields`;
-// `unknown_parameter` — OpenAI-compatible error codes; `Unpermitted parameter`
+// `unknown_parameter` — WireApi-compatible error codes; `Unpermitted parameter`
 // — Rails strong parameters; `is not a valid field` — hand-rolled validators)
 // or as a bare adjective (`Invalid parameter: cache_control` and the
-// `invalid_parameter` / `unsupported_parameter` codes — OpenAI-compatible;
+// `invalid_parameter` / `unsupported_parameter` codes — WireApi-compatible;
 // `unrecognized_keys` — a strict Zod object, which is how this repo's own
 // auth-broker 400'd an extension field; `invalid_argument` — the gRPC/Connect
 // canonical code; `Unknown name "cache_control": Cannot find field` —
@@ -463,12 +463,12 @@ const CACHE_CONTROL_REJECTION_PATTERN =
 //
 // Both families stay anchored to a schema-member noun one joiner away, and that
 // anchor is the false-positive bound: `invalid_request_error` prefixes nearly
-// every Anthropic 400 and still cannot match, because `request` is not a member
+// every MsgWire 400 and still cannot match, because `request` is not a member
 // noun. `value` is absent for the same reason — a 400 refusing a cache_control
 // *value* while naming no member says nothing about the field.
 const CACHE_CONTROL_MEMBER_REFUSAL_PATTERN =
 	/\b(?:un(?:known|permitted|supported|recognized|expected)|invalid|bad|not (?:an? )?(?:known|valid|accepted|supported|permitted|allowed|recognized))[_ -](?:field|name|param(?:eter)?|argument|key|propert(?:y|ies)|attribute|member|option|input)s?\b/i;
-// Anthropic rejects a breakpoint on an empty text block with a 400 that names
+// MsgWire rejects a breakpoint on an empty text block with a 400 that names
 // `cache_control` too. That is a content-shape fault — dropping every
 // breakpoint neither fixes it nor proves the endpoint lacks prompt caching.
 const CACHE_CONTROL_EMPTY_TEXT_PATTERN =
@@ -482,7 +482,7 @@ const OAUTH_HTTP_AUTH_PATTERN = /\b401\b/;
 
 function matchesStrictToolsRejection(message: string, errorStatus: number | undefined): boolean {
 	if (errorStatus !== 400) return false;
-	if (ANTHROPIC_STRICT_FIELD_PATTERN.test(message) && EXTRA_INPUTS_NOT_PERMITTED_PATTERN.test(message)) {
+	if (MSGWIRE_STRICT_FIELD_PATTERN.test(message) && EXTRA_INPUTS_NOT_PERMITTED_PATTERN.test(message)) {
 		return true;
 	}
 	if (STRUCTURED_OUTPUTS_PATTERN.test(message) && FEATURE_NOT_SUPPORTED_PATTERN.test(message)) return true;
@@ -645,7 +645,7 @@ export function isStreamEnvelopeErrorText(text: string): boolean {
 }
 
 /** Persisted-text form of a truncated stream envelope: an
- *  `Anthropic stream envelope error:` diagnostic naming the frame the stream
+ *  `MsgWire stream envelope error:` diagnostic naming the frame the stream
  *  never reached (`before message_start|delta|stop`). Covers both a connection
  *  that dies inside an open envelope and an in-band `error` frame that a
  *  gateway or proxy substitutes for the cut, so turn recovery can classify the
@@ -744,7 +744,7 @@ function classifyText(
 			kinds |= Flag.AccountPolicy | Flag.ContentBlocked;
 		}
 		if (
-			isAnthropicAccountPolicyText(errorMessage, provider, statusClean) ||
+			isMsgWireAccountPolicyText(errorMessage, provider, statusClean) ||
 			GOOGLE_AI_PLAN_REQUIRED_PATTERN.test(errorMessage)
 		) {
 			kinds |= Flag.AccountPolicy;
@@ -804,7 +804,7 @@ function classifyText(
 		// not match TRANSIENT_TRANSPORT_PATTERN, so flag it explicitly to keep
 		// AIError.retriable from treating the temporary cap as terminal.
 		if (reason === "CONCURRENT_LIMIT") kinds |= Flag.Transient;
-		if ((api === "openai-responses" || api === "openai-codex-responses") && isStaleResponsesText(errorMessage)) {
+		if ((api === "responses-wire" || api === "wireapi-codex-responses") && isStaleResponsesText(errorMessage)) {
 			kinds |= Flag.StaleResponsesItem;
 		}
 		// Retryable like the provider's own classification of the code, so a
@@ -864,7 +864,7 @@ export function classify(error: unknown, api?: Api): number {
 			if ("code" in link && typeof link.code === "string") {
 				if (ACCOUNT_POLICY_PATTERN.test(link.code)) {
 					kinds |= Flag.AccountPolicy | Flag.ContentBlocked;
-				} else if (ANTHROPIC_ACCOUNT_POLICY_PATTERN.test(link.code)) {
+				} else if (MSGWIRE_ACCOUNT_POLICY_PATTERN.test(link.code)) {
 					kinds |= Flag.AccountPolicy;
 				}
 				if (CONTEXT_OVERFLOW_CODE_PATTERN.test(link.code) && !isUsageLimitStatus(status(link) ?? governingStatus)) {
@@ -881,9 +881,9 @@ export function classify(error: unknown, api?: Api): number {
 
 		if (link instanceof AwsCredentialsError) {
 			kinds |= Flag.AuthFailed;
-		} else if (link instanceof AnthropicConnectionTimeoutError) {
+		} else if (link instanceof MsgWireConnectionTimeoutError) {
 			kinds |= Flag.Timeout | Flag.Transient;
-		} else if (link instanceof AnthropicConnectionError) {
+		} else if (link instanceof MsgWireConnectionError) {
 			kinds |= Flag.Transient;
 		} else if (
 			typeof link === "object" &&
@@ -916,7 +916,7 @@ export function classify(error: unknown, api?: Api): number {
 			if (
 				code === "oauth_not_allowed_for_organization" ||
 				code === "permission_error" ||
-				(codeStatus === 403 && ANTHROPIC_ACCOUNT_POLICY_PATTERN.test(link.message))
+				(codeStatus === 403 && MSGWIRE_ACCOUNT_POLICY_PATTERN.test(link.message))
 			) {
 				linkKinds |= Flag.AccountPolicy;
 			}
@@ -998,11 +998,11 @@ function isCodexChatGPTAccountPolicyError(error: unknown, provider: string, mode
 	const deniedModel = codexChatGPTAccountPolicyModel(error);
 	const deniedIdentity = normalizeCodexChatGPTAccountPolicyModel(deniedModel);
 	const requestedIdentity = normalizeCodexChatGPTAccountPolicyModel(modelId);
-	return provider === "openai-codex" && deniedIdentity !== undefined && deniedIdentity === requestedIdentity;
+	return provider === "wireapi-codex" && deniedIdentity !== undefined && deniedIdentity === requestedIdentity;
 }
 
-/** Model id from Anthropic's HTTP 404 model-not-found envelope, not a thread or endpoint failure. */
-function anthropicModelNotFoundId(error: unknown, depth = 0): string | undefined {
+/** Model id from MsgWire's HTTP 404 model-not-found envelope, not a thread or endpoint failure. */
+function msgwireModelNotFoundId(error: unknown, depth = 0): string | undefined {
 	if (depth > 6 || !error || typeof error !== "object") return undefined;
 	const message =
 		"errorMessage" in error && typeof error.errorMessage === "string"
@@ -1027,16 +1027,16 @@ function anthropicModelNotFoundId(error: unknown, depth = 0): string | undefined
 			}
 		}
 	}
-	return "cause" in error ? anthropicModelNotFoundId(error.cause, depth + 1) : undefined;
+	return "cause" in error ? msgwireModelNotFoundId(error.cause, depth + 1) : undefined;
 }
 
-/** Whether Anthropic's exact model-not-found envelope names this request's model. */
-function isAnthropicModelNotFoundError(error: unknown, provider: string, modelId: string | undefined): boolean {
+/** Whether MsgWire's exact model-not-found envelope names this request's model. */
+function isMsgWireModelNotFoundError(error: unknown, provider: string, modelId: string | undefined): boolean {
 	return (
-		provider === "anthropic" &&
+		provider === "msgwire" &&
 		typeof modelId === "string" &&
 		modelId.length > 0 &&
-		anthropicModelNotFoundId(error) === modelId
+		msgwireModelNotFoundId(error) === modelId
 	);
 }
 
@@ -1070,11 +1070,11 @@ function isAntigravityCliUnknownModelError(error: unknown, provider: string, mod
 	return suffix === "" || STANDARD_EFFORTS.some(effort => suffix === `-${effort}`);
 }
 
-// Gemini's per-user quota endpoint refuses a model the signed-in plan does not
-// serve: "Model gemini-4-argon is not supported for per-user quota requests."
+// AuxWire's per-user quota endpoint refuses a model the signed-in plan does not
+// serve: "Model auxwire-4-argon is not supported for per-user quota requests."
 const PER_USER_QUOTA_MODEL_DENIAL_PATTERN = /\bModel (\S+) is not supported for per-user quota requests\b/;
 
-/** Model id from a Gemini per-user quota model refusal. */
+/** Model id from a AuxWire per-user quota model refusal. */
 function perUserQuotaDeniedModelId(error: unknown, depth = 0): string | undefined {
 	if (depth > 6) return undefined;
 	if (typeof error === "string") return PER_USER_QUOTA_MODEL_DENIAL_PATTERN.exec(error)?.[1];
@@ -1107,8 +1107,8 @@ function isCursorPlanAccountPolicyError(error: unknown, provider: string, depth 
 
 /**
  * Flags for a rejection that denies this credential only the requested model
- * (Codex ChatGPT-account entitlement, Cursor plan, Anthropic model-not-found
- * 404, agy `Unknown model ID`, Gemini per-user quota model refusal), or 0. A denial that names a model must match
+ * (Codex ChatGPT-account entitlement, Cursor plan, MsgWire model-not-found
+ * 404, agy `Unknown model ID`, AuxWire per-user quota model refusal), or 0. A denial that names a model must match
  * `provider` and the requested `modelId`, so provider-controlled text cannot
  * block another model.
  */
@@ -1116,7 +1116,7 @@ export function modelEntitlementDenialKinds(error: unknown, provider: string, mo
 	if (isCodexChatGPTAccountPolicyError(error, provider, modelId) || isCursorPlanAccountPolicyError(error, provider)) {
 		return Flag.AccountPolicy | Flag.ContentBlocked;
 	}
-	return isAnthropicModelNotFoundError(error, provider, modelId) ||
+	return isMsgWireModelNotFoundError(error, provider, modelId) ||
 		isAntigravityCliUnknownModelError(error, provider, modelId) ||
 		(!!modelId && perUserQuotaDeniedModelId(error) === modelId)
 		? Flag.AccountPolicy
@@ -1139,7 +1139,7 @@ export function isMismatchedModelEntitlementDenial(
 ): boolean {
 	const namesModel =
 		codexChatGPTAccountPolicyModel(error) !== undefined ||
-		anthropicModelNotFoundId(error) !== undefined ||
+		msgwireModelNotFoundId(error) !== undefined ||
 		(provider === "antigravity-cli" && antigravityCliUnknownModelId(error) !== undefined) ||
 		perUserQuotaDeniedModelId(error) !== undefined;
 	return namesModel && !isModelEntitlementDenial(error, provider, modelId);
@@ -1155,7 +1155,7 @@ export function isGrammarError(error: unknown): boolean {
 }
 
 /**
- * Anthropic model/account does not support fast mode / the `speed` parameter.
+ * MsgWire model/account does not support fast mode / the `speed` parameter.
  * Accessor for {@link Flag.FastModeUnsupported}.
  */
 export function isFastModeUnsupported(error: unknown): boolean {
@@ -1163,7 +1163,7 @@ export function isFastModeUnsupported(error: unknown): boolean {
 }
 
 /**
- * An Anthropic-compatible endpoint returned a 400 rejecting something about
+ * An MsgWire-compatible endpoint returned a 400 rejecting something about
  * `cache_control`. Whether it refused the field or one nested option is not
  * decidable here (see {@link CACHE_CONTROL_FIELD_PATTERN}); the caller's retry
  * ladder settles it by replaying.
@@ -1206,7 +1206,7 @@ export function isOpenCodeFreeTierGateMessage(errorMessage: string | undefined):
 
 /**
  * omp's own copy for a provider that switched off omp's OAuth client or API
- * ("Google has turned off Gemini access for omp's sign-in right now"). The
+ * ("Google has turned off AuxWire access for omp's sign-in right now"). The
  * outage is omp-wide, not the account's: refreshing, rotating siblings, signing
  * in again, or disabling the credential cannot help.
  */

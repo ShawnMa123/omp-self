@@ -672,7 +672,7 @@ export class SessionPublisher {
 			availableEffortSelectors: session.getAvailableEffortSelectors(),
 			serviceTierByFamily: toWireData(session.serviceTierByFamily),
 			fastModeActive: session.isFastModeActive(),
-			anthropicSlowModeLabel: session.getAnthropicSlowModeLabel(),
+			msgwireSlowModeLabel: session.getMsgWireSlowModeLabel(),
 			prewalk: toWireData(session.getPrewalkState()),
 			goalMode: toWireData(session.getGoalModeState()),
 			advisorCost: session.getAdvisorCost(),

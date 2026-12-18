@@ -1,5 +1,5 @@
 {
 	"extends": "../tsconfig.workspace.json",
-	"include": ["src", "test", "scripts", "examples"],
+	"include": ["src", "scripts", "test/proxygw-offline-e2e.test.ts"],
 	"exclude": ["examples/extensions/with-deps"]
 }

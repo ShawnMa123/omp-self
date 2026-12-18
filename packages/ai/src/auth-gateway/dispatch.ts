@@ -34,7 +34,7 @@ import type { AuthGatewayServerOptions } from "./types";
 /** What a route knows about a request beyond the model id it names. */
 export interface ModelResolveOptions {
 	/**
-	 * The api the route's wire format speaks natively (`anthropic-messages` for
+	 * The api the route's wire format speaks natively (`msgwire-messages` for
 	 * `/v1/messages`). A bare id served by several equally ranked providers
 	 * prefers a model on this api.
 	 */

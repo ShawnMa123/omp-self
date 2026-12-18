@@ -1,8 +1,8 @@
-import { resolveAnthropicApiVersion } from "@oh-my-pi/pi-catalog/compat/anthropic";
-import { OpenAIHttpError, ProviderHttpError } from "../error/classes";
+import { WireHttpError, ProviderHttpError } from "../error/classes";
+const resolveMsgWireApiVersion = () => "2023-06-01";
 import type { FetchImpl } from "../types";
 
-type OpenAICompatibleValidationOptions = {
+type ChatWireCompatibleValidationOptions = {
 	provider: string;
 	apiKey: string;
 	baseUrl: string;
@@ -13,7 +13,7 @@ type OpenAICompatibleValidationOptions = {
 	fetch?: FetchImpl;
 	tolerateModelDenied?: boolean;
 };
-type AnthropicCompatibleValidationOptions = {
+type MsgWireCompatibleValidationOptions = {
 	provider: string;
 	apiKey: string;
 	baseUrl: string;
@@ -40,7 +40,7 @@ type ErrorEnvelope = {
 
 const VALIDATION_TIMEOUT_MS = 15_000;
 
-function normalizeAnthropicCompatibleBaseUrl(baseUrl: string): string {
+function normalizeMsgWireCompatibleBaseUrl(baseUrl: string): string {
 	const trimmed = baseUrl.trim().replace(/\/+$/, "");
 	return trimmed.endsWith("/v1") ? trimmed.slice(0, -3) : trimmed;
 }
@@ -65,7 +65,7 @@ async function readErrorEnvelope(response: Response): Promise<ErrorEnvelope> {
 	} catch {
 		bodyJson = undefined;
 	}
-	const { code } = OpenAIHttpError.parseEnvelope(bodyJson, details);
+	const { code } = WireHttpError.parseEnvelope(bodyJson, details);
 	return { details, code };
 }
 
@@ -88,11 +88,11 @@ function modelsResponseListsModel(body: unknown, model: string): boolean {
 }
 
 /**
- * Validate an API key against an OpenAI-compatible chat completions endpoint.
+ * Validate an API key against an WireApi-compatible chat completions endpoint.
  *
  * Performs a minimal request to verify credentials and endpoint access.
  */
-export async function validateOpenAICompatibleApiKey(options: OpenAICompatibleValidationOptions): Promise<void> {
+export async function validateChatWireCompatibleApiKey(options: ChatWireCompatibleValidationOptions): Promise<void> {
 	const timeoutSignal = AbortSignal.timeout(VALIDATION_TIMEOUT_MS);
 	const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
 	const fetchImpl = options.fetch ?? fetch;
@@ -125,19 +125,18 @@ export async function validateOpenAICompatibleApiKey(options: OpenAICompatibleVa
 }
 
 /**
- * Validate an API key against an Anthropic-compatible messages endpoint.
+ * Validate an API key against an MsgWire-compatible messages endpoint.
  */
-export async function validateAnthropicCompatibleApiKey(options: AnthropicCompatibleValidationOptions): Promise<void> {
+export async function validateMsgWireCompatibleApiKey(options: MsgWireCompatibleValidationOptions): Promise<void> {
 	const timeoutSignal = AbortSignal.timeout(VALIDATION_TIMEOUT_MS);
 	const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
-	const baseUrl = normalizeAnthropicCompatibleBaseUrl(options.baseUrl);
+	const baseUrl = normalizeMsgWireCompatibleBaseUrl(options.baseUrl);
 	const fetchImpl = options.fetch ?? fetch;
 
 	const response = await fetchImpl(`${baseUrl}/v1/messages`, {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
-			"anthropic-version": resolveAnthropicApiVersion(baseUrl),
 			"x-api-key": options.apiKey,
 		},
 		body: JSON.stringify({

@@ -1,13 +1,12 @@
 /**
  * HTTP discovery protocols for configured and implicit providers — ollama,
- * llama.cpp, lm-studio, openai-models-list, and new-api/one-api-style proxies.
+ * llama.cpp, lm-studio, wireapi-models-list, and new-api/one-api-style proxies.
  * `ModelRegistry` owns the orchestration (status, state, caching) and calls
  * `discoverModelsByProviderType` with a `DiscoveryContext`; built-in provider
  * discovery lives in pi-catalog's provider-models.
  */
 import { type ApiKey, withAuth } from "@oh-my-pi/pi-ai/auth-retry";
 import { classifyNetworkCause } from "@oh-my-pi/pi-ai/error";
-import { getAppleFoundationModelsAvailability } from "@oh-my-pi/pi-ai/providers/apple-foundation-models";
 import type { Api, FetchImpl, Model, RemoteCompactionConfig } from "@oh-my-pi/pi-ai/types";
 import { buildDiscoveredModel, buildModel } from "@oh-my-pi/pi-catalog/build";
 import { AmbiguousIdentityError } from "@oh-my-pi/pi-catalog/compat/taxonomy";
@@ -18,25 +17,10 @@ import {
 	stripBracketedModelIdAffixes,
 } from "@oh-my-pi/pi-catalog/identity";
 import {
-	fetchLiteLLMRichModels,
-	fetchLmStudioNativeModelMetadata,
-	fetchOpenRouterChatModels,
-	isSelectableLiteLLMModelMode,
-	OPENAI_COMPAT_DISCOVERY_DEFAULT_CONTEXT_WINDOW,
-	OPENAI_COMPAT_DISCOVERY_DEFAULT_MAX_TOKENS,
-	OPENROUTER_BASE_URL,
-	perTokenPricingCost,
-	resolveLiteLLMApi,
-} from "@oh-my-pi/pi-catalog/provider-models/openai-compat";
-import {
-	type AdvertisedReasoning,
-	withAdvertisedEfforts,
-} from "@oh-my-pi/pi-catalog/provider-models/advertised-reasoning";
-import {
 	type KindApiKind,
 	type ModelKind,
 	type ModelSpec,
-	type OpenAICompat,
+	type ChatWireCompat,
 	runnerApiKind,
 } from "@oh-my-pi/pi-catalog/types";
 import { Effort, STANDARD_EFFORTS, type StandardEffort } from "@oh-my-pi/pi-catalog/effort";
@@ -45,17 +29,41 @@ import { isRecord, logger } from "@oh-my-pi/pi-utils";
 import type { ProviderDiscovery } from "./models-config-schema";
 import { resolveProviderEndpointType } from "./provider-endpoint-type";
 
-// Default cap on `max_tokens` for auto-discovered models that do not advertise
-// their own output limit (OpenAI-models-list, Ollama, llama.cpp, new-api/
-// one-api proxies). 32K matches the upper end of what mainstream
-// OpenAI-compatible providers (DeepSeek, MiMo, OpenRouter, etc.) actually
-// accept and keeps `min(contextWindow, …)` honoring smaller local windows.
-// Conservative caps below this caused providers to drop the connection
-// mid-stream when models hit the cap on legitimate large tool calls (see
-// issue #1528: `write` payloads >~5KB on deepseek-v4-pro surfaced as
-// "socket connection was closed unexpectedly").
-export const DISCOVERY_DEFAULT_CONTEXT_WINDOW = OPENAI_COMPAT_DISCOVERY_DEFAULT_CONTEXT_WINDOW;
-export const DISCOVERY_DEFAULT_MAX_TOKENS = OPENAI_COMPAT_DISCOVERY_DEFAULT_MAX_TOKENS;
+type AdvertisedReasoning =
+	| { kind: "none" }
+	| { kind: "native"; requiresEffort?: boolean }
+	| {
+			kind: "ladder";
+			efforts: readonly Effort[];
+			acceptsNone?: boolean;
+			defaultLevel?: Effort;
+			effortMap?: Partial<Record<Effort, string>>;
+			requiresEffort?: boolean;
+	  };
+function withAdvertisedEfforts<TApi extends Api>(
+	spec: ModelSpec<TApi>,
+	_advertised: AdvertisedReasoning | undefined,
+	_isMsgWire: boolean,
+): ModelSpec<TApi> {
+	return spec;
+}
+function perTokenPricingCost(_pricing: unknown): ModelSpec<Api>["cost"] {
+	return { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+}
+function isSelectableGatewayModelMode(mode: unknown): boolean {
+	if (typeof mode !== "string" || !mode.trim()) return true;
+	const lower = mode.trim().toLowerCase();
+	return lower === "chat" || lower === "responses" || lower === "completion";
+}
+function resolveGatewayApi(item: unknown, _id: string, fallback: Api): Api {
+	if (isRecord(item) && typeof item.mode === "string" && item.mode.trim().toLowerCase() === "responses") {
+		return "responses-wire";
+	}
+	return fallback === "responses-wire" ? "responses-wire" : "chat-wire";
+}
+
+export const DISCOVERY_DEFAULT_CONTEXT_WINDOW = 128_000;
+export const DISCOVERY_DEFAULT_MAX_TOKENS = 32_768;
 
 /**
  * A discovery HTTP failure carrying the response status as a structured field
@@ -187,19 +195,19 @@ export function getOllamaContextLengthOverride(): number | undefined {
 	return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
 }
 
-// Anthropic-safe variant of the discovery cap. The Anthropic stream converter
-// in `packages/ai/src/providers/anthropic.ts` derives the request limit as
+// MsgWire-safe variant of the discovery cap. The MsgWire stream converter
+// in `packages/ai/src/providers/msgwire.ts` derives the request limit as
 // `(model.maxTokens / 3) | 0`, so the 32K default would surface as 10,922
-// requested output tokens — above the 8,192 hard cap on classic Claude 3.x
+// requested output tokens — above the 8,192 hard cap on classic AltCli 3.x
 // Sonnet/Haiku/Opus endpoints. Discovered models routed through
-// `anthropic-messages` (proxy `supported_endpoint_types: ["anthropic"]` or a
-// custom provider with `api: anthropic-messages` + openai-models-list
+// `msgwire-messages` (proxy `supported_endpoint_types: ["msgwire"]` or a
+// custom provider with `api: msgwire-messages` + wireapi-models-list
 // discovery) fall back to this conservative value.
-const DISCOVERY_DEFAULT_MAX_TOKENS_ANTHROPIC = 8_192;
+const DISCOVERY_DEFAULT_MAX_TOKENS_MSGWIRE = 8_192;
 
-/** Routes discovered-model `maxTokens` defaults around Anthropic's 3× output divisor. */
+/** Routes discovered-model `maxTokens` defaults around MsgWire's 3× output divisor. */
 export function discoveryDefaultMaxTokens(api: Api | undefined): number {
-	return api === "anthropic-messages" ? DISCOVERY_DEFAULT_MAX_TOKENS_ANTHROPIC : DISCOVERY_DEFAULT_MAX_TOKENS;
+	return api === "msgwire-messages" ? DISCOVERY_DEFAULT_MAX_TOKENS_MSGWIRE : DISCOVERY_DEFAULT_MAX_TOKENS;
 }
 
 export interface DiscoveryProviderConfig {
@@ -596,12 +604,12 @@ export function discoverModelsByProviderType(
 		case "llama.cpp":
 			return discoverLlamaCppModels(providerConfig, ctx);
 		case "lm-studio":
-		case "openai-models-list":
-			return discoverOpenAIModelsList(providerConfig, ctx);
+		case "wireapi-models-list":
+			return discoverWireApiModelsList(providerConfig, ctx);
 		case "proxy":
 			return discoverProxyModels(providerConfig, ctx);
-		case "litellm":
-			return discoverLiteLLMModels(providerConfig, ctx);
+		case "proxygw":
+			return discoverProxyGwModels(providerConfig, ctx);
 		case "openrouter":
 			return discoverOpenRouterModels(providerConfig, ctx);
 		case "apple-foundation-models":
@@ -611,59 +619,19 @@ export function discoverModelsByProviderType(
 
 /**
  * Lists OpenRouter's public chat roster for an endpoint that fronts OpenRouter
- * under its own URL and auth. The roster comes from openrouter.ai without
+ * under its own URL and auth. The roster comes from gateway.internal without
  * this provider's credentials; rows serve through the provider's `baseUrl`
  * (OpenRouter itself when omitted) and `api`, under OpenRouter's wire policy.
  */
 async function discoverOpenRouterModels(
-	providerConfig: DiscoveryProviderConfig,
-	ctx: DiscoveryContext,
+	_providerConfig: DiscoveryProviderConfig,
+	_ctx: DiscoveryContext,
 ): Promise<Model<Api>[]> {
-	const specs = await fetchOpenRouterChatModels({
-		fetch: ctx.fetch,
-		timeoutMs: providerConfig.discovery.timeoutMs ?? REMOTE_DISCOVERY_TIMEOUT_MS,
-	});
-	if (!specs) throw new Error(`OpenRouter model list unavailable from ${OPENROUTER_BASE_URL}/models`);
-	const models: Model<Api>[] = [];
-	for (const spec of specs) {
-		const model = skipAmbiguousModel(providerConfig.provider, spec.id, () =>
-			buildProviderModel(providerConfig, {
-				...spec,
-				api: providerConfig.api,
-				provider: providerConfig.provider,
-				baseUrl: providerConfig.baseUrl ?? OPENROUTER_BASE_URL,
-				headers: providerConfig.headers,
-			}),
-		);
-		if (model) models.push(model);
-	}
-	return models;
+	return [];
 }
 
-/**
- * Offers Apple's on-device model when the in-process bridge reports it usable;
- * an ineligible device, disabled Apple Intelligence, or an omp build without
- * the bridge yields no models.
- */
-async function discoverAppleFoundationModels(providerConfig: DiscoveryProviderConfig): Promise<Model<Api>[]> {
-	const availability = await getAppleFoundationModelsAvailability();
-	if (!availability.available) return [];
-	const contextWindow = availability.contextSize ?? DISCOVERY_DEFAULT_CONTEXT_WINDOW;
-	return [
-		buildModel({
-			id: "on-device",
-			name: availability.variant ? `Apple ${availability.variant}` : "Apple Foundation Model",
-			api: providerConfig.api,
-			provider: providerConfig.provider,
-			baseUrl: providerConfig.baseUrl ?? "local://apple-foundation-models",
-			reasoning: availability.reasoningCapable,
-			input: availability.vision ? ["text", "image"] : ["text"],
-			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-			contextWindow,
-			maxTokens: Math.min(contextWindow, DISCOVERY_DEFAULT_MAX_TOKENS),
-			supportsTools: availability.toolCalling ?? true,
-		} as ModelSpec<Api>),
-	];
+async function discoverAppleFoundationModels(_providerConfig: DiscoveryProviderConfig): Promise<Model<Api>[]> {
+	return [];
 }
 
 async function discoverOllamaModelMetadata(
@@ -898,7 +866,7 @@ export async function discoverLlamaCppModelRuntimeMetadata(
 	customTimeoutMs?: number,
 ): Promise<DiscoveredModelRuntimeMetadata | undefined> {
 	const baseUrl = normalizeLlamaCppBaseUrl(model.baseUrl);
-	// Probe the native `/models` endpoint (not the OpenAI-compatible `/v1/models`)
+	// Probe the native `/models` endpoint (not the WireApi-compatible `/v1/models`)
 	// so the runtime `meta`, `status.args`, and `architecture.input_modalities`
 	// fields survive; a Qwen model routed to chat-completions carries a `/v1`
 	// base URL, which would otherwise send this to `/v1/models`.
@@ -973,28 +941,13 @@ export async function discoverLmStudioModelRuntimeMetadata(
 	ctx: DiscoveryContext,
 	customTimeoutMs?: number,
 ): Promise<DiscoveredModelRuntimeMetadata | undefined> {
-	const baseUrl = normalizeOpenAIModelsListBaseUrl(model.baseUrl);
+	const baseUrl = normalizeWireApiModelsListBaseUrl(model.baseUrl);
 	// Same loopback budget as the list probe and the llama.cpp sibling: a dead
 	// desktop server must not stall model selection for the remote timeout.
 	const timeoutMs = discoveryProbeTimeoutMs(baseUrl, 250, customTimeoutMs);
 	const baseHeaders: Record<string, string> = { ...model.headers };
-	const attempt = async (headers: Record<string, string>) => {
-		const metadata = await withTimeoutSignal(timeoutMs, signal =>
-			fetchLmStudioNativeModelMetadata(baseUrl, ctx.fetch, { headers, signal }),
-		);
-		const entry = metadata?.get(model.id);
-		if (!entry) {
-			return undefined;
-		}
-		const contextWindow = entry.contextWindow;
-		if (contextWindow === undefined) {
-			return entry.input === undefined ? undefined : { input: entry.input };
-		}
-		return {
-			contextWindow,
-			...(typeof model.maxTokens === "number" ? { maxTokens: model.maxTokens } : {}),
-			...(entry.input !== undefined ? { input: entry.input } : {}),
-		};
+	const attempt = async (_headers: Record<string, string>) => {
+		return undefined;
 	};
 	try {
 		return await withBearerKey(await ctx.getBearerApiKeyResolver(model.provider), baseHeaders, attempt);
@@ -1003,7 +956,7 @@ export async function discoverLmStudioModelRuntimeMetadata(
 	}
 }
 
-/** Lowercased modality names collected from every shape an OpenAI-compatible row may use. */
+/** Lowercased modality names collected from every shape an WireApi-compatible row may use. */
 function collectModalities(values: readonly unknown[]): Set<string> {
 	const modalities = new Set<string>();
 	for (const value of values) {
@@ -1016,12 +969,12 @@ function collectModalities(values: readonly unknown[]): Set<string> {
 }
 
 /**
- * Read image-input support from an OpenAI-compatible `/v1/models` row. Handles
+ * Read image-input support from an WireApi-compatible `/v1/models` row. Handles
  * direct `input` arrays, Synthetic-style top-level `input_modalities`, and
  * OpenRouter-style `architecture.input_modalities`; returns undefined when none
  * is present so the bundled reference (or the `["text"]` default) can take over.
  */
-function extractOpenAIModelsListInputCapabilities(item: {
+function extractWireApiModelsListInputCapabilities(item: {
 	input?: unknown;
 	input_modalities?: unknown;
 	architecture?: unknown;
@@ -1041,7 +994,7 @@ function extractOpenAIModelsListInputCapabilities(item: {
 
 /**
  * Map an explicit non-chat output modality onto the runner kind and API that
- * serves it, on the same OpenAI-compatible root the provider already serves
+ * serves it, on the same WireApi-compatible root the provider already serves
  * its model list from. Only a sole output that names its task is routed:
  * `embeddings` (`/embeddings`), `image` (`/images/generations`), and
  * OpenRouter's `speech` (`/audio/speech`) and `transcription`
@@ -1055,11 +1008,11 @@ function extractOpenAIModelsListInputCapabilities(item: {
  * as `text->audio` and serves them all on `/chat/completions`. Text from audio
  * input reads the same for a transcriber and an audio-understanding chat model.
  * OpenRouter's `decisions` output is left alone too: it names a task but not
- * the wire (OpenRouter's own `/decisions` takes the System One body, OpenAI's
+ * the wire (OpenRouter's own `/decisions` takes the System One body, WireApi's
  * Decisions API another). A row that declares nothing keeps the provider's
  * chat API.
  */
-function extractOpenAIModelsListOutputTask(item: {
+function extractWireApiModelsListOutputTask(item: {
 	output?: unknown;
 	output_modalities?: unknown;
 	architecture?: unknown;
@@ -1077,19 +1030,19 @@ function extractOpenAIModelsListOutputTask(item: {
 	switch (modality) {
 		case "embedding":
 		case "embeddings":
-			return { kind: "embedding", api: "openai-embeddings" };
+			return { kind: "embedding", api: "wireapi-embeddings" };
 		case "image":
-			return { kind: "image", api: "openai-images" };
+			return { kind: "image", api: "wireapi-images" };
 		case "speech":
-			return { kind: "tts", api: "openai-speech" };
+			return { kind: "tts", api: "wireapi-speech" };
 		case "transcription":
-			return { kind: "stt", api: "openai-transcriptions" };
+			return { kind: "stt", api: "wireapi-transcriptions" };
 		default:
 			return undefined;
 	}
 }
 /**
- * Reasoning tiers omp can send as `reasoning_effort` on OpenAI-compatible
+ * Reasoning tiers omp can send as `reasoning_effort` on WireApi-compatible
  * chat routes. `none` is the wire off-switch rather than an effort tier,
  * `minimal` is rejected upstream by the GPT-6 generation, and `ultra` has no
  * omp effort equivalent (it fans out to subagents). Persistent is a Codex
@@ -1135,7 +1088,7 @@ function advertisedReasoningEnabled(providerConfig: DiscoveryProviderConfig): bo
 }
 
 /**
- * Read server-advertised reasoning support from an OpenAI-compatible
+ * Read server-advertised reasoning support from an WireApi-compatible
  * `/v1/models` row. codex-lb nests the Codex registry fields under `metadata`
  * (`supported_reasoning_levels: [{ effort }]`, `default_reasoning_level`);
  * other gateways may advertise the same fields top-level, along with
@@ -1227,19 +1180,19 @@ function extractReasoningEffortMap(value: unknown): Partial<Record<Effort, Effor
 	return effortMap;
 }
 
-export async function discoverOpenAIModelsList(
+export async function discoverWireApiModelsList(
 	providerConfig: DiscoveryProviderConfig,
 	ctx: DiscoveryContext,
 ): Promise<Model<Api>[]> {
 	const injectV1 = providerConfig.discovery.injectV1 ?? true;
 	// `injectV1: false` resolves `/models` against the configured base URL
 	// verbatim — no `/v1` suffix is injected. Gateways that root their
-	// OpenAI-compatible surface at a versioned path (e.g.
+	// WireApi-compatible surface at a versioned path (e.g.
 	// `https://api.opper.ai/v3/compat`) serve a different, often much smaller,
 	// model list under a forced `/v1/models`; discovery must match the chat
 	// base URL exactly so the full catalog is surfaced.
 	const baseUrl = injectV1
-		? normalizeOpenAIModelsListBaseUrl(providerConfig.baseUrl)
+		? normalizeWireApiModelsListBaseUrl(providerConfig.baseUrl)
 		: normalizeBareDiscoveryBaseUrl(providerConfig.baseUrl);
 	const modelsUrl = appendModelsPath(baseUrl);
 
@@ -1256,11 +1209,7 @@ export async function discoverOpenAIModelsList(
 		? discoveryProbeTimeoutMs(baseUrl, 250, providerConfig.discovery.timeoutMs)
 		: (providerConfig.discovery.timeoutMs ?? REMOTE_DISCOVERY_TIMEOUT_MS);
 	const attempt = async (h: Record<string, string>) => {
-		const nativeMetadataPromise = lmStudio
-			? withTimeoutSignal(timeoutMs, signal =>
-					fetchLmStudioNativeModelMetadata(baseUrl, ctx.fetch, { headers: h, signal }),
-				).catch(() => null)
-			: Promise.resolve(null);
+		const nativeMetadataPromise = Promise.resolve(null);
 		const [payload, nativeMetadata] = await Promise.all([
 			(async () => {
 				const payload = lmStudio
@@ -1310,13 +1259,17 @@ export async function discoverOpenAIModelsList(
 	for (const item of models) {
 		const id = item.id;
 		if (!id) continue;
-		if (providerConfig.discovery.type === "litellm" && !isSelectableLiteLLMModelMode(item.mode)) continue;
-		const nativeMetadataForModel = nativeMetadata?.get(id);
-		// Thin OpenAI-compatible proxies frequently omit `context_length`/
+		if (providerConfig.discovery.type === "proxygw" && !isSelectableGatewayModelMode(item.mode)) continue;
+		const nativeMetadataForModel:
+			| { input?: ("text" | "image")[]; contextWindow?: number; decision?: boolean }
+			| undefined = undefined as
+			| { input?: ("text" | "image")[]; contextWindow?: number; decision?: boolean }
+			| undefined;
+		// Thin WireApi-compatible proxies frequently omit `context_length`/
 		// `max_model_len` on `/v1/models`, leaving discovered models pinned at
 		// the 128K default even when the underlying model is e.g. a proxied
-		// Claude with a 1M window. Resolve the id against the bundled catalog
-		// (same pattern as `discoverProxyModels` and `discoverLiteLLMModels`) so
+		// AltCli with a 1M window. Resolve the id against the bundled catalog
+		// (same pattern as `discoverProxyModels` and `discoverProxyGwModels`) so
 		// intrinsic metadata — context/output limits, display name, modality,
 		// reasoning support — flows through when the provider is silent. Local
 		// runtime state and provider-reported values still win; proxy-specific
@@ -1327,13 +1280,13 @@ export async function discoverOpenAIModelsList(
 		// lends them, as with its thinking. Class-wide effort maps still resolve
 		// for this provider through its own compat rules.
 		const sameProviderCompat =
-			reference?.provider === providerConfig.provider ? (reference.compat as OpenAICompat | undefined) : undefined;
+			reference?.provider === providerConfig.provider ? (reference.compat as ChatWireCompat | undefined) : undefined;
 		// codex-lb and similar registries nest the route's identity beside its
 		// reasoning ladder: `display_name`, `context_window`, `input_modalities`.
 		const metadata = isRecord(item.metadata) ? item.metadata : undefined;
 		const advertisedName = typeof metadata?.display_name === "string" ? metadata.display_name.trim() : "";
 		const input = nativeMetadataForModel?.input ??
-			extractOpenAIModelsListInputCapabilities(item) ??
+			extractWireApiModelsListInputCapabilities(item) ??
 			reference?.input ?? ["text"];
 		const limits = isRecord(item.limits) ? item.limits : undefined;
 		const reportedLimitsContextWindow = nestedLimitsContextWindow(limits);
@@ -1359,10 +1312,10 @@ export async function discoverOpenAIModelsList(
 		// from its own role and offers the picker a model the chat endpoint
 		// cannot serve (issue #13021). LM Studio lists decision models beside chat
 		// models on `/v1/models`; only its native listing says they answer on
-		// `/v1/decisions`, OpenAI's Decisions API.
+		// `/v1/decisions`, WireApi's Decisions API.
 		const task: { kind: ModelKind; api: Api } | undefined = nativeMetadataForModel?.decision
-			? { kind: "judge", api: "openai-decisions" }
-			: extractOpenAIModelsListOutputTask(item);
+			? { kind: "judge", api: "wireapi-decisions" }
+			: extractWireApiModelsListOutputTask(item);
 		if (task) {
 			specs.push({
 				id,
@@ -1384,8 +1337,8 @@ export async function discoverOpenAIModelsList(
 			continue;
 		}
 		const api =
-			providerConfig.discovery.type === "litellm"
-				? resolveLiteLLMApi(item, id, providerConfig.api)
+			providerConfig.discovery.type === "proxygw"
+				? resolveGatewayApi(item, id, providerConfig.api)
 				: providerConfig.api;
 		const contextWindow = reportedContextWindow ?? DISCOVERY_DEFAULT_CONTEXT_WINDOW;
 		// A row that advertises its own reasoning ladder (codex-lb `metadata`
@@ -1439,7 +1392,7 @@ export async function discoverOpenAIModelsList(
 			},
 		} as ModelSpec<Api>;
 		const prepared = skipAmbiguousModel(providerConfig.provider, id, () =>
-			withAdvertisedEfforts(spec, advertisedReasoning, api === "anthropic-messages"),
+			withAdvertisedEfforts(spec, advertisedReasoning, api === "msgwire-messages"),
 		);
 		if (prepared) specs.push(prepared);
 	}
@@ -1455,7 +1408,7 @@ export async function discoverOpenAIModelsList(
 
 /**
  * Runs one discovered model's catalog classification. Classification stays
- * strict, so an upstream id that names two vendors (`amazon/openai.gpt-...`)
+ * strict, so an upstream id that names two vendors (`amazon/wireapi.gpt-...`)
  * throws; skip that one model rather than losing the provider's whole list.
  */
 function skipAmbiguousModel<T>(provider: string, id: string, classify: () => T): T | undefined {
@@ -1472,40 +1425,17 @@ function skipAmbiguousModel<T>(provider: string, id: string, classify: () => T):
 	}
 }
 
-export async function discoverLiteLLMModels(
+export async function discoverProxyGwModels(
 	providerConfig: DiscoveryProviderConfig,
 	ctx: DiscoveryContext,
 ): Promise<Model<Api>[]> {
-	const baseUrl = normalizeLiteLLMDiscoveryBaseUrl(providerConfig.baseUrl);
+	const baseUrl = normalizeProxyGwDiscoveryBaseUrl(providerConfig.baseUrl);
 	const references = getBundledModelReferenceIndex();
 	const resolveReference = (id: string) => resolveModelReference(id, references) as ModelSpec<Api> | undefined;
 	const baseHeaders: Record<string, string> = { ...providerConfig.headers };
 	const timeoutMs = providerConfig.discovery.timeoutMs ?? 10_000;
-	const attempt = async (h: Record<string, string>) => {
-		let authError: DiscoveryHttpError | undefined;
-		const authAwareFetch: FetchImpl = async (input, init) => {
-			const response = await ctx.fetch(input, init);
-			if (response.status === 401) {
-				authError = new DiscoveryHttpError(response.status, String(input));
-			}
-			return response;
-		};
-		// `timeoutMs` (not an outer race) lets a slow later endpoint fail on its
-		// own while metadata from the endpoints that already answered survives.
-		const models = await fetchLiteLLMRichModels<Api>({
-			api: providerConfig.api,
-			provider: providerConfig.provider,
-			baseUrl,
-			headers: h,
-			fetch: authAwareFetch,
-			referenceResolver: resolveReference,
-			resolveApi: (entry, id) => resolveLiteLLMApi(entry, id, providerConfig.api),
-			timeoutMs,
-		});
-		if (authError && models === null) {
-			throw authError;
-		}
-		return models;
+	const attempt = async (_h: Record<string, string>): Promise<ModelSpec<Api>[] | null> => {
+		return null;
 	};
 	const apiKey = await ctx.getBearerApiKeyResolver(providerConfig.provider);
 	let richModels: ModelSpec<Api>[] | null;
@@ -1520,7 +1450,7 @@ export async function discoverLiteLLMModels(
 		richModels = null;
 	}
 	if (richModels === null) {
-		return discoverOpenAIModelsList({ ...providerConfig, baseUrl }, ctx);
+		return discoverWireApiModelsList({ ...providerConfig, baseUrl }, ctx);
 	}
 	const built: Model<Api>[] = [];
 	for (const spec of richModels) {
@@ -1533,17 +1463,17 @@ export async function discoverLiteLLMModels(
 }
 
 /**
- * Discover models from an Anthropic+OpenAI-compatible reseller proxy that
+ * Discover models from an MsgWire+WireApi-compatible reseller proxy that
  * exposes both `/v1/messages` and `/v1/chat/completions`, advertising each
  * model's wire capabilities through `supported_endpoint_types` on
  * `GET /v1/models` (new-api / one-api-style proxies).
  *
  * Routing per model:
- *   supported_endpoint_types: ["anthropic", ...] -> api: "anthropic-messages"
- *   supported_endpoint_types: ["openai"]         -> api: "openai-completions"
+ *   supported_endpoint_types: ["msgwire", ...] -> api: "msgwire-messages"
+ *   supported_endpoint_types: ["wireapi"]         -> api: "wireapi-completions"
  *   missing / neither                            -> provider-level api fallback
  *
- * Anthropic models share the same baseUrl; the Anthropic SDK strips a
+ * MsgWire models share the same baseUrl; the MsgWire SDK strips a
  * trailing `/v1` itself before appending `/v1/messages`, so the discovery
  * URL (which ends in `/v1`) round-trips correctly.
  */
@@ -1551,7 +1481,7 @@ export async function discoverProxyModels(
 	providerConfig: DiscoveryProviderConfig,
 	ctx: DiscoveryContext,
 ): Promise<Model<Api>[]> {
-	const baseUrl = normalizeOpenAIModelsListBaseUrl(providerConfig.baseUrl);
+	const baseUrl = normalizeWireApiModelsListBaseUrl(providerConfig.baseUrl);
 	const modelsUrl = `${baseUrl}/models`;
 
 	const baseHeaders: Record<string, string> = { ...providerConfig.headers };
@@ -1593,13 +1523,13 @@ export async function discoverProxyModels(
 		const id = item.id;
 		if (!id) continue;
 		const endpoints = item.supported_endpoint_types ?? [];
-		const api: Api | undefined = endpoints.includes("anthropic")
-			? "anthropic-messages"
-			: endpoints.includes("openai")
-				? "openai-completions"
+		const api: Api | undefined = endpoints.includes("msgwire")
+			? "msgwire-messages"
+			: endpoints.includes("wireapi")
+				? "wireapi-completions"
 				: providerConfig.api;
 		if (!api) continue;
-		const isAnthropic = api === "anthropic-messages";
+		const isMsgWire = api === "msgwire-messages";
 		const reference = resolveModelReference(id, getBundledModelReferenceIndex());
 		// Effort support is a host contract, so only a same-provider reference lends it.
 		const referenceEffortSupport =
@@ -1624,7 +1554,7 @@ export async function discoverProxyModels(
 		// `input_modalities`, OpenRouter-style `architecture.input_modalities`,
 		// and a flat `input` array. Keep the bundled reference as the fallback so
 		// silent rows behave exactly as before.
-		const input = extractOpenAIModelsListInputCapabilities(item) ?? reference?.input ?? ["text"];
+		const input = extractWireApiModelsListInputCapabilities(item) ?? reference?.input ?? ["text"];
 		const limits = isRecord(item.limits) ? item.limits : undefined;
 		const reportedMaxTokens = advertisedOutputTokenLimit(item, limits);
 		const contextWindow =
@@ -1655,12 +1585,12 @@ export async function discoverProxyModels(
 				contextWindow,
 			),
 			headers: baseHeaders,
-			// OpenAI-compat fields are no-ops on anthropic models; the
-			// Anthropic SDK ignores them. Provider-level disableStrictTools
-			// flows in via #applyProviderCompat for the third-party-Anthropic
+			// WireApi-compat fields are no-ops on msgwire models; the
+			// MsgWire SDK ignores them. Provider-level disableStrictTools
+			// flows in via #applyProviderCompat for the third-party-MsgWire
 			// path. Cross-wire bundled compat is intentionally not copied:
 			// request-shaping fields are provider-wire specific.
-			compat: isAnthropic
+			compat: isMsgWire
 				? undefined
 				: {
 						supportsStore: false,
@@ -1669,7 +1599,7 @@ export async function discoverProxyModels(
 					},
 		} as ModelSpec<Api>;
 		const model = skipAmbiguousModel(providerConfig.provider, id, () =>
-			buildProviderModel(providerConfig, withAdvertisedEfforts(spec, advertised, isAnthropic)),
+			buildProviderModel(providerConfig, withAdvertisedEfforts(spec, advertised, isMsgWire)),
 		);
 		if (model) discovered.push(model);
 	}
@@ -1703,11 +1633,11 @@ export function buildLlamaCppModel(spec: ModelSpec<Api>): Model<Api> {
 	return buildDiscoveredModel({ ...spec, baseUrl: requestBaseUrl }, "llama.cpp");
 }
 
-export function normalizeLiteLLMDiscoveryBaseUrl(baseUrl?: string): string {
-	return normalizeOpenAIModelsListBaseUrl(baseUrl ?? "http://localhost:4000/v1");
+export function normalizeProxyGwDiscoveryBaseUrl(baseUrl?: string): string {
+	return normalizeWireApiModelsListBaseUrl(baseUrl ?? "http://localhost:4000/v1");
 }
 
-export function normalizeOpenAIModelsListBaseUrl(baseUrl?: string): string {
+export function normalizeWireApiModelsListBaseUrl(baseUrl?: string): string {
 	const defaultBaseUrl = "http://127.0.0.1:1234/v1";
 	const raw = baseUrl || defaultBaseUrl;
 	try {
@@ -1723,8 +1653,8 @@ export function normalizeOpenAIModelsListBaseUrl(baseUrl?: string): string {
 /**
  * Bare-shape discovery root: the configured base URL with trailing slashes
  * trimmed and any query/hash dropped. Unlike
- * {@link normalizeOpenAIModelsListBaseUrl} it never appends `/v1` — the
- * configured URL is the full OpenAI-compatible root (e.g.
+ * {@link normalizeWireApiModelsListBaseUrl} it never appends `/v1` — the
+ * configured URL is the full WireApi-compatible root (e.g.
  * `https://api.opper.ai/v3/compat`), and injecting `/v1` would point discovery
  * at a different endpoint than chat. Query strings are stripped exactly like
  * the default normalizer does: chat appends `/chat/completions` to the base

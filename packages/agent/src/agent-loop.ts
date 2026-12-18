@@ -261,19 +261,8 @@ export function resolveOwnedDialectFromEnv(value: string | undefined): Dialect |
 	switch (value) {
 		case "1":
 		case "true":
-			return "glm";
-		case "glm":
-		case "hermes":
-		case "kimi":
 		case "xml":
-		case "anthropic":
-		case "deepseek":
-		case "harmony":
-		case "qwen3":
-		case "gemini":
-		case "gemma":
-		case "minimax":
-			return value;
+			return "xml";
 		default:
 			return undefined;
 	}
@@ -533,7 +522,7 @@ function snapshotAssistantContentBlock(block: AssistantContentBlock): AssistantC
 			return { ...block };
 		case "redactedThinking":
 			return { ...block };
-		case "anthropicServerTool":
+		case "msgwireServerTool":
 			return { ...block, block: cloneJsonTree(block.block) };
 		case "fallback":
 			return { ...block, from: { ...block.from }, to: { ...block.to } };
@@ -756,7 +745,7 @@ function coerceToolResult(raw: unknown): { result: AgentToolResult<unknown>; mal
 		});
 	}
 	const isError = explicitError || invalidBlocks > 0 || providerMetadataResult.malformed;
-	// Anthropic rejects tool_result blocks with is_error: true and empty content.
+	// MsgWire rejects tool_result blocks with is_error: true and empty content.
 	if (isError && !hasSubstantiveToolResultContent(content)) {
 		content.length = 0;
 		content.push({ type: "text", text: EMPTY_ERROR_TOOL_RESULT_TEXT });
@@ -1080,10 +1069,10 @@ export function normalizeMessagesForProvider(
 	messages: Context["messages"],
 	model: AgentLoopConfig["model"],
 ): Context["messages"] {
-	// The anthropic and ollama transports apply `stripThinkingHistory` with their
+	// The msgwire and ollama transports apply `stripThinkingHistory` with their
 	// own turn-shape rules; chat completions has no wire-level handling, so the
 	// history is stripped here.
-	const compat = model.api === "openai-completions" ? model.compat : undefined;
+	const compat = model.api === "wireapi-completions" ? model.compat : undefined;
 	if (!compat || !("stripThinkingHistory" in compat) || compat.stripThinkingHistory !== true) {
 		return messages;
 	}
@@ -1157,7 +1146,7 @@ function injectIntentIntoSchema(
 	// honest with intent tracing. Adding a sibling root `properties: { i }` /
 	// `required: [i]` would force every input to satisfy both root *and* a
 	// branch, leaving no satisfiable shape because each branch's
-	// `additionalProperties: false` rejects every other field — and OpenAI
+	// `additionalProperties: false` rejects every other field — and WireApi
 	// strict sanitization later promotes that sibling to a closed root
 	// `type: "object"` that rejects every non-`i` key outright. allOf is not
 	// alternation (its members are sub-constraints), so we don't recurse into it.
@@ -1864,7 +1853,7 @@ async function runLoopBody(
 				// does not gate continuation validity: replaying a tool_use turn with the
 				// tool_results appended is accepted whether the turn ended on `tool_use` or
 				// `end_turn` (adaptive/interleaved-thinking Opus routinely emits tool calls
-				// under `end_turn`; verified against the live Anthropic API). The only
+				// under `end_turn`; verified against the live MsgWire API). The only
 				// continuation hazard is a thinking block carrying a stale/invalid signature,
 				// which `transformMessages` already neutralizes — it strips the signature on
 				// non-`toolUse` turns and the encoder downgrades the unsigned block to text,
@@ -3237,7 +3226,7 @@ function resolveToolForCall(
 	toolCall: AgentToolCall,
 	resolveFallbackTool: AgentLoopConfig["resolveFallbackTool"],
 ): AgentTool<any> | undefined {
-	// Tools emitted via OpenAI's custom-tool path (e.g. `apply_patch` on GPT-5)
+	// Tools emitted via WireApi's custom-tool path (e.g. `apply_patch` on GPT-5)
 	// come back under their wire-level name, which may differ from the
 	// harness-internal `name`. Match on either, preferring `name` for
 	// determinism if both somehow collide.

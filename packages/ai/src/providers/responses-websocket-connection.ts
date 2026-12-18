@@ -2,11 +2,7 @@ import type { IncomingMessage } from "node:http";
 import type { RawSseEvent } from "../types";
 import { createRequestDebugSession, isRequestDebugEnabled, type RequestDebugResponseLog } from "../utils/request-debug";
 import { notifyRawSseEvent } from "../utils/sse-debug";
-import {
-	extractWebSocketHandshakeHeaders,
-	isOpenAIResponsesProgressEvent,
-	toWebSocketHeaders,
-} from "../utils/websocket";
+import { extractWebSocketHandshakeHeaders, isResponsesWireProgressEvent, toWebSocketHeaders } from "../utils/websocket";
 
 export type ResponsesWebSocketTransportErrorReason =
 	| "closed"
@@ -77,7 +73,7 @@ const InspectableSocket = require("ws") as new (
 ) => UpgradeInspectableWebSocket;
 
 export function isResponsesWebSocketProgressEvent(event: unknown): boolean {
-	if (isOpenAIResponsesProgressEvent(event)) return true;
+	if (isResponsesWireProgressEvent(event)) return true;
 	return typeof event === "object" && event !== null && "type" in event && event.type === "response.done";
 }
 

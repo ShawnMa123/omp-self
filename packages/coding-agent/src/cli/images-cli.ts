@@ -20,9 +20,6 @@ import {
 	type ProviderFileClient,
 	type ProviderFileProvider,
 } from "../blob-broker/provider-file-types";
-import { createAnthropicFileClient } from "../blob-broker/provider-files-anthropic";
-import { createGeminiProviderFileClient } from "../blob-broker/provider-files-gemini";
-import { createOpenAIFileClient } from "../blob-broker/provider-files-openai";
 import {
 	type BlobBrokerSavingsStatus,
 	blobBrokerSavingsJournalPath,
@@ -174,7 +171,7 @@ interface ImagesContext {
 	readonly flags: ImagesCommandArgs["flags"];
 }
 
-const PROVIDER_FILE_PROVIDERS = ["openai", "anthropic", "google"] as const satisfies readonly ProviderFileProvider[];
+const PROVIDER_FILE_PROVIDERS = ["wireapi", "msgwire", "google"] as const satisfies readonly ProviderFileProvider[];
 
 const BINARY_BY_DESTINATION: Readonly<Partial<Record<BlobDestinationId, string>>> = {
 	cloudflared: "cloudflared",
@@ -225,19 +222,7 @@ const DEFAULT_DEPENDENCIES: ImagesCliDependencies = {
 		await storage.credentials.reload();
 		return storage;
 	},
-	createProviderFileClient: (provider, credential, fetchImpl) => {
-		const create =
-			provider === "openai"
-				? createOpenAIFileClient
-				: provider === "anthropic"
-					? createAnthropicFileClient
-					: createGeminiProviderFileClient;
-		for (const model of getBundledModels(provider)) {
-			const client = create(model, credential, fetchImpl);
-			if (client) return client;
-		}
-		return null;
-	},
+	createProviderFileClient: () => null,
 	queryStatus: queryBlobBrokerStatus,
 	queryDoctor: queryBlobBrokerDoctor,
 	queryProbe: queryBlobBrokerProbe,
@@ -278,7 +263,7 @@ function publicStatus(status: BlobBrokerStatus | null): SafeDaemonStatus {
 }
 
 function providerFileStatus(indexPath: string, snapshot: ImagesProviderFileSnapshot): ProviderFileCacheStatus {
-	const providers: Record<ProviderFileProvider, number> = { openai: 0, anthropic: 0, google: 0 };
+	const providers: Record<ProviderFileProvider, number> = { wireapi: 0, msgwire: 0, google: 0 };
 	let bytes = 0;
 	let entries = 0;
 	const now = Date.now();
@@ -423,7 +408,7 @@ async function providerAuthCheck(deps: ImagesCliDependencies): Promise<ImagesDoc
 			"config:provider-files",
 			authenticated.length > 0,
 			`Authentication is available for: ${authenticated.join(", ")}`,
-			"No OpenAI, Anthropic, or Google authentication is available",
+			"No WireApi, MsgWire, or Google authentication is available",
 		);
 	} catch {
 		return {

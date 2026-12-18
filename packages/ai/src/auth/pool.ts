@@ -354,7 +354,7 @@ export class CredentialPool implements CredentialsApi {
 
 	/**
 	 * Gets cached credentials for a provider.
-	 * @param provider - Provider name (e.g., "anthropic", "openai")
+	 * @param provider - Provider name (e.g., "msgwire", "wireapi")
 	 * @returns Array of stored credentials, empty if none exist
 	 */
 	entries(provider: string): StoredCredential[] {
@@ -369,7 +369,7 @@ export class CredentialPool implements CredentialsApi {
 	 * out of the cache: its stored rows stay on disk untouched, but no read,
 	 * selection, refresh, usage probe or broker snapshot sees them until it is
 	 * turned back on (see {@link CredentialPool.#syncPause}).
-	 * @param provider - Provider name (e.g., "anthropic", "openai")
+	 * @param provider - Provider name (e.g., "msgwire", "wireapi")
 	 * @param stored - Array of stored credentials to cache
 	 */
 	replace(provider: string, stored: StoredCredential[], localMutation = true): void {

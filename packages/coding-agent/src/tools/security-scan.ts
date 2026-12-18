@@ -132,7 +132,7 @@ export class SecurityScanTool implements AgentTool<typeof securityScanSchema, Se
 		const { authStorage } = this.session;
 		if (!authStorage) throw new ToolError("Codex Security cloud requires the authentication registry");
 		const sessionId = this.session.getSessionId?.() ?? undefined;
-		const account = selectSecurityOAuthAccount(authStorage, "openai-codex", credentialId, sessionId);
+		const account = selectSecurityOAuthAccount(authStorage, "wireapi-codex", credentialId, sessionId);
 		return new CodexSecurityCloudClient({ authStorage, account });
 	}
 

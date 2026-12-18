@@ -6,16 +6,16 @@
  */
 
 import { canUseRemoteCompaction, resolveMethodSettings } from "../registry";
-import { isAnthropicRemoteCompactionModel } from "./anthropic";
+import { isMsgWireRemoteCompactionModel } from "./msgwire";
 import { hasConfiguredRemoteEndpoint } from "./endpoint";
-import { isOpenAiRemoteCompactionModel } from "./openai";
+import { isWireApiRemoteCompactionModel } from "./wireapi";
 
-export * from "./anthropic";
+export * from "./msgwire";
 export * from "./endpoint";
-export * from "./openai";
+export * from "./wireapi";
 
 /** Active remote compaction backend route for `model` and `settings`. */
-export type RemoteCompactionProviderKind = "endpoint" | "anthropic" | "openai" | "other" | "none";
+export type RemoteCompactionProviderKind = "endpoint" | "msgwire" | "wireapi" | "other" | "none";
 
 /** Identify which server-compaction backend handles `model` under `settings`. */
 export function resolveRemoteCompactionProvider(
@@ -24,7 +24,7 @@ export function resolveRemoteCompactionProvider(
 ): RemoteCompactionProviderKind {
 	const engine = resolveMethodSettings(settings, "remote");
 	if (hasConfiguredRemoteEndpoint(engine)) return "endpoint";
-	if (isAnthropicRemoteCompactionModel(model, engine)) return "anthropic";
-	if (isOpenAiRemoteCompactionModel(model, engine)) return "openai";
+	if (isMsgWireRemoteCompactionModel(model, engine)) return "msgwire";
+	if (isWireApiRemoteCompactionModel(model, engine)) return "wireapi";
 	return canUseRemoteCompaction(model, engine) ? "other" : "none";
 }

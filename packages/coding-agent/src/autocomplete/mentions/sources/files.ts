@@ -159,7 +159,7 @@ export class FilesMentionSource implements MentionSource {
 
 	/**
 	 * Synchronous check whether `head` is an existing top-level directory in the workspace.
-	 * Used by `parseMentionQuery` to disambiguate `src/foo` (Files) from `anthropic/opus` (Models).
+	 * Used by `parseMentionQuery` to disambiguate `src/foo` (Files) from `msgwire/opus` (Models).
 	 */
 	isKnownDirSync(head: string): boolean {
 		if (!head || head.includes("\0")) return false;

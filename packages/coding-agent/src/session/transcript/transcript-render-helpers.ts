@@ -24,8 +24,8 @@ export function spokenAssistantMessage(text: string, timestamp: number): Assista
 	return {
 		role: "assistant",
 		content: [{ type: "text", text }],
-		api: "openai-codex-responses",
-		provider: "openai-codex",
+		api: "wireapi-codex-responses",
+		provider: "wireapi-codex",
 		model: LIVE_MODEL,
 		usage: SPOKEN_USAGE,
 		stopReason: "stop",
@@ -191,6 +191,5 @@ export function assistantShowsError(message: AssistantAgentMessage): boolean {
 export function assistantUsageIsBilled(usage: AssistantAgentMessage["usage"]): boolean {
 	if (usage.input > 0 || usage.output > 0) return true;
 	if (usage.cacheRead > 0 || usage.cacheWrite > 0) return true;
-	if ((usage.premiumRequests ?? 0) > 0) return true;
 	return false;
 }

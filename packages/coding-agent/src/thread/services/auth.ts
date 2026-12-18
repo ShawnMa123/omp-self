@@ -20,7 +20,7 @@
  *   source of truth. The mirror never installs key config into the shared
  *   `AuthStorage` and forwards `!command` cache invalidations to main.
  *   {@link prewarmModelRegistryMirror} builds and composes a mirror eagerly.
- * - The Anthropic slow-mode lane registry: the worker's process singleton takes
+ * - The MsgWire slow-mode lane registry: the worker's process singleton takes
  *   its lanes from main's, so every thread shares one state per account.
  */
 import { AuthStorage, type SessionRestrictionLease, type UsageProvider } from "@oh-my-pi/pi-ai";
@@ -39,11 +39,11 @@ import {
 import { logger } from "@oh-my-pi/pi-utils";
 import { ModelRegistry } from "../../config/model-registry";
 import {
-	AnthropicSlowModeController,
-	type AnthropicSlowModeHookOptions,
-	AnthropicSlowModeLanes,
-	anthropicSlowModeLanes,
-} from "../../session/anthropic-slow-mode";
+	MsgWireSlowModeController,
+	type MsgWireSlowModeHookOptions,
+	MsgWireSlowModeLanes,
+	msgwireSlowModeLanes,
+} from "../../session/msgwire-slow-mode";
 import type { MainThreadLink, WorkerThreadLink } from "../protocol";
 import { type RemoteObject, type RpcServe, registerRpcError, rpcSync } from "../rpc";
 import type { ThreadService, WorkerPeer } from "../services";
@@ -76,7 +76,7 @@ type MirrorHost = WireCallback<[registry: ModelRegistry]>;
 /** Boot globals of {@link authService}. */
 export interface AuthServiceGlobals {
 	/** Main thread's slow-mode lane registry (a {@link RemoteSlowModeLanes} on the worker). */
-	readonly slowModeLanes: AnthropicSlowModeLanes;
+	readonly slowModeLanes: MsgWireSlowModeLanes;
 	/** The worker hands main its mirror host at boot; {@link prewarmModelRegistryMirror} calls it. */
 	readonly attachMirrorHost: (host: MirrorHost) => void;
 }
@@ -343,7 +343,7 @@ function serveAuthStorage(state: PeerAuthState): RpcServe<AuthStorage, AuthStora
 }
 
 /** Rebuild a worker's slow-mode hook options; its `notify` may reject once the link closes. */
-function hookOptions(wire: WireSlowModeHookOptions): AnthropicSlowModeHookOptions {
+function hookOptions(wire: WireSlowModeHookOptions): MsgWireSlowModeHookOptions {
 	const notify = wire.notify;
 	return {
 		lowPriority: () => wire.lowPriority,
@@ -352,7 +352,7 @@ function hookOptions(wire: WireSlowModeHookOptions): AnthropicSlowModeHookOption
 	};
 }
 
-function serveSlowModeLane(state: PeerAuthState): RpcServe<AnthropicSlowModeController, SlowModeLaneProtocol> {
+function serveSlowModeLane(state: PeerAuthState): RpcServe<MsgWireSlowModeController, SlowModeLaneProtocol> {
 	return {
 		isActive: (lane, now) => lane.isActive(now),
 		activeResetsAtSec: (lane, now) => lane.activeResetsAtSec(now),
@@ -490,21 +490,21 @@ export const authService: ThreadService = {
 			(value): value is ModelRegistry => value instanceof ModelRegistry,
 			serveModelRegistry(peerState(link)),
 		);
-		link.exportClass<AnthropicSlowModeLanes, SlowModeLanesProtocol>(
+		link.exportClass<MsgWireSlowModeLanes, SlowModeLanesProtocol>(
 			SLOW_MODE_LANES_KIND,
-			(value): value is AnthropicSlowModeLanes => value instanceof AnthropicSlowModeLanes,
+			(value): value is MsgWireSlowModeLanes => value instanceof MsgWireSlowModeLanes,
 			{ lane: (lanes, key) => lanes.lane(key) },
 		);
-		link.exportClass<AnthropicSlowModeController, SlowModeLaneProtocol>(
+		link.exportClass<MsgWireSlowModeController, SlowModeLaneProtocol>(
 			SLOW_MODE_LANE_KIND,
-			(value): value is AnthropicSlowModeController => value instanceof AnthropicSlowModeController,
+			(value): value is MsgWireSlowModeController => value instanceof MsgWireSlowModeController,
 			serveSlowModeLane(peerState(link)),
 		);
 	},
 
 	globals(peer: WorkerPeer): AuthServiceGlobals {
 		const state = peerState(peer.link);
-		return { slowModeLanes: anthropicSlowModeLanes, attachMirrorHost: host => state.mirrorHost.resolve(host) };
+		return { slowModeLanes: msgwireSlowModeLanes, attachMirrorHost: host => state.mirrorHost.resolve(host) };
 	},
 
 	onWorkerExit(peer: WorkerPeer): void {
@@ -533,7 +533,7 @@ export const authService: ThreadService = {
 			throw new Error("auth service: boot globals lack the main thread's slow-mode lanes");
 		}
 		const lanes = globals.slowModeLanes;
-		anthropicSlowModeLanes.useLaneSource(key => lanes.lane(key));
+		msgwireSlowModeLanes.useLaneSource(key => lanes.lane(key));
 		const host: MirrorHost = registry => {
 			// Decoding `registry` built the mirror; composing the catalog now keeps first use cheap.
 			prewarmedMirrors.add(registry);

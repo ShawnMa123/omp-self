@@ -49,7 +49,7 @@ export const GALLERY_PROMPT_CACHE = {
 	coldModel: {
 		...PROMPT_CACHE_WARM,
 		state: "cold",
-		reason: { kind: "model", from: "Claude Opus 4.5", to: "Claude Sonnet 4.5" },
+		reason: { kind: "model", from: "AltCli Opus 4.5", to: "AltCli Sonnet 4.5" },
 		warming: undefined,
 	},
 } satisfies Record<string, PromptCacheStatus>;
@@ -62,8 +62,8 @@ export function galleryStatusFacts(overrides: Partial<StatusFacts> = {}): Status
 	const tokens = 124_000;
 	return {
 		model: {
-			id: "claude-sonnet-4-5",
-			name: "Claude Sonnet 4.5",
+			id: "altcli-sonnet-4-5",
+			name: "AltCli Sonnet 4.5",
 			thinking: true,
 			contextWindow: GALLERY_CONTEXT_WINDOW,
 		},

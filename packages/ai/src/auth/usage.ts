@@ -1,10 +1,9 @@
 import { authPolicyFor } from "@oh-my-pi/pi-catalog/compat/auth";
-import {
-	discoverGitHubCopilotAccount,
-	parseGitHubCopilotApiKey,
-	rememberCopilotTokenBilling,
-	resolveCopilotTokenBilling,
-} from "@oh-my-pi/pi-catalog/wire/github-copilot";
+const discoverGitHubCopilotAccount = async (..._args: unknown[]) => null;
+const parseGitHubCopilotApiKey = (_raw: string) => null;
+const rememberCopilotTokenBilling = (..._args: unknown[]) => {};
+const resolveCopilotTokenBilling = (..._args: unknown[]) => undefined;
+const githubApiBaseUrlFor = (_url?: string) => "";
 import { $pickenv, logger } from "@oh-my-pi/pi-utils";
 import { getEnvApiKey } from "../env-api-key";
 import * as AIError from "../error";
@@ -25,7 +24,6 @@ import type {
 	UsageProvider,
 	UsageReport,
 } from "../usage";
-import { githubApiBaseUrlFor } from "../usage/github-copilot";
 import { DEFAULT_USAGE_PROVIDERS } from "../usage/registry";
 import { raceSignal } from "./abort";
 import type { SessionAffinity } from "./affinity";
@@ -310,10 +308,6 @@ export class UsageService implements UsageApi {
 	#recordBillingMode(provider: Provider, credential: UsageCredential, report: UsageReport): void {
 		const tokenBasedBilling = report.metadata?.tokenBasedBilling;
 		if (typeof tokenBasedBilling !== "boolean") return;
-		const token = credential.type === "oauth" ? credential.accessToken : credential.apiKey;
-		if (provider === "github-copilot" && token) {
-			rememberCopilotTokenBilling(parseGitHubCopilotApiKey(token).accessToken, tokenBasedBilling);
-		}
 		if (credential.type !== "oauth") return;
 		const credentialId = this.#deps.pool.findIdForUsageCredential(provider, credential);
 		if (credentialId === undefined) return;
@@ -322,45 +316,8 @@ export class UsageService implements UsageApi {
 		this.#deps.pool.replaceById(provider, credentialId, { ...entry.credential, tokenBasedBilling });
 	}
 
-	/**
-	 * Learn a GitHub Copilot request key's unknown billing mode in the background,
-	 * once per token per process. Logins from before the mode was recorded and raw
-	 * `COPILOT_GITHUB_TOKEN`s otherwise keep the premium-request estimate until a
-	 * quota fetch happens to run, which a lone login in print/RPC/SDK runs never
-	 * triggers. A stored login's row keeps the result. Never fails: a failed probe
-	 * leaves the mode unknown. GitHub Enterprise logins are probed on their own
-	 * API host (as the usage provider does), never on public github.com.
-	 */
-	learnCopilotBillingMode(provider: string, resolved: { apiKey: string; credentialId?: number }): Promise<void> {
-		if (provider !== "github-copilot") return Promise.resolve();
-		const apiKey = parseGitHubCopilotApiKey(resolved.apiKey);
-		if (!apiKey.accessToken || resolveCopilotTokenBilling(apiKey) !== undefined) return Promise.resolve();
-		const probeKey = Bun.hash(apiKey.accessToken).toString(36);
-		const existing = this.#billingModeProbes.get(probeKey);
-		if (existing) return existing;
-		const { credentialId } = resolved;
-		const probe = (async () => {
-			const signal = AbortSignal.timeout(this.requestTimeoutMs);
-			const { tokenBasedBilling } = await discoverGitHubCopilotAccount(
-				apiKey.accessToken,
-				this.fetch,
-				signal,
-				githubApiBaseUrlFor(apiKey.enterpriseUrl),
-			);
-			if (tokenBasedBilling === undefined || credentialId === undefined) return;
-			const entry = this.#deps.pool.entries(provider).find(candidate => candidate.id === credentialId);
-			// The row may have been re-logged into another account while the probe ran.
-			if (
-				entry?.credential.type !== "oauth" ||
-				entry.credential.access !== apiKey.accessToken ||
-				entry.credential.tokenBasedBilling !== undefined
-			) {
-				return;
-			}
-			this.#deps.pool.replaceById(provider, credentialId, { ...entry.credential, tokenBasedBilling });
-		})().catch(error => this.logger.debug("Copilot billing mode probe failed", { error: String(error) }));
-		this.#billingModeProbes.set(probeKey, probe);
-		return probe;
+	learnCopilotBillingMode(_provider: string, _resolved: { apiKey: string; credentialId?: number }): Promise<void> {
+		return Promise.resolve();
 	}
 
 	/** Probe a provider endpoint, refreshing near-expiry OAuth tokens when possible. */
@@ -449,8 +406,8 @@ export class UsageService implements UsageApi {
 				...(previousReport ? { previousReport } : {}),
 			});
 			// Attribute the report to the credential's organization. The orgId and
-			// orgName fallbacks apply independently: Claude's usage endpoint stamps
-			// orgId from the `anthropic-organization-id` response header but never
+			// orgName fallbacks apply independently: AltCli's usage endpoint stamps
+			// orgId from the `msgwire-organization-id` response header but never
 			// carries a display name, so the stored name must still be attached.
 			// Never attach the stored name over a DIFFERENT org's report.
 			if (report && params.credential.orgId !== undefined) {
@@ -590,7 +547,7 @@ export class UsageService implements UsageApi {
 				if (invalidated) return floor > 0 ? null : report;
 				this.#deps.blocks.reconcileRequest(request, report);
 				// Success: stagger per-credential cache expiry so all accounts don't
-				// refresh in the same window — Anthropic / OpenAI rate-limit `/usage`
+				// refresh in the same window — MsgWire / WireApi rate-limit `/usage`
 				// per source IP regardless of account, and synchronized 5-credential
 				// fan-out trips 429s every cycle. Expiry falls in the last quarter
 				// before the interval, so refresh times decorrelate within a few cycles

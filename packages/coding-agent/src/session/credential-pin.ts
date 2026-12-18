@@ -1,7 +1,7 @@
 /**
  * Session-file persistence of the OAuth account that served a session.
  *
- * Provider prompt caches are account-scoped (Anthropic bills a full cache
+ * Provider prompt caches are account-scoped (MsgWire bills a full cache
  * re-write after an account flip), and the auth store's session-sticky routing
  * is process-local when a remote auth broker is configured — the broker
  * store's KV cache is in-memory, so sticky rows die with the CLI process.
@@ -30,8 +30,8 @@ interface CredentialPinIdentity {
 
 /**
  * Stable identifier for a provider account within its billing scope. The
- * digest covers the full scope tuple — the same account in two orgs (Anthropic
- * multi-subscription) or projects (Gemini) is two distinct cache domains and
+ * digest covers the full scope tuple — the same account in two orgs (MsgWire
+ * multi-subscription) or projects (AuxWire) is two distinct cache domains and
  * must produce two distinct pins. The digest input is the persisted contract
  * for `CredentialPinEntry.hash` — changing it orphans every recorded pin.
  *

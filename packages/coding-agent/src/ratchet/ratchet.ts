@@ -5,7 +5,7 @@
  * completeness and held-out leakage checks, and the round decision — so the
  * kernel facade only forwards arguments.
  *
- * On-disk layout (`.omp/ratchet/<flow>/`) follows the claude-api skill's eval
+ * On-disk layout (`.omp/ratchet/<flow>/`) follows the altcli-api skill's eval
  * layout so its report builders can read it: `_state.json`, `baseline/`,
  * `v<N>/` each holding `results.jsonl`, optional `errors.jsonl`, and
  * `traces/<id>_rep<k>.json` (train cases only).
@@ -493,14 +493,14 @@ function firstNumber(record: Record<string, unknown>, keys: readonly string[]): 
 	return undefined;
 }
 
-/** Normalize Anthropic-, OpenAI-, and catalog-shaped usage blocks. */
+/** Normalize MsgWire-, WireApi-, and catalog-shaped usage blocks. */
 export function normalizeUsage(raw: unknown): Usage | undefined {
 	if (!isRecord(raw)) return undefined;
 	let input = firstNumber(raw, ["input_tokens", "prompt_tokens", "input"]) ?? 0;
 	const output = firstNumber(raw, ["output_tokens", "completion_tokens", "output"]) ?? 0;
 	let cacheRead = firstNumber(raw, ["cache_read_input_tokens", "cache_read_tokens", "cacheRead"]) ?? 0;
 	const cacheWrite = firstNumber(raw, ["cache_creation_input_tokens", "cache_write_tokens", "cacheWrite"]) ?? 0;
-	// OpenAI counts cached prompt tokens inside prompt_tokens.
+	// WireApi counts cached prompt tokens inside prompt_tokens.
 	const details = raw.prompt_tokens_details;
 	if (typeof raw.prompt_tokens === "number" && isRecord(details) && typeof details.cached_tokens === "number") {
 		cacheRead = details.cached_tokens;

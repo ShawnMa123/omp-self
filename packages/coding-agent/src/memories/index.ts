@@ -856,7 +856,7 @@ function extractPersistableMessages(payload: string): AgentMessage[] {
 /**
  * Memory requests are one-shot: each sends a prompt built from one rollout (or
  * the current raw memories) and nothing reads its prefix again. A cache write
- * would only add the write premium on top of the input price, and Anthropic
+ * would only add the write premium on top of the input price, and MsgWire
  * OAuth would otherwise default it to the 1h tier (twice the input price).
  */
 const MEMORY_CACHE_RETENTION: CacheRetention = "none";
@@ -1284,15 +1284,15 @@ async function completeMemoryPrompt(
 					maxTokens: request.maxTokens,
 					reasoning: clampThinkingLevelForModel(model, request.effort),
 					cacheRetention: MEMORY_CACHE_RETENTION,
-					// OpenAI chat-completions owns its transient retries in the HTTP
+					// WireApi chat-completions owns its transient retries in the HTTP
 					// transport; never restart that budget at the provider/oneshot layers.
-					maxHttpAttempts: model.api === "openai-completions" ? 3 : undefined,
+					maxHttpAttempts: model.api === "wireapi-completions" ? 3 : undefined,
 				},
 			);
 		},
 		{
 			provider: model.provider,
-			maxAttempts: model.api === "openai-completions" ? 1 : undefined,
+			maxAttempts: model.api === "wireapi-completions" ? 1 : undefined,
 			onAttempt: message => journal?.(message, request.input),
 		},
 	);

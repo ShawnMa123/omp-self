@@ -1,6 +1,6 @@
 import type { OAuthRefreshReason } from "../../auth/types";
 import type { FetchImpl } from "../../types";
-import type { DpopPrivateJwk } from "./dpop";
+export type DpopPrivateJwk = Record<string, unknown>;
 
 export type OAuthCredentials = {
 	refresh: string;
@@ -18,7 +18,7 @@ export type OAuthCredentials = {
 	 */
 	tokenBasedBilling?: boolean;
 	/**
-	 * Organization/workspace the token is scoped to (e.g. an Anthropic org
+	 * Organization/workspace the token is scoped to (e.g. an MsgWire org
 	 * UUID or canonical Factory org ID). Lets one account email hold
 	 * credentials for multiple subscriptions.
 	 */
@@ -57,7 +57,7 @@ export type OAuthCredentials = {
 	/**
 	 * Epoch ms of the interactive login that minted this grant. Set by
 	 * `AuthStorage.oauth.login`; token refreshes preserve it. Providers with an
-	 * absolute grant lifetime (Anthropic expires the whole refresh-token
+	 * absolute grant lifetime (MsgWire expires the whole refresh-token
 	 * family ~30 days after authorization regardless of rotation) estimate
 	 * re-login deadlines from it when {@link refreshExpires} is unknown.
 	 */
@@ -71,7 +71,7 @@ export type OAuthCredentials = {
 	/**
 	 * Space-separated scopes the token endpoint granted at login (`scope` in
 	 * the token response), when the rule maps them. Lets callers skip features
-	 * a narrower grant cannot use, such as Anthropic's 1-year login without
+	 * a narrower grant cannot use, such as MsgWire's 1-year login without
 	 * `user:file_upload`. Absent on rows minted before scopes were recorded.
 	 */
 	scope?: string;
@@ -119,7 +119,7 @@ export interface OAuthProviderInfo {
 	loginGroup?: { title: string; label: string; order: number };
 	/**
 	 * Provider id the login stores credentials under, when it differs from `id`
-	 * (e.g. `openai-codex-device` ⇒ `openai-codex`). Lets callers map a login
+	 * (e.g. `wireapi-codex-device` ⇒ `wireapi-codex`). Lets callers map a login
 	 * entry back to the model provider it authenticates.
 	 */
 	storeCredentialsAs?: string;

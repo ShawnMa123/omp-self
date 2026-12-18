@@ -230,7 +230,7 @@ export function parseMentionQuery(textBeforeCursor: string, options?: MentionPar
 		};
 	}
 
-	// `head/tail` disambiguation between provider-scoped models (`anthropic/opus`) and directories (`src/ui`).
+	// `head/tail` disambiguation between provider-scoped models (`msgwire/opus`) and directories (`src/ui`).
 	let syntaxLock: MentionCategoryId | undefined;
 	const firstSlash = rawBody.indexOf("/");
 	if (firstSlash > 0) {

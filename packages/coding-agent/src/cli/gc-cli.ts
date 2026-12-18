@@ -4,8 +4,6 @@ import * as path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
-import { withStatsSyncLock } from "@oh-my-pi/omp-stats/aggregator";
-import { isCompressScratchPath } from "@oh-my-pi/omp-stats/parser";
 import {
 	errorMessage,
 	formatBytes,
@@ -1920,6 +1918,16 @@ async function runArchiveGc(
 	await cleanupHistoryRowsForArchivedSessions(options, archiveRoot, archivedSessionIds, result);
 	await cleanupStatsRowsForArchivedSessions(options, archiveRoot, archivedSessions, result);
 	return result;
+}
+
+const COMPRESS_SCRATCH_PREFIX = ".omp-gc-compress-";
+
+function isCompressScratchPath(relativePath: string): boolean {
+	return relativePath.split(/[\\/]/).some(part => part.startsWith(COMPRESS_SCRATCH_PREFIX));
+}
+
+async function withStatsSyncLock<T>(_dbPath: string, fn: () => Promise<T>): Promise<T> {
+	return fn();
 }
 
 /** Every file of a session: its transcript plus its artifact tree (subagent transcripts, tool output). */

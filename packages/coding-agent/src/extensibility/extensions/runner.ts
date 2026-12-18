@@ -3074,7 +3074,7 @@ export class ExtensionRunner {
 	 * Whether a hook-rewritten history message carries the same bytes it carried
 	 * on the previous pass. A first sighting counts as repeated: the message is
 	 * new to the tail, and treating it as volatile would keep the rolling
-	 * Anthropic breakpoint off every message a tool loop appends. A projection
+	 * MsgWire breakpoint off every message a tool loop appends. A projection
 	 * that later differs is marked per-call from then on, call by call.
 	 */
 	#projectionChange(historyMessage: AgentMessage, message: AgentMessage): "same" | "changed" | "unhashable" {

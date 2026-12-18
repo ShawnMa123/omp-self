@@ -95,6 +95,19 @@ split-debuginfo = "off"
 opt-level = 3
 codegen-units = 16
 
+[profile.lite-release]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+debug = false
+strip = true
+split-debuginfo = "off"
+
+[profile.lite-release.package."*"]
+opt-level = "s"
+codegen-units = 1
+
 [profile.local]
 inherits = "release"
 # No LTO: the local addon is rebuilt on every edit, and thin LTO made each

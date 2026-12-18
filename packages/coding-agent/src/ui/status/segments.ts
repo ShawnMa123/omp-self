@@ -138,7 +138,7 @@ function modelLabel(facts: StatusFacts, options: StatusLineSegmentOptions["model
 	const model = facts.model;
 	const id = model?.id || "no-model";
 	const raw = model?.name || id;
-	const name = raw.startsWith("Claude ") ? raw.slice(7) : raw;
+	const name = raw.startsWith("AltCli ") ? raw.slice(7) : raw;
 	let label = name;
 	if (options.display === "id") label = id;
 	else if (options.display === "full") label = name !== id ? `${id} (${name})` : id;

@@ -193,12 +193,12 @@ export class SessionStatsTracker {
 		let totalCacheWrite = 0;
 		let totalTokens = 0;
 		let totalCost = 0;
-		let totalPremiumRequests = 0;
-		let creditCost = 0;
-		let committedCreditCost = 0;
-		let committedAcuCost = 0;
-		let hasCredits = false;
-		let tokensMissingCalls = 0;
+		const totalPremiumRequests = 0;
+		const creditCost = 0;
+		const committedCreditCost = 0;
+		const committedAcuCost = 0;
+		const hasCredits = false;
+		const tokensMissingCalls = 0;
 		const routedModels: Record<string, number> = {};
 		const editRejections: Record<string, number> = {};
 		const addUsage = (usage: Usage): void => {
@@ -208,16 +208,7 @@ export class SessionStatsTracker {
 			totalCacheRead += usage.cacheRead;
 			totalCacheWrite += usage.cacheWrite;
 			totalTokens += usage.totalTokens;
-			totalPremiumRequests += usage.premiumRequests ?? 0;
 			totalCost += usage.cost.total;
-			if (usage.tokensMissing) tokensMissingCalls++;
-			const credits = usage.credits;
-			if (credits !== undefined) {
-				hasCredits = true;
-				creditCost += credits.cost ?? 0;
-				committedCreditCost += credits.committedCost ?? 0;
-				committedAcuCost += credits.acuCost ?? 0;
-			}
 		};
 		for (const message of state.messages) {
 			if (message.role === "user") {

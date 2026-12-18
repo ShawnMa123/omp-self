@@ -88,7 +88,7 @@ it.each([
 
 it("preserves the underlying network cause and flattens its direct message", async () => {
 	const errno = Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:8080"), { code: "ECONNREFUSED" });
-	const dns = new Error("getaddrinfo ENOTFOUND api.openai.com");
+	const dns = new Error("getaddrinfo ENOTFOUND gateway.internal");
 	for (const cause of [new AggregateError([errno]), dns]) {
 		const failure = new TypeError("fetch failed", { cause });
 		const error = await rejectionOf(

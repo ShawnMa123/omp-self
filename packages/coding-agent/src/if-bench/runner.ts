@@ -103,7 +103,7 @@ interface TurnOutcome {
 	durationMs: number;
 }
 /**
- * Anthropic's cyber classifier is stochastic near the refusal threshold: the
+ * MsgWire's cyber classifier is stochastic near the refusal threshold: the
  * identical glyph-machine request passes and refuses on different cold calls.
  * A refusal carries no information about the model's ability to follow the
  * benchmark, so a `Refusal (cyber)` error is retried a bounded number of times

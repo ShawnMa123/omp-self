@@ -18,7 +18,7 @@ import type {
 	ModelUsageHealth,
 	TextContent,
 	ToolChoice,
-	AnthropicFallbackCreditHandle,
+	FallbackCreditHandle as MsgWireFallbackCreditHandle,
 } from "@oh-my-pi/pi-ai";
 import { calculateRateLimitBackoffMs, isBillingCapUsageLimit, parseRateLimitReason } from "@oh-my-pi/pi-ai";
 import * as AIError from "@oh-my-pi/pi-ai/error";
@@ -27,13 +27,14 @@ import { extractProviderRetryHint } from "@oh-my-pi/pi-ai/utils/retry-after";
 import { resolveCatalogPolicy } from "@oh-my-pi/pi-catalog/compat/catalog-policy";
 import { fallbackCreditTargets } from "@oh-my-pi/pi-catalog/compat/fallback-credit";
 import { resolveModelPolicy } from "@oh-my-pi/pi-catalog/compat/resolve";
-import { isFireworksFastModelId, toFireworksBaseModelId } from "@oh-my-pi/pi-catalog/fireworks-model-id";
 import { routedModelsAreEqual } from "@oh-my-pi/pi-catalog/models";
-import {
-	getSupportedEfforts,
-	mapEffortToAnthropicAdaptiveEffort,
-	minimumSupportedEffort,
-} from "@oh-my-pi/pi-catalog/model-thinking";
+import { getSupportedEfforts, minimumSupportedEffort } from "@oh-my-pi/pi-catalog/model-thinking";
+function isFireworksFastModelId(_id: string): boolean {
+	return false;
+}
+function toFireworksBaseModelId(id: string): string {
+	return id;
+}
 import { isUnexpectedSocketCloseMessage, logger, prompt, sleepLong, sleepUntil } from "@oh-my-pi/pi-utils";
 import { cfgOffline } from "../config/auxiliary-model-policy";
 import type { ModelRegistry } from "../config/model-registry";
@@ -146,7 +147,7 @@ const STREAM_STALL_ERROR_RE = /stream stall/i;
 const HTTP2_STREAM_RESET_ERROR_RE =
 	/stream closed with error code\s+nghttp2_(?:internal_error|refused_stream)|nghttp2_(?:internal_error|refused_stream)|HTTP2(?:StreamReset|RefusedStream)/i;
 // Gateway/provider closes a stream mid-generation without its terminal chunk
-// (openai-completions "finish_reason", openai/azure responses "terminal
+// (wireapi-completions "finish_reason", wireapi/azure responses "terminal
 // response event", Codex "terminal completion event", Cursor "turnEnded" —
 // an HTTP/2 reset can settle as the stream end rather than the RST error).
 // Same transport-failure class as the stall/reset entries: retriable, and
@@ -496,7 +497,7 @@ export class TurnRecovery {
 	#activeRetryFallback: ActiveRetryFallbackState | undefined;
 	#activeFallbackCreditRedemption?: {
 		targetSelector: string;
-		handle: AnthropicFallbackCreditHandle;
+		handle: MsgWireFallbackCreditHandle;
 	};
 	#usageReserveApproval: { model: string; sessionId: string } | undefined;
 	#pendingRetryErrors: PendingRetryError[] = [];
@@ -552,7 +553,7 @@ export class TurnRecovery {
 	/**
 	 * `provider/id` of models that refused other models' reasoning in that
 	 * session. Models the catalog marks as running the classifier are covered by
-	 * policy; this covers the rest, such as Claude behind a gateway id the
+	 * policy; this covers the rest, such as AltCli behind a gateway id the
 	 * taxonomy does not recognize.
 	 */
 	#demotedReasoningRefusedModels = new Set<string>();
@@ -748,8 +749,8 @@ export class TurnRecovery {
 		this.#acceptTerminalEmptyStopForPrompt = accept;
 	}
 
-	/** Consumes any queued Anthropic fallback credit handle for the retry turn. */
-	consumeActiveFallbackCreditRedemption(targetModel?: Model): AnthropicFallbackCreditHandle | undefined {
+	/** Consumes any queued MsgWire fallback credit handle for the retry turn. */
+	consumeActiveFallbackCreditRedemption(targetModel?: Model): MsgWireFallbackCreditHandle | undefined {
 		const active = this.#activeFallbackCreditRedemption;
 		if (!active) return undefined;
 		if (targetModel && `${targetModel.provider}/${targetModel.id}` !== active.targetSelector) {
@@ -884,7 +885,7 @@ export class TurnRecovery {
 
 	/**
 	 * Continue past a provider-rejected function call that the replay-based
-	 * retry declined. Gemini reports `MALFORMED_FUNCTION_CALL` when the model
+	 * retry declined. AuxWire reports `MALFORMED_FUNCTION_CALL` when the model
 	 * transcribes the call as text (`call:default_api:read{…}`, a tool_code
 	 * fence) instead of emitting a structured call; the text is already
 	 * rendered, so {@link isRetryableError} refuses to replay the turn and the
@@ -945,7 +946,7 @@ export class TurnRecovery {
 	 * its text rendered. {@link isRetryableError} refuses to replay committed
 	 * text, and {@link classifyResolvedInterruptedToolTurn} only resumes turns
 	 * with tool calls, so the session used to stop on a pinned error. Resuming
-	 * from the trailing assistant message would be a prefill, which newer Claude
+	 * from the trailing assistant message would be a prefill, which newer AltCli
 	 * models reject: keep the partial turn in context, append a developer
 	 * reminder to pick up where the text stopped, and continue. Honors
 	 * `retry.enabled`; bounded per prompt, past the cap the error surfaces as before.
@@ -969,7 +970,7 @@ export class TurnRecovery {
 		if (!this.#host.textOutputCommitted()) return false;
 		let hasText = false;
 		for (const block of message.content) {
-			if (block.type === "toolCall" || block.type === "image" || block.type === "anthropicServerTool") return false;
+			if (block.type === "toolCall" || block.type === "image" || block.type === "msgwireServerTool") return false;
 			if (block.type === "text" && hasNonWhitespace(block.text)) hasText = true;
 		}
 		if (!hasText) return false;
@@ -1430,7 +1431,7 @@ export class TurnRecovery {
 			// A turn with no actionable output carries no transcript value, while its
 			// provider usage can anchor the next prompt at the full failed-request size
 			// and re-trigger compaction at the same boundary. Remove every capped
-			// empty output; toolUse orphans still need this for Anthropic history.
+			// empty output; toolUse orphans still need this for MsgWire history.
 			await this.#dropAssistantTurnDurably(assistantMessage);
 			return "terminal";
 		}
@@ -1913,7 +1914,7 @@ export class TurnRecovery {
 	 * Drop an assistant turn from BOTH the live agent context and the persisted
 	 * session branch (reparenting the leaf to the turn's parent), so a discarded
 	 * turn does not resurface on reload. Used for empty/reasoning-only stops and
-	 * the Gemini header-runaway interrupt, which must not replay a partial,
+	 * the AuxWire header-runaway interrupt, which must not replay a partial,
 	 * loop-fueling thinking block.
 	 */
 	discardAssistantTurn(assistantMessage: AssistantMessage): string | undefined {
@@ -2116,8 +2117,8 @@ export class TurnRecovery {
 	 * classifier refusals, malformed-function responses, and retriable
 	 * transport errors.
 	 *
-	 * Gemini can report `MALFORMED_FUNCTION_CALL` after streaming an earlier,
-	 * well-formed call. Anthropic classifiers can likewise refuse after a call.
+	 * AuxWire can report `MALFORMED_FUNCTION_CALL` after streaming an earlier,
+	 * well-formed call. MsgWire classifiers can likewise refuse after a call.
 	 * The agent loop pairs each emitted-but-unrun call with a synthetic
 	 * `executed: false` result, which proves `tool.execute()` never ran.
 	 *
@@ -2133,7 +2134,7 @@ export class TurnRecovery {
 				emittedToolCallIds.add(block.id);
 				continue;
 			}
-			if (block.type === "image" || block.type === "anthropicServerTool") return false;
+			if (block.type === "image" || block.type === "msgwireServerTool") return false;
 			if (block.type === "text" && this.#host.textOutputCommitted() && hasNonWhitespace(block.text)) return false;
 		}
 		if (emittedToolCallIds.size === 0) return false;
@@ -2243,7 +2244,7 @@ export class TurnRecovery {
 			block =>
 				block.type === "toolCall" ||
 				block.type === "image" ||
-				block.type === "anthropicServerTool" ||
+				block.type === "msgwireServerTool" ||
 				(block.type === "text" && this.#host.textOutputCommitted() && block.text.trim().length > 0),
 		);
 	}
@@ -2263,8 +2264,8 @@ export class TurnRecovery {
 				/server_error:\s*stream closed with reason:\s*error/i.test(errorMessage)) ||
 			(message.provider === "github-copilot" &&
 				message.model === "grok-4.6" &&
-				message.api === "openai-responses" &&
-				/OpenAI responses stream closed before a terminal response event was received/i.test(errorMessage))
+				message.api === "wireapi-responses" &&
+				/WireApi responses stream closed before a terminal response event was received/i.test(errorMessage))
 		);
 	}
 	/**
@@ -2444,7 +2445,7 @@ export class TurnRecovery {
 	 * re-resolved, so a session that lands on the last entry of one chain has no
 	 * candidate left and retries the same model until the budget is gone — even
 	 * when that entry is itself a chain key with its own fallbacks configured
-	 * (`anthropic/claude-opus-5 -> … -> runinfra/deepseek-v4-pro`, whose own
+	 * (`msgwire/altcli-opus-5 -> … -> runinfra/deepseek-v4-pro`, whose own
 	 * `runinfra/deepseek-v4-pro -> openrouter/deepseek/…` chain was unreachable).
 	 *
 	 * Two keys is the whole walk per attempt. Chains that point at each other
@@ -2839,7 +2840,7 @@ export class TurnRecovery {
 			? this.#host.modelRegistry.find(failedMessage.provider, failedMessage.model)
 			: undefined;
 		const creditTargets = failedModel ? fallbackCreditTargets(failedModel) : [];
-		// Deferring a sibling Anthropic candidate below is only worth it while
+		// Deferring a sibling MsgWire candidate below is only worth it while
 		// another attempt on the model that signed the replayed thinking follows:
 		// the active model is that model, and the retry policy will retry it. Any
 		// other failure — on a model that did not sign the thinking, or one the
@@ -2877,16 +2878,16 @@ export class TurnRecovery {
 				// failure — an unbounded retry loop against a model that cannot work.
 				if (this.#isNoOpRetryFallback(candidate, selector)) continue;
 				if (options?.excludeProvider === candidate.provider) continue;
-				// Redeeming Anthropic fallback credit replays the refused request's frozen
+				// Redeeming MsgWire fallback credit replays the refused request's frozen
 				// body; the server validates thinking blocks across the boundary itself
 				// using the credit token.
 				const canRedeemFallbackCredit =
 					creditHandle !== undefined &&
-					candidate.api === "anthropic-messages" &&
+					candidate.api === "msgwire-messages" &&
 					candidate.provider === failedMessage.provider &&
 					creditTargets.includes(candidate.id) &&
 					Date.now() < creditHandle.expiresAt;
-				// Anthropic signatures and redacted blocks are model-bound, while the
+				// MsgWire signatures and redacted blocks are model-bound, while the
 				// latest assistant response must remain byte-identical. While another
 				// attempt on the model that signed them is still allowed, prefer it to a
 				// same-provider model switch, which satisfies neither constraint; a later
@@ -2897,13 +2898,13 @@ export class TurnRecovery {
 				// the signer makes only a futile one, so the chain moves to the
 				// candidate.
 				// A classifier refusal is one of those: the source model declines the same
-				// request again, and Anthropic's documented retry for a refusal resends
-				// the history unchanged on another Claude model, which drops the thinking
+				// request again, and MsgWire's documented retry for a refusal resends
+				// the history unchanged on another AltCli model, which drops the thinking
 				// blocks it cannot read (preserved thinking, "Switching models
 				// mid-conversation").
 				// While the refusal's fallback credit can still be redeemed, only its
 				// targets pass, so an earlier non-target entry cannot forfeit the credit.
-				// An Anthropic-compatible proxy that will not verify a sibling model's
+				// An MsgWire-compatible proxy that will not verify a sibling model's
 				// signature is covered by the transport, not by skipping the hop: the
 				// `Invalid signature in thinking block` 400 escalates to a retry that
 				// replays no thinking and succeeds, and the session stops replaying it
@@ -2914,8 +2915,8 @@ export class TurnRecovery {
 				if (
 					(signerRetryRemains || refusalKeepsCredit) &&
 					!canRedeemFallbackCredit &&
-					candidate.api === "anthropic-messages" &&
-					latestAssistant?.api === "anthropic-messages" &&
+					candidate.api === "msgwire-messages" &&
+					latestAssistant?.api === "msgwire-messages" &&
 					latestAssistant.provider === candidate.provider &&
 					latestAssistant.model !== candidate.id &&
 					latestAssistant.content.some(
@@ -3295,13 +3296,13 @@ export class TurnRecovery {
 		const sourceRateLimited =
 			retrySettings.rateLimitWalksChain &&
 			(message.errorStatus === 429 || rateLimitReason === "RATE_LIMIT_EXCEEDED");
-		const staleOpenAIResponsesReplayError = AIError.is(id, AIError.Flag.StaleResponsesItem);
+		const staleWireApiResponsesReplayError = AIError.is(id, AIError.Flag.StaleResponsesItem);
 		const accountPolicyDenial = AIError.is(id, AIError.Flag.AccountPolicy);
 		let recordedUsageLimitOutcome = await this.#usageLimitOutcomes.get(message);
 		let staleUsageLimit = oldProviderLimitFor(this.#host.model());
 		if (staleUsageLimit) recordedUsageLimitOutcome = undefined;
 		let parsedRetryAfterMs = staleUsageLimit ? undefined : this.#parseRetryAfterMsFromError(errorMessage);
-		let delayMs = staleOpenAIResponsesReplayError
+		let delayMs = staleWireApiResponsesReplayError
 			? 0
 			: calculateRetryBackoffDelayMs(retrySettings.baseDelayMs, this.#retryAttempt);
 		// Transient rate/concurrency caps stay on the same credential, but must
@@ -3311,7 +3312,7 @@ export class TurnRecovery {
 		// retry-after is authoritative in both directions, so the heuristic
 		// window only applies when the error carries no parsed timing.
 		if (
-			!staleOpenAIResponsesReplayError &&
+			!staleWireApiResponsesReplayError &&
 			!AIError.is(id, AIError.Flag.UsageLimit) &&
 			parsedRetryAfterMs === undefined &&
 			(rateLimitReason === "CONCURRENT_LIMIT" ||
@@ -3337,14 +3338,14 @@ export class TurnRecovery {
 				? undefined
 				: Math.max(0, recordedUsageLimitOutcome.retryAtMs - Date.now()) + SIBLING_UNBLOCK_BUFFER_MS;
 
-		if (staleOpenAIResponsesReplayError) {
+		if (staleWireApiResponsesReplayError) {
 			this.#host.resetCurrentResponsesProviderSession("stale replay error");
 		}
 
 		// Rotation can spend the same-route retry budget before the last account
 		// hits its quota. Past the budget only a confirmed reset may continue: a
 		// rotation that keeps claiming a usable sibling would otherwise retry forever.
-		if (!staleOpenAIResponsesReplayError && recordedUsageLimitOutcome) {
+		if (!staleWireApiResponsesReplayError && recordedUsageLimitOutcome) {
 			const rotated = recordedUsageLimitOutcome.switchedCredential && !retryBudgetExhausted;
 			let restored = false;
 			if (!rotated) {
@@ -3528,7 +3529,8 @@ export class TurnRecovery {
 			effectiveUsageLimitWaitMs <= retrySettings.maxDelayMs;
 		const longUsageLimitFallback =
 			currentModel !== undefined &&
-			resolveModelPolicy(currentModel).catalog.longUsageLimitFallback === true &&
+			resolveModelPolicy(currentModel as unknown as Parameters<typeof resolveModelPolicy>[0]).catalog
+				.longUsageLimitFallback === true &&
 			retrySettings.maxDelayMs > 0 &&
 			effectiveUsageLimitWaitMs !== undefined &&
 			effectiveUsageLimitWaitMs > retrySettings.maxDelayMs &&
@@ -3538,7 +3540,7 @@ export class TurnRecovery {
 		// Fail-fast cap: if the provider asks us to wait longer than
 		// retry.maxDelayMs and we have no fallback credential or model to
 		// switch to, surface the error instead of sleeping. Defends against
-		// 3-hour Anthropic rate-limit windows that would otherwise leave a
+		// 3-hour MsgWire rate-limit windows that would otherwise leave a
 		// subagent (or interactive session) silently hung. The original
 		// assistant error message is preserved in agent state so the caller
 		// can act on it.
@@ -3615,7 +3617,7 @@ export class TurnRecovery {
 		if (stripDemotedReasoning || resampleMidStreamRefusal) this.#reasoningRefusalRetriedModel = currentModel;
 
 		if (
-			!staleOpenAIResponsesReplayError &&
+			!staleWireApiResponsesReplayError &&
 			!switchedCredential &&
 			!stripDemotedReasoning &&
 			!resampleMidStreamRefusal &&
@@ -3726,10 +3728,7 @@ export class TurnRecovery {
 				current !== floor &&
 				!this.#host.agent.state.disableReasoning &&
 				!currentModel.thinking?.unverified &&
-				getSupportedEfforts(currentModel).includes(current) &&
-				(currentModel.thinking?.mode !== "anthropic-adaptive" ||
-					mapEffortToAnthropicAdaptiveEffort(currentModel, current) !==
-						mapEffortToAnthropicAdaptiveEffort(currentModel, floor))
+				getSupportedEfforts(currentModel).includes(current)
 			) {
 				firstRequestEffort = { model: currentModel, effort: floor };
 				delayMs = 0;

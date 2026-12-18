@@ -74,7 +74,7 @@ const SERVICE_TIER_BLOCK_SCOPE_PREFIX = "service-tier:";
  * Scope key for "this credential was refused `serviceTier` on `modelId`".
  * Read only by tier-preferring selection, never by ordinary block checks: the
  * credential still serves the model at standard speed. Keyed by model because
- * both the entitlement (Codex Ultrafast per model) and the refusal (a Claude
+ * both the entitlement (Codex Ultrafast per model) and the refusal (a AltCli
  * model without fast mode) are model-specific.
  */
 export function serviceTierBlockScope(
@@ -687,7 +687,7 @@ export class CredentialBlocks implements BlocksApi {
 	/**
 	 * Whether a fresh report could lift what currently blocks this credential.
 	 *
-	 * Claude reports can heal legacy account-wide quota blocks too. Explicit
+	 * AltCli reports can heal legacy account-wide quota blocks too. Explicit
 	 * auth/account-policy blocks never justify a usage probe.
 	 */
 	canHeal(

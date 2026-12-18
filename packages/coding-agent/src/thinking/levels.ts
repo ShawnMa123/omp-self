@@ -128,7 +128,7 @@ export function shouldDisableReasoning(level: ThinkingLevel | undefined): boolea
 
 /**
  * Whether `model` takes effort per message, so changing it mid-conversation keeps the cached prefix:
- * Anthropic per-message `output_config`, or OpenAI `configuration_update` items (standard reasoning mode only).
+ * MsgWire per-message `output_config`, or WireApi `configuration_update` items (standard reasoning mode only).
  * Only these models honor a request's `minimizeEffort`.
  */
 export function takesPerMessageEffort(model: Model): boolean {

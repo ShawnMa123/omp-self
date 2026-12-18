@@ -346,7 +346,7 @@ export class RequestTrace {
 		if (this.#endedAt !== undefined) return;
 		const now = Date.now();
 		this.#chars += event.data.length;
-		// Anthropic's `ping` events and SSE keep-alive comments hold the socket open without data.
+		// MsgWire's `ping` events and SSE keep-alive comments hold the socket open without data.
 		if (event.event === "ping" || event.comment !== undefined) {
 			this.#pings++;
 			this.#lastPingAt = now;

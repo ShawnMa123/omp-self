@@ -47,7 +47,7 @@ export default class Models extends Command {
 	static examples = [
 		`# List available chat models, grouped by provider\n  ${APP_NAME} models`,
 		`# List models of every catalog kind\n  ${APP_NAME} models --kind all`,
-		`# List one provider's models (any provider name works)\n  ${APP_NAME} models openai-codex`,
+		`# List one provider's models (any provider name works)\n  ${APP_NAME} models wireapi-codex`,
 		`# Find models by substring\n  ${APP_NAME} models find minimax`,
 		`# Force a fresh catalog fetch (replaces rm -rf ~/.omp/models.db)\n  ${APP_NAME} models refresh`,
 		`# Machine-readable output\n  ${APP_NAME} models --json`,

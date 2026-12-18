@@ -15,11 +15,11 @@ import { parseImageMetadata } from "@oh-my-pi/pi-utils";
  * stayed under the local compaction trigger yet was refused as over-window by
  * the remote probe. Both price with the reading model's catalog image rule
  * ({@link Tokenizer.imageTokens}); a reader without one falls back to the
- * OpenAI Responses wire's rule (GPT-5.5's 32px patches, a per-detail pixel
+ * WireApi Responses wire's rule (GPT-5.5's 32px patches, a per-detail pixel
  * limit and patch budget, x1.2 multiplier).
  */
 
-/** OpenAI image `detail` values; `undefined` means the provider default (`auto`). */
+/** WireApi image `detail` values; `undefined` means the provider default (`auto`). */
 export type ImageDetail = ImageContent["detail"];
 
 export type { ImageSize };
@@ -30,24 +30,24 @@ const UNKNOWN_SIZE: ImageSize = { width: 65_535, height: 65_535 };
 
 let wireRule: ImageTokenization | undefined;
 
-/** The OpenAI Responses wire's image rule, resolved from the catalog once. */
-function openAiWireRule(): ImageTokenization {
+/** The WireApi Responses wire's image rule, resolved from the catalog once. */
+function wireApiWireRule(): ImageTokenization {
 	if (wireRule) return wireRule;
-	const rule = resolveImageTokenization({ api: "openai-responses" });
-	if (!rule) throw new Error("The catalog has no image-tokenization rule for the openai-responses wire");
+	const rule = resolveImageTokenization({ api: "wireapi-responses" });
+	if (!rule) throw new Error("The catalog has no image-tokenization rule for the wireapi-responses wire");
 	wireRule = rule;
 	return rule;
 }
 
 /**
- * Estimated input tokens for one image under `rule`, the OpenAI Responses
+ * Estimated input tokens for one image under `rule`, the WireApi Responses
  * wire's by default. Unknown dimensions (undecodable data, remote URLs,
  * provider file ids) charge the rule's most expensive size.
  */
 export function estimateImageTokens(
 	size: ImageSize | null | undefined,
 	detail?: ImageDetail,
-	rule: ImageTokenization = openAiWireRule(),
+	rule: ImageTokenization = wireApiWireRule(),
 ): number {
 	return imageTokens(rule, size && size.width > 0 && size.height > 0 ? size : UNKNOWN_SIZE, detail);
 }

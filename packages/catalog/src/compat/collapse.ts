@@ -13,7 +13,7 @@
  *   (compiled into `rules.json`) for providers whose routing needs curation
  *   (tier triplets, single-member renames, recycled ids). A
  *   family whose ids carry `{rev}` is a template, instantiated for every
- *   revision the input advertises (`gemini-{rev}-flash` → `gemini-3.8-flash`).
+ *   revision the input advertises (`auxwire-{rev}-flash` → `auxwire-3.8-flash`).
  * - `deriveThinkingPairFamilies`: the global automatic rule — any live
  *   `X` + `X-thinking` pair (trailing or infix token) collapses into `X`,
  *   routing thinking-enabled requests to `X-thinking`. Gated on identical
@@ -110,7 +110,7 @@ export interface EffortVariantFamily {
 
 /**
  * A reviewed family whose ids carry {@link REVISION_PLACEHOLDER}: one
- * `gemini-{rev}-flash` entry stands for every Flash generation the provider
+ * `auxwire-{rev}-flash` entry stands for every Flash generation the provider
  * serves with the same sibling layout. Concrete families with the same
  * instantiated id take precedence.
  */
@@ -449,7 +449,6 @@ function deriveCursorEffortFamilies<TSpec extends VariantSpecLike>(specs: readon
 					member.spec.baseUrl !== first.spec.baseUrl ||
 					member.spec.contextWindow !== first.spec.contextWindow ||
 					member.spec.maxTokens !== first.spec.maxTokens ||
-					member.spec.cursorMaxMode !== first.spec.cursorMaxMode ||
 					!Bun.deepEquals(member.spec.cost, first.spec.cost) ||
 					!Bun.deepEquals(member.spec.compat, first.spec.compat),
 			)
@@ -674,8 +673,8 @@ function reconcileRetiredRouting<TSpec extends VariantSpecLike>(
  * Refresh a collapsed snapshot's thinking surface in place. Bundled catalog and
  * prev-generation snapshots freeze a family's transport, budgets, and routing;
  * discovery emits the canonical id but the exact-id merge never overwrites a
- * stale `family.id` row (e.g. `gemini-3.1-pro`) nor a recycled `extraAliases`
- * row (e.g. `gemini-3-flash`). This re-applies the reviewed-table family's thinking,
+ * stale `family.id` row (e.g. `auxwire-3.1-pro`) nor a recycled `extraAliases`
+ * row (e.g. `auxwire-3-flash`). This re-applies the reviewed-table family's thinking,
  * routing, and default wire id while keeping the spec id (load-bearing for exact
  * selectors and bundled lookups). Returns `spec` by reference when unchanged.
  */
@@ -685,9 +684,9 @@ function refreshCollapsedThinking<TSpec extends VariantSpecLike>(
 	retired: ReadonlySet<string> | undefined,
 ): TSpec {
 	// Scope snapshot self-heal to families carrying a curated per-effort budget
-	// contract (e.g. tiered Gemini 3.x). Their routing targets are all verified
+	// contract (e.g. tiered AuxWire 3.x). Their routing targets are all verified
 	// live, so rebuilding routing here is safe; families without `effortBudgets`
-	// (derived `X`/`X-thinking` pairs, claude pairs, surface-less renames) keep
+	// (derived `X`/`X-thinking` pairs, altcli pairs, surface-less renames) keep
 	// their presence-filtered snapshot routing untouched.
 	const familyThinking = family.thinking;
 	if (!spec.reasoning || familyThinking?.effortBudgets === undefined) return spec;
@@ -787,59 +786,11 @@ export function isReviewedTierVariantWireId(provider: string, wireModelId: strin
  * transport invariant even when live discovery contributes no raw members.
  */
 function reconcileCursorMaxModeFromRouting<TSpec extends VariantSpecLike>(spec: TSpec): TSpec {
-	if (spec.provider !== "cursor" || spec.cursorMaxMode === true) return spec;
-	const routing = spec.thinking?.effortRouting;
-	if (routing === undefined) return spec;
-	const hasMaxModeRoute = Object.values(routing).some(
-		(target): target is string => typeof target === "string" && isCursorMaxModeWireId(target),
-	);
-	return hasMaxModeRoute ? { ...spec, cursorMaxMode: true } : spec;
+	return spec;
 }
 
-/**
- * Index the discovered `max_mode` marker of every live Cursor member by its own
- * wire id. The collapsed row's `cursorMaxMode` is an OR across members, so it
- * says nothing per tier; the transport needs the marker addressable by the wire
- * id it actually sends, because upstream marks tiers the slug cannot identify
- * (the whole Opus `-fast` lane is max-mode, `-low-fast` included). Returns
- * `undefined` when no member carries a marker, so unmarked rosters add no field.
- */
-function cursorMaxModeRoutesOf<TSpec extends VariantSpecLike>(
-	provider: string,
-	memberSpecs: readonly TSpec[],
-): Record<string, boolean> | undefined {
-	if (provider !== "cursor") return undefined;
-	let routes: Record<string, boolean> | undefined;
-	for (const member of memberSpecs) {
-		if (member.cursorMaxMode === undefined) continue;
-		routes ??= {};
-		routes[member.id] = member.cursorMaxMode;
-	}
-	return routes;
-}
-
-/**
- * Lift Cursor's max-mode markers from live member rows onto an already-collapsed
- * snapshot. Bundled catalog and cache rows froze the flag from `memberSpecs[0]`
- * — the `-none`/`-low` tier — so the committed `gpt-5.6-*` / `cursor-grok-*`
- * rows carry `cursorMaxMode: false`. The existing-collapsed pass-through keeps
- * the snapshot verbatim, so a live `GetUsableModels` roster that marks the
- * `-xhigh`/`-max` tiers would be discarded and max-tier requests would keep
- * sending `max_mode: false` on a max-mode-only wire id. The row-level flag
- * mirrors the fresh-collapse aggregation: only the positive case is lifted, so
- * a roster that marks nothing leaves the snapshot alone. The per-wire-id
- * markers are merged on top of the snapshot's own so live rows win per route.
- * Returns `spec` by reference when unchanged.
- */
-function reconcileCursorMaxMode<TSpec extends VariantSpecLike>(spec: TSpec, memberSpecs: readonly TSpec[]): TSpec {
-	const routes = cursorMaxModeRoutesOf(spec.provider, memberSpecs);
-	const lifts = spec.cursorMaxMode !== true && memberSpecs.some(member => member.cursorMaxMode === true);
-	if (routes === undefined && !lifts) return spec;
-	return {
-		...spec,
-		...(lifts ? { cursorMaxMode: true } : {}),
-		...(routes === undefined ? {} : { cursorMaxModeRoutes: { ...spec.cursorMaxModeRoutes, ...routes } }),
-	};
+function reconcileCursorMaxMode<TSpec extends VariantSpecLike>(spec: TSpec, _memberSpecs: readonly TSpec[]): TSpec {
+	return spec;
 }
 
 /**
@@ -959,8 +910,6 @@ function collapseWithTable<TSpec extends VariantSpecLike>(
 		// on a max-mode wire id. Only the positive case is aggregated — an
 		// unmarked family keeps whatever the first member carried. The OR loses
 		// which tier needed it, so the members' own markers are kept per wire id.
-		const cursorMaxMode = memberSpecs.some(spec => spec.cursorMaxMode === true) ? true : undefined;
-		const cursorMaxModeRoutes = cursorMaxModeRoutesOf(firstMember.provider, memberSpecs);
 		const collapsed: TSpec = {
 			...firstMember,
 			id: family.id,
@@ -969,8 +918,6 @@ function collapseWithTable<TSpec extends VariantSpecLike>(
 			input,
 			contextWindow: maxOrNull(memberSpecs.map(spec => spec.contextWindow)),
 			maxTokens: maxOrNull(memberSpecs.map(spec => spec.maxTokens)),
-			...(cursorMaxMode === undefined ? {} : { cursorMaxMode }),
-			...(cursorMaxModeRoutes === undefined ? {} : { cursorMaxModeRoutes }),
 		};
 		if (memberSpecs.some(spec => spec.isProviderDefault === true)) {
 			collapsed.isProviderDefault = true;
@@ -1330,7 +1277,7 @@ export interface BareVariantAliasHit {
  * Provider-agnostic alias lookup for bare-id selectors. Returns the declaring
  * providers so callers can prefer their models when the replacement id exists
  * on unrelated providers too (e.g. a retired Cursor tier id must not resolve
- * to `openai/gpt-5.4`).
+ * to `wireapi/gpt-5.4`).
  */
 export function resolveBareVariantSelector(modelId: string): BareVariantAliasHit | undefined {
 	const normalized = modelId.trim().toLowerCase();

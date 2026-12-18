@@ -8,7 +8,7 @@ export interface UsageAccountIdentity {
 	accountId?: string;
 	projectId?: string;
 	enterpriseUrl?: string;
-	/** Organization/workspace the credential is scoped to (Anthropic multi-subscription). */
+	/** Organization/workspace the credential is scoped to (MsgWire multi-subscription). */
 	orgId?: string;
 	orgName?: string;
 	/** Epoch ms of the interactive login that minted the OAuth grant (see `OAuthCredentials.authorizedAt`). */
@@ -114,7 +114,7 @@ export function collectUnreportedAccounts(
 		const providerReports = byProvider.get(account.provider) ?? [];
 		if (account.usageAuthRejected !== undefined || providerReports.length === 0) return true;
 		if (account.type === "api_key") return false;
-		// Org-decisive attribution when EITHER side carries an org (Anthropic
+		// Org-decisive attribution when EITHER side carries an org (MsgWire
 		// multi-subscription): two orgs share every other identifier, so an
 		// org-scoped account is covered only by its own org's report, and an
 		// identified org-less legacy account is never covered by an org-attributed

@@ -81,9 +81,9 @@ export interface MCPToolDetails {
 	structuredContent?: Record<string, unknown>;
 	/** Structured metadata from the MCP response */
 	mcpMeta?: Record<string, unknown>;
-	/** Provider ID (e.g., "claude", "mcp-json") */
+	/** Provider ID (e.g., "altcli", "mcp-json") */
 	provider?: string;
-	/** Provider display name (e.g., "Claude Code", "MCP Config") */
+	/** Provider display name (e.g., "AltCli Code", "MCP Config") */
 	providerName?: string;
 	/** Latest progress of a running call; present only on partial updates. */
 	progress?: MCPProgress;

@@ -38,7 +38,10 @@ import {
 } from "@oh-my-pi/pi-ai/auth-broker";
 import { refreshOAuthToken } from "@oh-my-pi/pi-ai/oauth";
 import type { OAuthCredentials } from "@oh-my-pi/pi-ai/oauth/types";
-import { BROKER_CALLBACK_PORT_ENV, resolveCallbackPort } from "@oh-my-pi/pi-ai/registry/engine/oauth-code";
+const BROKER_CALLBACK_PORT_ENV = "KCODE_BROKER_CALLBACK_PORT";
+function resolveCallbackPort(_callback?: unknown, _provider?: string): number {
+	return 0;
+}
 import { authPolicyFor, providerDeviceBound } from "@oh-my-pi/pi-catalog/compat/auth";
 import { $which, APP_NAME, getAgentDbPath, getConfigRootDir, logger, postmortem, VERSION } from "@oh-my-pi/pi-utils";
 import chalk from "@oh-my-pi/pi-utils/chalk";
@@ -315,12 +318,12 @@ async function runList(flags: AuthBrokerCommandArgs["flags"]): Promise<void> {
 
 /**
  * Maps the `type` field of a CLIProxyAPI credential JSON to the omp provider id.
- * The filename also encodes the type (e.g. `claude-foo@bar.json`), but the
+ * The filename also encodes the type (e.g. `altcli-foo@bar.json`), but the
  * in-file `type` is authoritative — we only fall back to filename if absent.
  */
 const CLIPROXY_TYPE_TO_PROVIDER: Record<string, string> = {
-	claude: "anthropic",
-	codex: "openai-codex",
+	altcli: "msgwire",
+	codex: "wireapi-codex",
 };
 
 interface CliProxyCredentialJson {

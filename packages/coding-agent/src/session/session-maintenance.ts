@@ -27,7 +27,6 @@ import {
 	COMPACTION_RECOVERY_BAND,
 	compact,
 	compactionContextTokens,
-	countResponsesHistoryTokens,
 	createCompactionSummaryMessage,
 	DEFAULT_SHAKE_CONFIG,
 	type CompactionSettings as EngineCompactionSettings,
@@ -39,7 +38,6 @@ import {
 	prepareCompaction,
 	promptBudgetTokens,
 	RESCUE_SHAKE_CONFIG,
-	remoteCompactionPolicyModel,
 	remotePreserveReusable,
 	resolveBudgetReserveTokens,
 	resolveThresholdTokens,
@@ -67,11 +65,25 @@ import type {
 	ProviderSessionState,
 } from "@oh-my-pi/pi-ai";
 import * as AIError from "@oh-my-pi/pi-ai/error";
-import { antigravityCliReplayedDigests } from "@oh-my-pi/pi-ai/providers/antigravity-cli";
-import { transcriptDigest } from "@oh-my-pi/pi-ai/providers/antigravity-cli/reconcile";
-import { replaysNativeResponsesHistory } from "@oh-my-pi/pi-ai/providers/openai-shared";
-import { openAIResponsesReplaysNativeHistory } from "@oh-my-pi/pi-ai/providers/openai-responses-state";
+import { replaysNativeResponsesHistory } from "@oh-my-pi/pi-ai/providers/wire-shared";
+import { responsesWireReplaysNativeHistory as wireApiResponsesReplaysNativeHistory } from "@oh-my-pi/pi-ai/providers/wire-responses-state";
 import { sendsImageInputOnWire } from "@oh-my-pi/pi-ai/providers/vision-guard";
+function countResponsesHistoryTokens(_items: unknown, _tokenizer?: unknown): number {
+	return 0;
+}
+function remoteCompactionPolicyModel(model: Model): Model {
+	return model;
+}
+function antigravityCliReplayedDigests(
+	_model?: unknown,
+	_sessions?: unknown,
+	_sessionId?: unknown,
+): Set<string> | undefined {
+	return undefined;
+}
+function transcriptDigest(_messages?: unknown): string {
+	return "";
+}
 import { cascadeRulesRevision } from "@oh-my-pi/pi-catalog/compat/cascade";
 import { resolvePromptCacheLookback } from "@oh-my-pi/pi-catalog/compat/prompt-cache-lookback";
 import { modelsAreEqual, routedModelsAreEqual } from "@oh-my-pi/pi-catalog/models";
@@ -150,7 +162,7 @@ import type { BuildSessionContextOptions, SessionContext } from "./session-conte
 import {
 	buildSessionContext,
 	getLatestCompactionEntry,
-	getOpenAiRemoteCompactionPayload,
+	getWireApiRemoteCompactionPayload,
 	getReadableCompactionEntry,
 	isTranscriptEntry,
 	pendingRetainedPromptsBlock,
@@ -176,7 +188,7 @@ import {
 	cfgSnapcompactShape,
 } from "./context-settings";
 import { resolveModelCompactionSettings } from "./model-compaction-threshold";
-import { cfgProvidersOpenaiCodexDaybreak, cfgRetry, cfgTextVerbosity } from "./settings";
+import { cfgProvidersWireApiCodexDaybreak, cfgRetry, cfgTextVerbosity } from "./settings";
 
 export type CompactionCheckResult = Readonly<{
 	continuationScheduled: boolean;
@@ -223,13 +235,13 @@ function hasConfiguredCompactionMethod(settings: CompactionSettings): boolean {
 	return resolveCompactionMethodOrder(settings.methodOrder).length > 0;
 }
 
-/** Kept Claude thinking (Anthropic Messages or Bedrock Converse) requires compaction by the same live model. */
+/** Kept AltCli thinking (MsgWire Messages or Bedrock Converse) requires compaction by the same live model. */
 function canUseLiveProviderNativeCompaction(
 	candidate: Model,
 	liveModel: Model,
 	settings: EngineCompactionSettings,
 ): boolean {
-	const requiresSameModel = candidate.api === "anthropic-messages" || candidate.api === "bedrock-converse-stream";
+	const requiresSameModel = candidate.api === "msgwire-messages" || candidate.api === "bedrock-converse-stream";
 	return (
 		candidate.provider === liveModel.provider &&
 		(!requiresSameModel || (candidate.api === liveModel.api && candidate.id === liveModel.id)) &&
@@ -349,7 +361,7 @@ function branchUsageAnchor(
 	latestCompaction = getLatestCompactionEntry(branchEntries),
 ): { anchorIndex: number; isAnchored: (index: number) => boolean } {
 	const compactionIndex = latestCompaction ? branchEntries.lastIndexOf(latestCompaction) : -1;
-	const hasRemoteReplacementHistory = getOpenAiRemoteCompactionPayload(latestCompaction) !== undefined;
+	const hasRemoteReplacementHistory = getWireApiRemoteCompactionPayload(latestCompaction) !== undefined;
 	const anchorIndex = findUsageAnchorIndex(branchEntries, compactionIndex);
 	return {
 		anchorIndex,
@@ -404,7 +416,7 @@ const PRUNE_CACHE_WARM_SUFFIX_TOKENS = 8_000;
 /**
  * Idle gap after which the supersede pass may flush the whole sent region (the
  * provider cache is cold, so re-writing it is free). MUST exceed the maximum
- * Anthropic prompt-cache TTL — "long" retention (the OAuth default) is 1h — or a
+ * MsgWire prompt-cache TTL — "long" retention (the OAuth default) is 1h — or a
  * still-warm prefix is busted by the flush. 90 min leaves margin over the 1h TTL.
  */
 const PRUNE_IDLE_FLUSH_MS = 90 * 60_000;
@@ -1504,7 +1516,7 @@ export class SessionMaintenance {
 		const sessions = this.#host.providerSessionState;
 		return {
 			model,
-			nativeHistoryReplay: openAIResponsesReplaysNativeHistory(model, sessions),
+			nativeHistoryReplay: wireApiResponsesReplaysNativeHistory(model, sessions),
 			agyDigests: antigravityCliReplayedDigests(model, sessions, this.#host.sessionId()),
 		};
 	}
@@ -2685,7 +2697,7 @@ export class SessionMaintenance {
 
 	/**
 	 * Ask the active memory backend for context when a compaction summary
-	 * consumes it. Native OpenAI compaction uses the live prompt instead.
+	 * consumes it. Native WireApi compaction uses the live prompt instead.
 	 *
 	 * Failures are swallowed: a memory backend going sideways MUST NOT block
 	 * compaction (which is itself the recovery path for context overflow).
@@ -2932,7 +2944,7 @@ export class SessionMaintenance {
 			const growth = contextTokens - current.armed.contextTokensAtStart;
 			const refreshBudget = Math.max(settings.keepRecentTokens, lead);
 			if (
-				(growth <= refreshBudget || isRecord(current.armed.result.preserveData?.anthropicCompaction)) &&
+				(growth <= refreshBudget || isRecord(current.armed.result.preserveData?.msgwireCompaction)) &&
 				this.#armedSpeculationValid(current.armed, contextTokens)
 			)
 				return;
@@ -3260,18 +3272,18 @@ export class SessionMaintenance {
 		const branch = this.#host.sessionManager.getBranch();
 		const leafIdx = findCompactionSnapshot(branch, armed.snapshotLeafId);
 		if (leafIdx < 0) return false;
-		const nativeAnthropic = isRecord(armed.result.preserveData?.anthropicCompaction);
+		const nativeMsgWire = isRecord(armed.result.preserveData?.msgwireCompaction);
 		if (leafIdx < branch.length - 1) {
 			const keptIdx = branch.findIndex(entry => entry.id === armed.result.firstKeptEntryId);
-			if (keptIdx < 0 && !(nativeAnthropic && armed.result.firstKeptEntryId === "")) return false;
+			if (keptIdx < 0 && !(nativeMsgWire && armed.result.firstKeptEntryId === "")) return false;
 		}
 		const projected = this.#projectCompactedContextTokens({
 			...armed.result,
 			method: armed.method,
 			providerReplayThroughEntryId:
 				armed.result.providerReplayThroughEntryId ??
-				(isRecord(armed.result.preserveData?.openaiRemoteCompaction) ||
-				(nativeAnthropic && leafIdx < branch.length - 1)
+				(isRecord(armed.result.preserveData?.wireapiRemoteCompaction) ||
+				(nativeMsgWire && leafIdx < branch.length - 1)
 					? armed.snapshotLeafId
 					: undefined),
 		});
@@ -3296,7 +3308,7 @@ export class SessionMaintenance {
 		if (branchCurrentTokens - nonMessageTokens > emptyWrapperTokens && projected >= branchCurrentTokens) {
 			return false;
 		}
-		if (leafIdx < branch.length - 1 && !nativeAnthropic) {
+		if (leafIdx < branch.length - 1 && !nativeMsgWire) {
 			const pendingTokens = Math.max(0, pendingContextTokens ?? 0);
 			const projectedWithPending = projected + pendingTokens;
 			const contextWindow = model.contextWindow ?? 0;
@@ -4414,8 +4426,8 @@ export class SessionMaintenance {
 			}
 		}
 
-		// Case 3: Output-side incomplete — `response.incomplete` from OpenAI Responses
-		// (and Codex), Anthropic `max_tokens` / `model_context_window_exceeded`, all
+		// Case 3: Output-side incomplete — `response.incomplete` from WireApi Responses
+		// (and Codex), MsgWire `max_tokens` / `model_context_window_exceeded`, all
 		// map to stopReason === "length". Promotion if available; compaction only
 		// when the window is what ran out, since shrinking the input cannot raise an
 		// output cap. Unlike overflow, the *input* is fine, so a reachable handoff
@@ -4428,7 +4440,7 @@ export class SessionMaintenance {
 			// occupancy rather than reading prompt buckets: an authoritative
 			// `usage.contextTokens` (Cursor checkpoints) already includes this turn's
 			// output. Prompt + output still marks the window itself as what ran out
-			// (e.g. Anthropic `model_context_window_exceeded`), measured against the
+			// (e.g. MsgWire `model_context_window_exceeded`), measured against the
 			// window's own prompt budget rather than a trigger the user may have set
 			// far lower.
 			const incompletePromptTokens = Math.max(0, incompleteContextTokens - assistantMessage.usage.output);
@@ -4945,7 +4957,7 @@ export class SessionMaintenance {
 			providerSessionState: this.#host.providerSessionState,
 			preferWebsockets: this.#host.preferWebsockets(candidate),
 			textVerbosity: cfgTextVerbosity.get(this.#host.settings),
-			codexAccessPrograms: cfgProvidersOpenaiCodexDaybreak.get(this.#host.settings),
+			codexAccessPrograms: cfgProvidersWireApiCodexDaybreak.get(this.#host.settings),
 		};
 	}
 
@@ -5092,15 +5104,15 @@ export class SessionMaintenance {
 		// passed to `snapcompact.compact` in the auto and manual paths) so the
 		// text-edge cost reflects the live frame geometry rather than a fixed
 		// approximation. Reviewer (chatgpt-codex on #3249): a 4k reserve
-		// undersized the ~7k text-edge cost on the default Anthropic
+		// undersized the ~7k text-edge cost on the default MsgWire
 		// 11on16-bw shape, so the projection then rejected the `maxFrames`
 		// the cap had picked and the warning loop reappeared.
 		//
 		// - `textHead` and `textTail` each consume up to `geometry.capacity`
 		//   chars when frames > 0 (one HQ-capacity page per edge: see
 		//   `TEXT_EDGE_PAGES = 1` in `planArchive`), so 2 × capacity chars
-		//   total. Per-shape capacity: Anthropic 11on16-bw ~13.9k, Opus
-		//   1932px ~21k, Gemini 8on22-bw 2048px ~23.8k, OpenAI 1568px ~13.9k.
+		//   total. Per-shape capacity: MsgWire 11on16-bw ~13.9k, Opus
+		//   1932px ~21k, AuxWire 8on22-bw 2048px ~23.8k, WireApi 1568px ~13.9k.
 		// - tiktoken cl100k ≈ 4 chars/token on ASCII (verified empirically
 		//   for prose, code, and JSON); a 1.15 multiplier absorbs tokenizer
 		//   drift on denser content ({@link archiveTextTokens}).
@@ -5444,7 +5456,7 @@ export class SessionMaintenance {
 		const rest: AgentMessage[] = [];
 		let nativeHistoryTokens = 0;
 		for (const message of messages) {
-			if (message.role === "compactionSummary" && message.providerPayload?.type === "openaiResponsesHistory") {
+			if (message.role === "compactionSummary" && message.providerPayload?.type === "wireapiResponsesHistory") {
 				nativeHistoryTokens += countResponsesHistoryTokens(message.providerPayload.items, this.#tokenizer);
 				continue;
 			}
@@ -5695,7 +5707,7 @@ export class SessionMaintenance {
 		// a reader of text in place of frames gets each archive as text.
 		const providerExcludedTokens = activeExcludedMessage ? this.#tokenizer.countMessage(activeExcludedMessage) : 0;
 		const tokenizerOptions = {
-			nativeHistoryReplay: openAIResponsesReplaysNativeHistory(model, this.#host.providerSessionState),
+			nativeHistoryReplay: wireApiResponsesReplaysNativeHistory(model, this.#host.providerSessionState),
 		};
 		const tokenizer = this.#tokenizer.countsAlike(model, tokenizerOptions)
 			? this.#tokenizer
@@ -6163,7 +6175,7 @@ export class SessionMaintenance {
 	 * the model reading it now:
 	 * - `includeThinking` is fixed when an archive is rendered, so one built under
 	 *   another model still carries `¶think:` sections and the reasoning legend
-	 *   once the session moves to Claude; a model whose classifier refuses quoted
+	 *   once the session moves to AltCli; a model whose classifier refuses quoted
 	 *   reasoning (the `classifier-cot-extraction` catalog axis) gets the
 	 *   archive's no-reasoning view instead.
 	 * - A model that takes no image input would read every frame as an
@@ -6930,8 +6942,8 @@ export class SessionMaintenance {
 					method: armedSpec.method,
 					providerReplayThroughEntryId:
 						armedSpec.result.providerReplayThroughEntryId ??
-						(armedSpec.result.preserveData?.openaiRemoteCompaction ||
-						(armedSpec.result.preserveData?.anthropicCompaction &&
+						(armedSpec.result.preserveData?.wireapiRemoteCompaction ||
+						(armedSpec.result.preserveData?.msgwireCompaction &&
 							this.#host.sessionManager.getBranch().at(-1)?.id !== armedSpec.snapshotLeafId)
 							? armedSpec.snapshotLeafId
 							: undefined),

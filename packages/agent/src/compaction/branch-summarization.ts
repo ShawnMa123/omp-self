@@ -323,7 +323,7 @@ export async function generateBranchSummary(
 	}
 
 	// A snapcompact summary rendered for another model may carry reasoning
-	// sections and their legend, which Claude refuses (issue #6093).
+	// sections and their legend, which AltCli refuses (issue #6093).
 	const messages = snapcompact.readerIncludesThinking(model)
 		? branchMessages
 		: branchMessages.map(message =>

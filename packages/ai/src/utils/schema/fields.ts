@@ -94,9 +94,9 @@ export const LIFTABLE_TO_DESCRIPTION_FIELDS: Record<string, true> = {
 };
 
 /**
- * Non-structural schema keys stripped during OpenAI strict mode sanitization.
+ * Non-structural schema keys stripped during WireApi strict mode sanitization.
  * These are decorative/validation-only keywords that don't affect the structural
- * shape OpenAI's strict mode enforces.
+ * shape WireApi's strict mode enforces.
  */
 export const NON_STRUCTURAL_SCHEMA_KEYS: Record<string, true> = {
 	format: true,

@@ -2,7 +2,7 @@
  * Wire protocols of the main-thread auth objects a subagent worker reaches by
  * reference: `AuthStorage` (every namespace method as `"<namespace>.<method>"`),
  * `ModelRegistry` (the worker mirror's subscription to main's runtime state,
- * plus the discovery and refresh calls it runs on main), and the Anthropic
+ * plus the discovery and refresh calls it runs on main), and the MsgWire
  * slow-mode lane registry and lanes.
  *
  * Inputs the main thread would have to call back synchronously are carried as
@@ -12,9 +12,11 @@
  * numeric ids held in a main-side table.
  */
 import type {
-	AnthropicSlowModeFailure,
-	AnthropicSlowModeRetry,
-	AnthropicSlowModeSignal,
+	MsgWireSlowModeFailure,
+	MsgWireSlowModeRetry,
+	MsgWireSlowModeSignal,
+} from "../../session/msgwire-slow-mode";
+import type {
 	Api,
 	ApiKeyResolver,
 	AssistantMessage,
@@ -89,11 +91,11 @@ import type {
 	ProviderConfigInput,
 } from "../../config/model-registry";
 import type {
-	AnthropicSlowModeAvailability,
-	AnthropicSlowModeEndReason,
-	AnthropicSlowModeHookOptions,
-	AnthropicSlowModeLane,
-} from "../../session/anthropic-slow-mode";
+	MsgWireSlowModeAvailability,
+	MsgWireSlowModeEndReason,
+	MsgWireSlowModeHookOptions,
+	MsgWireSlowModeLane,
+} from "../../session/msgwire-slow-mode";
 import type { UsageLimitState } from "../../session/usage-limit";
 import type { SearchParams } from "../../web/search/providers/base";
 import type { SearchResponse } from "../../web/search/types";
@@ -104,9 +106,9 @@ export const AUTH_STORAGE_KIND = "auth-storage";
 /** Exported-class kind of `ModelRegistry`. */
 export const MODEL_REGISTRY_KIND = "model-registry";
 /** Exported-class kind of the slow-mode lane registry. */
-export const SLOW_MODE_LANES_KIND = "anthropic-slow-mode-lanes";
+export const SLOW_MODE_LANES_KIND = "msgwire-slow-mode-lanes";
 /** Exported-class kind of one slow-mode lane controller. */
-export const SLOW_MODE_LANE_KIND = "anthropic-slow-mode-lane";
+export const SLOW_MODE_LANE_KIND = "msgwire-slow-mode-lane";
 
 /** Provider → base URL: a worker's sync `baseUrlResolver`, evaluated before the call. Absent = resolver returned undefined. */
 export type BaseUrlTable = Record<string, string>;
@@ -366,10 +368,10 @@ export type MainWebSearch = (params: WireSearchParams) => Promise<SearchResponse
 /**
  * A worker's stream options as a main-side `streamSimple` receives them.
  * `fetch` crosses as {@link WorkerFetch} (main rebuilds a `fetch` over it);
- * `anthropicSlowMode` stays behind, since its synchronous `isActive` cannot be
+ * `msgwireSlowMode` stays behind, since its synchronous `isActive` cannot be
  * answered by a worker.
  */
-export interface WireStreamOptions extends Omit<SimpleStreamOptions, "fetch" | "anthropicSlowMode"> {
+export interface WireStreamOptions extends Omit<SimpleStreamOptions, "fetch" | "msgwireSlowMode"> {
 	fetchOnWorker?: WorkerFetch;
 }
 
@@ -446,13 +448,13 @@ export type ModelRegistryProtocol = {
 /** Slow-mode hook options on the wire: `lowPriority()` is read by the caller at call time. */
 export interface WireSlowModeHookOptions {
 	lowPriority: boolean;
-	canAutoAccept?: AnthropicSlowModeHookOptions["canAutoAccept"];
-	notify?: AnthropicSlowModeHookOptions["notify"];
+	canAutoAccept?: MsgWireSlowModeHookOptions["canAutoAccept"];
+	notify?: MsgWireSlowModeHookOptions["notify"];
 }
 
 /** Calls on the main thread's slow-mode lane registry. */
 export type SlowModeLanesProtocol = {
-	lane: RpcMethod<[key: string], AnthropicSlowModeLane>;
+	lane: RpcMethod<[key: string], MsgWireSlowModeLane>;
 };
 
 /** Calls on one main-thread slow-mode lane controller. */
@@ -462,14 +464,14 @@ export type SlowModeLaneProtocol = {
 	allowanceLeftPercent: RpcMethod<[], number | undefined>;
 	wrapUpHintKey: RpcMethod<[lowPriority: boolean, now?: number], number | undefined>;
 	status: RpcMethod<[now?: number, lowPriority?: boolean], UsageLimitState | undefined>;
-	availability: RpcMethod<[now?: number], AnthropicSlowModeAvailability>;
-	accept: RpcMethod<[now?: number], AnthropicSlowModeAvailability>;
-	stop: RpcMethod<[reason: AnthropicSlowModeEndReason, now?: number], boolean>;
+	availability: RpcMethod<[now?: number], MsgWireSlowModeAvailability>;
+	accept: RpcMethod<[now?: number], MsgWireSlowModeAvailability>;
+	stop: RpcMethod<[reason: MsgWireSlowModeEndReason, now?: number], boolean>;
 	reset: RpcMethod<[], void>;
-	observe: RpcMethod<[signal: AnthropicSlowModeSignal, options: WireSlowModeHookOptions], void>;
+	observe: RpcMethod<[signal: MsgWireSlowModeSignal, options: WireSlowModeHookOptions], void>;
 	onFailure: RpcMethod<
-		[failure: AnthropicSlowModeFailure, options: WireSlowModeHookOptions],
-		AnthropicSlowModeRetry | undefined
+		[failure: MsgWireSlowModeFailure, options: WireSlowModeHookOptions],
+		MsgWireSlowModeRetry | undefined
 	>;
 	/** Returns a sync unsubscribe (`rpcSync`). */
 	onStatusChange: RpcMethod<[listener: () => void], () => void>;

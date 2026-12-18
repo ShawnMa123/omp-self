@@ -53,7 +53,7 @@ export interface StructuredQuery {
 	text: string;
 	/** Ordered free-text terms (phrases, exclusions, OR groups). */
 	terms: QueryTerm[];
-	/** `site:`/`domain:`/`host:` includes — any-of. Lowercased, scheme stripped, may carry a path (`github.com/anthropics`). */
+	/** `site:`/`domain:`/`host:` includes — any-of. Lowercased, scheme stripped, may carry a path (`github.com/msgwires`). */
 	sites: string[];
 	/** `-site:` exclusions, same normalization as {@link sites}. */
 	excludedSites: string[];
@@ -689,7 +689,7 @@ function hostAndPath(url: string): { host: string; path: string } | undefined {
 
 /**
  * `site:` matcher: exact host or subdomain of `site`; when `site` carries a
- * path (`github.com/anthropics`), the URL path must start with it.
+ * path (`github.com/msgwires`), the URL path must start with it.
  */
 export function matchesSite(url: string, site: string): boolean {
 	const parsed = hostAndPath(url);

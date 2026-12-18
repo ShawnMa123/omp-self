@@ -230,7 +230,7 @@ export function withReplaySafeStreamRetry<M extends Model<Api>, O extends Stream
 				// Accounting never fails the request it accounts for.
 				const discarded = retryEmpty ? completedMessage : failedMessage;
 				try {
-					if (discarded && ((discarded.usage?.totalTokens ?? 0) > 0 || discarded.usage?.aiu !== undefined))
+					if (discarded && (discarded.usage?.totalTokens ?? 0) > 0)
 						options?.onDiscardedAttempt?.(discarded, retryEmpty ? "empty-completion" : "provider-error");
 				} catch {}
 				continue;

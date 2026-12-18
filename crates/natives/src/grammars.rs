@@ -23,7 +23,7 @@ pub struct WasmGrammarQuery {
 pub struct WasmGrammarInfo {
 	/// Canonical language name, e.g. `verilog`, `csharp`.
 	pub language:  String,
-	/// stencil-hq/wasm-grammars release tag hosting the grammar, e.g. `v1`.
+	/// Release tag hosting optional external grammar packages, e.g. `v1`.
 	pub release:   String,
 	/// File name inside the grammar directory; the release asset is
 	/// `<file>.zst`.

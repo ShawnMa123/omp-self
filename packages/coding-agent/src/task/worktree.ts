@@ -119,7 +119,7 @@ async function realCommonDir(dir: string): Promise<string | undefined> {
  * A directory whose common dir belongs to one of `ownRepos` is a linked
  * worktree of the same repository, not a nested repo, and is skipped with
  * everything under it. A copied isolation carries every in-tree linked
- * worktree (e.g. gitignored `.claude/worktrees/*`) whose `.git` pointer still
+ * worktree (e.g. gitignored `.altcli/worktrees/*`) whose `.git` pointer still
  * targets the source checkout's admin dir; baselining each one re-hashes its
  * whole tree against a foreign index and froze the host (#16068).
  */

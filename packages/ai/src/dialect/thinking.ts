@@ -18,16 +18,16 @@ type Tag = {
  * Plain (attribute-free) delimiters only — matching what `renderThinking`
  * emits and what models leak in practice. Attributed or namespaced XML thinking
  * tags (`<thinking signature="…">`, `antml:thinking`) are recovered by the owned
- * anthropic-dialect parser, not this text-channel healing fallback.
+ * msgwire-dialect parser, not this text-channel healing fallback.
  */
 const TAGS: readonly Tag[] = [
-	// deepseek, glm, hermes, kimi, qwen3 (and anthropic/minimax/xml). DeepSeek-R1
+	// deepseek, glm, hermes, kimi, qwen3 (and msgwire/minimax/xml). DeepSeek-R1
 	// and Qwen3-Thinking templates prefill the opener, so the model streams only
 	// the close when the host does not split reasoning into its own field.
 	{ open: "<think>", close: "</think>", impliedOpen: true },
-	{ open: "<thinking>", close: "</thinking>" }, // anthropic, minimax, xml
-	{ open: "<scratchpad>", close: "</scratchpad>" }, // anthropic
-	{ open: "```thinking\n", close: "```", fenced: true }, // gemini fenced thinking
+	{ open: "<thinking>", close: "</thinking>" }, // msgwire, minimax, xml
+	{ open: "<scratchpad>", close: "</scratchpad>" }, // msgwire
+	{ open: "```thinking\n", close: "```", fenced: true }, // auxwire fenced thinking
 	{ open: "<|channel>thought\n", close: "<channel|>" }, // gemma reasoning channel
 	{ open: "<|start|>assistant<|channel|>analysis<|message|>", close: "<|end|>" }, // harmony analysis (rendered)
 	{ open: "<|channel|>analysis<|message|>", close: "<|end|>" }, // harmony analysis (bare leak)

@@ -404,7 +404,7 @@ async function runBenchRequest(
 	const { account, apiKey: initialKey, credentialId } = target;
 	const startedAt = now();
 	// Re-mint the cached token on a 401: a peer/broker may have rotated it out
-	// from under our snapshot (Anthropic rotates refresh tokens on every use).
+	// from under our snapshot (MsgWire rotates refresh tokens on every use).
 	// The bench measures one account, so the switch step intentionally declines.
 	const apiKey: ApiKeyResolver = async ({ lastChance, error }) => {
 		if (error === undefined) return initialKey;

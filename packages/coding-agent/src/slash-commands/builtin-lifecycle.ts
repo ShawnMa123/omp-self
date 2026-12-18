@@ -672,12 +672,12 @@ export const BUILTIN_LIFECYCLE_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpec> =
 		name: "resume",
 		icon: "history",
 		description: "Resume a different session",
-		inlineHint: "[session id|@claude|@codex|@agy]",
+		inlineHint: "[session id|@altcli|@codex|@agy]",
 		allowArgs: true,
 		handleTui: clearThen(async (ctx, command) => {
 			const sessionArg = command.args.trim();
-			if (sessionArg === "@claude" || sessionArg === "@codex" || sessionArg === "@agy") {
-				ctx.showSessionSelector(sessionArg === "@claude" ? "claude" : sessionArg === "@codex" ? "codex" : "agy");
+			if (sessionArg === "@altcli" || sessionArg === "@codex" || sessionArg === "@agy") {
+				ctx.showSessionSelector(sessionArg === "@altcli" ? "altcli" : sessionArg === "@codex" ? "codex" : "agy");
 				return;
 			}
 			if (!sessionArg) {

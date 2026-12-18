@@ -50,7 +50,7 @@ export function oauthRefreshSkewMs(provider: string): number {
 /**
  * After a proactive refresh fails without proving the grant dead, the caller's
  * unexpired token stays in service and the exchange waits this long before it
- * is tried again, as Claude Code holds back a failed renewal.
+ * is tried again, as AltCli Code holds back a failed renewal.
  */
 const OAUTH_RENEWAL_RETRY_MS = 10_000;
 /**
@@ -152,7 +152,7 @@ export function mergeRefreshedCredential<T extends OAuthCredential>(current: T, 
 		...mergeRefreshedOrganizationScope(current, refreshed),
 		authorizedAt: refreshed.authorizedAt ?? current.authorizedAt,
 		// Login states when the grant ends. A refresh may report a per-rotation
-		// lifetime, so like Claude Code it can only bring a known end forward.
+		// lifetime, so like AltCli Code it can only bring a known end forward.
 		refreshExpires:
 			current.refreshExpires === undefined
 				? undefined
@@ -917,7 +917,7 @@ export class OAuthRefresher {
 		errorMsg: string,
 	): Promise<"disabled" | "peer-rotated" | "cas-lost"> {
 		// The credential at this index may have been rotated by another process between
-		// our in-memory snapshot and the refresh attempt: Anthropic rotates refresh
+		// our in-memory snapshot and the refresh attempt: MsgWire rotates refresh
 		// tokens on every use, so the peer's success leaves our stored token invalid.
 		// Re-read the row from disk before marking it disabled — if the persisted
 		// refresh token has changed, the peer rotation succeeded and we should pick
@@ -1006,7 +1006,7 @@ export class OAuthRefresher {
 	}
 
 	/**
-	 * Keep `current` in service after its proactive refresh failed, as Claude Code
+	 * Keep `current` in service after its proactive refresh failed, as AltCli Code
 	 * sends its request with the token it holds; rethrows when the failure was an
 	 * abort or a dead grant, the token has expired, or the stored row no longer
 	 * holds it.

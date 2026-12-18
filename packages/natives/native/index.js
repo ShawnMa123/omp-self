@@ -239,21 +239,6 @@ export const Ellipsis = {
 export const Encoding = {
 	O200kBase: "O200kBase",
 	Cl100kBase: "Cl100kBase",
-	ClaudeV3: "ClaudeV3",
-	ClaudeV47: "ClaudeV47",
-	ClaudeV5: "ClaudeV5",
-	ClaudeV5Sonnet: "ClaudeV5Sonnet",
-	Qwen3: "Qwen3",
-	DeepSeekV3: "DeepSeekV3",
-	KimiK2: "KimiK2",
-	Glm5: "Glm5",
-	Qwen2: "Qwen2",
-	MiniMax: "MiniMax",
-	Llama4: "Llama4",
-	Gemma3: "Gemma3",
-	Gemma4: "Gemma4",
-	Gemini4: "Gemini4",
-	Jev: "Jev",
 };
 export const FileType = {
 	File: 1,

@@ -1388,7 +1388,7 @@ function normalizeSingleStringField(schema: unknown, value: unknown): { value: u
 // Flattened array-property normalization (LLM quirk).
 // ============================================================================
 //
-// Some providers (notably Gemini) serialize array arguments using flattened
+// Some providers (notably AuxWire) serialize array arguments using flattened
 // property paths — `questions[0].id`, `questions[0].options[0].label`, ... —
 // instead of a nested `questions` array of objects. The schema sees only
 // unrecognized extra keys and rejects the call. This pass rebuilds the nested

@@ -1,17 +1,15 @@
 import type { Api, AssistantMessage, ImageContent, Model } from "@oh-my-pi/pi-ai";
 import { renderDemotedThinking } from "@oh-my-pi/pi-ai/dialect/demotion";
-import { isFactoryDroidGeminiWire, keepsFactoryGeminiReasoning } from "@oh-my-pi/pi-ai/providers/factory-droid/gemini";
-import { ollamaChatDropsOwnThinking } from "@oh-my-pi/pi-ai/providers/ollama";
 import {
 	completionsDropsOwnThinking,
 	getReasoningOpaqueReplay,
-	isLiteLLMThinkingSignature,
-} from "@oh-my-pi/pi-ai/providers/openai-completions";
+	isGatewayThinkingSignature,
+} from "@oh-my-pi/pi-ai/providers/chat-wire";
 import {
 	getNativeResponsesHistoryItems,
 	getReplayableNativeResponsesHistoryItems,
 	replaysNativeResponsesTurn,
-} from "@oh-my-pi/pi-ai/providers/openai-shared";
+} from "@oh-my-pi/pi-ai/providers/wire-shared";
 import {
 	dropsForeignReasoningPayload,
 	isSameModelTurn,
@@ -31,20 +29,6 @@ import type { AgentMessage } from "./types";
 const testEnv = Bun.env.NODE_ENV === "test";
 
 const NATIVE_ENCODING: Record<ModelTokenizer, natives.Encoding> = {
-	"claude-v3": natives.Encoding.ClaudeV3,
-	"claude-v47": natives.Encoding.ClaudeV47,
-	"claude-v5": natives.Encoding.ClaudeV5,
-	"claude-v5-sonnet": natives.Encoding.ClaudeV5Sonnet,
-	qwen3: natives.Encoding.Qwen3,
-	"deepseek-v3": natives.Encoding.DeepSeekV3,
-	"kimi-k2": natives.Encoding.KimiK2,
-	glm5: natives.Encoding.Glm5,
-	qwen2: natives.Encoding.Qwen2,
-	minimax: natives.Encoding.MiniMax,
-	llama4: natives.Encoding.Llama4,
-	gemma3: natives.Encoding.Gemma3,
-	gemma4: natives.Encoding.Gemma4,
-	gemini4: natives.Encoding.Gemini4,
 	cl100k: natives.Encoding.Cl100kBase,
 	o200k: natives.Encoding.O200kBase,
 };
@@ -158,7 +142,7 @@ export function reasoningReplayKey(model: TokenizerModel | null | undefined): st
 export interface TokenizerOptions {
 	/**
 	 * Whether the request replays native Responses history (pi-ai's
-	 * `openAIResponsesReplaysNativeHistory`). A cold session rebuilds a turn
+	 * `wireApiResponsesReplaysNativeHistory`). A cold session rebuilds a turn
 	 * holding encrypted reasoning from its text and tool calls, without the
 	 * reasoning or its signature. Default: true.
 	 */
@@ -281,7 +265,7 @@ function messageCounterOptions(
 		},
 		// The visible text a demoted thinking block is sent as; empty thinking is dropped.
 		demote: thinking => (model && thinking.trim() ? renderDemotedThinking(model.id, thinking) : undefined),
-		keepsThinking: signature => isLiteLLMThinkingSignature(signature) || replaysSignedReasoningText(signature),
+		keepsThinking: signature => isGatewayThinkingSignature(signature) || replaysSignedReasoningText(signature),
 		json: value => stringifyJson(value) ?? "null",
 	};
 }
@@ -304,7 +288,7 @@ function countTokensNat(
 		} else {
 			tokens = natives.countTokens(text, encoding);
 		}
-		return { tokens, exact: encoding !== natives.Encoding.Gemini4 };
+		return { tokens, exact: true };
 	} catch (error) {
 		if (!isUnknownEncodingError(error)) throw error;
 		const tokens = sumFragments(text, mode === "approximate" ? byteEstimate : byteLength);
@@ -344,7 +328,7 @@ interface MessageEstimate {
  * encodings. An `Agent` owns one for its active model (swapping the instance
  * when the model's encoding, image or thinking-replay pricing, replay
  * identity or native-history replay state changes); one-shot flows construct
- * their own for the model that will be billed. Gemini 4 Argon uses a
+ * their own for the model that will be billed. AuxWire 4 Argon uses a
  * calibrated text estimate; models without a counter use o200k_base.
  */
 export class Tokenizer {
@@ -361,10 +345,10 @@ export class Tokenizer {
 	readonly #dropsOllamaThinking: boolean;
 	readonly #dropsCompletionsThinking: boolean;
 	readonly #opaqueReplayPolicy: "none" | "optional" | "always";
-	/** Claude's own API and prefix-bound hosts keep another model's signature from their deployment. */
+	/** AltCli's own API and prefix-bound hosts keep another model's signature from their deployment. */
 	readonly #readsDeploymentSignatures: boolean;
-	/** Factory's Gemini generate wire, whose replay pass keeps only Google-origin reasoning. */
-	readonly #factoryGeminiWire: boolean;
+	/** Factory's AuxWire generate wire, whose replay pass keeps only Google-origin reasoning. */
+	readonly #factoryAuxWireWire: boolean;
 	readonly reasoningReplayKey: string;
 	/** How the reader bills replayed signed thinking (catalog `thinking-replay-tokens`). */
 	readonly thinkingReplayTokens: ThinkingReplayTokens;
@@ -397,7 +381,7 @@ export class Tokenizer {
 
 	/**
 	 * Counts what `streamSimple` sends `model`. Its catalog compat decides
-	 * whether Responses reasoning history is filtered: `streamOpenAIResponses`'
+	 * whether Responses reasoning history is filtered: `streamWireApiResponses`'
 	 * per-request `filterReasoningHistory` override is a debugging hook
 	 * `streamSimple` never forwards, so a caller using it passes `model` with
 	 * that compat set.
@@ -410,18 +394,11 @@ export class Tokenizer {
 		this.#model = modelIdentity(model);
 		this.#filtersReasoningHistory = filtersReasoningHistory(model);
 		this.#rebuiltThinkingTurns = rebuiltThinkingTurns(model);
-		this.#dropsOllamaThinking = ollamaChatDropsOwnThinking(model);
+		this.#dropsOllamaThinking = false;
 		this.#dropsCompletionsThinking = completionsDropsOwnThinking(model);
 		this.#opaqueReplayPolicy = opaqueReplayPolicy(model);
-		const compat = model?.compat;
-		this.#readsDeploymentSignatures =
-			model?.api === "anthropic-messages" &&
-			((compat !== undefined && "officialEndpoint" in compat && compat.officialEndpoint) ||
-				model.thinking?.prefixBinding === true);
-		this.#factoryGeminiWire =
-			model?.api === "factory-droid-agent" &&
-			model.id !== undefined &&
-			isFactoryDroidGeminiWire({ id: model.id, requestModelId: model.requestModelId });
+		this.#readsDeploymentSignatures = false;
+		this.#factoryAuxWireWire = false;
 		this.reasoningReplayKey = reasoningReplayKey(model);
 		this.thinkingReplayTokens = resolveThinkingReplayTokens(model ?? {});
 		this.nativeHistoryReplay = options?.nativeHistoryReplay ?? true;
@@ -433,27 +410,14 @@ export class Tokenizer {
 	}
 
 	countTokens(text: string | string[], mode: TokenCountMode = "approximate"): number {
-		if (mode === "upperbound" && this.#encoding === natives.Encoding.Gemini4) return sumFragments(text, byteLength);
 		if (testEnv && mode !== "strict") return sumFragments(text, mode === "upperbound" ? byteLength : byteEstimate);
 		return countTokensNat(text, this.#encoding, mode, this.#nativeCounts).tokens;
 	}
 
-	/**
-	 * Cheap-first budget probe — the way to ask "does this fit in `budget`
-	 * tokens?" without tokenizing the world.
-	 *
-	 * Byte length is a hard upper bound on token count (every token consumes at
-	 * least one input byte), so text whose raw bytes already fit the budget
-	 * cannot possibly exceed it — that verdict is returned without tokenizing at
-	 * all. Only text that busts the bound is ambiguous, and only that case pays
-	 * for the exact count. Since the bound overshoots ~4x on ordinary prose, the
-	 * common "comfortably under budget" answer is free.
-	 */
 	checkTokenBudget(text: string | string[], budget: number): TokenBudgetCheck {
 		const bound = sumFragments(text, byteLength);
-		// A reconstructed Gemini 4 count can inform context estimates but cannot prove a hard budget fits.
-		if (bound <= budget || this.#encoding === natives.Encoding.Gemini4) {
-			return { fits: bound <= budget, tokens: bound, exact: false };
+		if (bound <= budget) {
+			return { fits: true, tokens: bound, exact: false };
 		}
 		const result = countTokensNat(text, this.#encoding, "strict", this.#nativeCounts);
 		return { fits: result.tokens <= budget, tokens: result.tokens, exact: result.exact };
@@ -487,7 +451,7 @@ export class Tokenizer {
 
 	/**
 	 * {@link countMessage} for the transcript's latest surviving assistant turn
-	 * (`isSurvivingAssistant`), which an Anthropic Messages replay keeps
+	 * (`isSurvivingAssistant`), which an MsgWire Messages replay keeps
 	 * byte-for-byte (`transformMessages`): a turn whose tool calls ended without
 	 * a tool-use stop keeps its signatures then, so its reasoning is charged. A
 	 * count of one message cannot see its position; a caller walking back from
@@ -515,9 +479,9 @@ export class Tokenizer {
 
 	/**
 	 * Whether `message`'s signed reasoning reaches this reader natively: from
-	 * the same model, host and wire, or from another Claude model on the same
-	 * Anthropic deployment, which keeps the signature (`transformMessages`).
-	 * Claude bills that reasoning when the reader can read it and drops the
+	 * the same model, host and wire, or from another AltCli model on the same
+	 * MsgWire deployment, which keeps the signature (`transformMessages`).
+	 * AltCli bills that reasoning when the reader can read it and drops the
 	 * block otherwise, so such a turn counts high rather than low.
 	 */
 	#replaysReasoningNatively(message: AssistantMessage): boolean {
@@ -533,7 +497,7 @@ export class Tokenizer {
 	/**
 	 * Whether `message`'s opaque reasoning payload (thinking signatures, redacted
 	 * thinking) may reach this reader: everything except what `transformMessages`
-	 * certainly strips from another model's turn, or what Factory's Gemini wire
+	 * certainly strips from another model's turn, or what Factory's AuxWire wire
 	 * drops from a turn not of Google origin. Without a replay reader (no
 	 * model, or a `filterReasoningHistory` target) every payload is charged,
 	 * which overcounts a filtering reader's foreign turns.
@@ -541,7 +505,7 @@ export class Tokenizer {
 	#receivesReasoningPayload(message: AssistantMessage): boolean {
 		const reader = this.#reasoningReader;
 		if (reader === undefined) return true;
-		if (this.#factoryGeminiWire) return keepsFactoryGeminiReasoning(message);
+		if (this.#factoryAuxWireWire) return false;
 		return !dropsForeignReasoningPayload(message, reader);
 	}
 
@@ -580,7 +544,7 @@ export class Tokenizer {
 		latestTurn: boolean,
 	): number {
 		const invalidStop = message.stopReason === "aborted" || message.stopReason === "error";
-		const keepsLatestSignatures = latestTurn && message.api === "anthropic-messages";
+		const keepsLatestSignatures = latestTurn && message.api === "msgwire-messages";
 		const abandonedToolUse =
 			!keepsLatestSignatures &&
 			!invalidStop &&
@@ -644,10 +608,10 @@ export class Tokenizer {
 		const replaysPayload = typeof replayed === "number";
 		const signaturesPriced = this.thinkingReplayTokens === "signature";
 		// Providers charge for the opaque payload that rides alongside the
-		// thinking text (OpenAI Responses encrypted reasoning items, Gemini
+		// thinking text (WireApi Responses encrypted reasoning items, AuxWire
 		// thought signatures, redacted thinking) wherever it survives replay;
 		// `transformMessages` strips another model's on most wires. A reader
-		// billing at `output` size (Claude) charges the reasoning, floored
+		// billing at `output` size (AltCli) charges the reasoning, floored
 		// below, not these bytes. The compaction floor excludes the payload, and
 		// native server-tool blocks with it: their local byte size diverges
 		// from provider billing.
@@ -666,12 +630,12 @@ export class Tokenizer {
 				!excludeEncryptedReasoning && !signaturesPriced && this.#replaysReasoningNatively(message)
 					? message.usage.output - (message.elidedOutputTokens ?? 0)
 					: undefined,
-			// On the Anthropic Messages API the latest assistant turn keeps an
+			// On the MsgWire Messages API the latest assistant turn keeps an
 			// abandoned turn's signatures byte-for-byte (Bedrock's Converse replay
 			// strips them too); a per-message count cannot see position, so it
 			// follows the rule for older turns unless the caller says it is the
 			// latest (`countLatestTurn`).
-			keepsAbandonedSignatures: latestTurn && message.api === "anthropic-messages",
+			keepsAbandonedSignatures: latestTurn && message.api === "msgwire-messages",
 		};
 	}
 
@@ -703,7 +667,7 @@ export class Tokenizer {
 			if (!isSameModelTurn(message, reader)) return natives.ThinkingReplay.Demoted;
 			if (this.#dropsOllamaThinking) return natives.ThinkingReplay.Dropped;
 		}
-		// Chat-completions drops its own thinking unless LiteLLM replays it in
+		// Chat-completions drops its own thinking unless ProxyGw replays it in
 		// `thinking_blocks` or signed `reasoning_details` text replays with it.
 		if (this.#dropsCompletionsThinking && reader !== undefined && isSameModelTurn(message, reader)) {
 			return natives.ThinkingReplay.SignatureGated;
@@ -748,7 +712,7 @@ export class Tokenizer {
 			filtersReasoningHistory(model) === this.#filtersReasoningHistory &&
 			rebuiltThinkingTurns(model) === this.#rebuiltThinkingTurns &&
 			resolveThinkingReplayTokens(model ?? {}) === this.thinkingReplayTokens &&
-			ollamaChatDropsOwnThinking(model) === this.#dropsOllamaThinking &&
+			false === this.#dropsOllamaThinking &&
 			completionsDropsOwnThinking(model) === this.#dropsCompletionsThinking &&
 			opaqueReplayPolicy(model) === this.#opaqueReplayPolicy &&
 			(options?.nativeHistoryReplay ?? true) === this.nativeHistoryReplay

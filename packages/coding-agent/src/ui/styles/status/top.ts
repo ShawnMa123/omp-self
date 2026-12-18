@@ -7,7 +7,7 @@
  *   caps (none on a transparent bar), the context gauge between them.
  * - `top-band` (band): the same, opened flush left by the soft band cap and
  *   without the session title (the working row carries it).
- * - `top-rule-chip` (claude, rule): the right group alone as a chip on the
+ * - `top-rule-chip` (altcli, rule): the right group alone as a chip on the
  *   status background, joined by the plain glyph of the configured separator
  *   (the theme's dot for the powerline styles), no caps.
  *

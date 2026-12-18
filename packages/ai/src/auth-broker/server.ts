@@ -353,7 +353,7 @@ function computeRotatesInMs(
 	return Math.max(0, rotatesAt - serverNowMs);
 }
 
-const CODEX_BLOCK_PROVIDER_KEY = "openai-codex:oauth";
+const CODEX_BLOCK_PROVIDER_KEY = "wireapi-codex:oauth";
 const CODEX_LEGACY_PROJECTED_BLOCK_SCOPES = new Set(["chat", "spark", "shared"]);
 
 /**

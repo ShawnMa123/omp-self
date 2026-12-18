@@ -3636,7 +3636,7 @@ const MAX_SLOPE_HEIGHT = 300;
 /** Widest end label column of a slope chart, either side. */
 const MAX_SLOPE_LABEL = 230;
 
-/** Categories ending on one figure at a stage, labelled once (`haiku, gemini, glm  2`). */
+/** Categories ending on one figure at a stage, labelled once (`haiku, auxwire, glm  2`). */
 interface StageLabel {
 	y: number;
 	readonly text: string;

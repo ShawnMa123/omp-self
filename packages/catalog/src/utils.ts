@@ -52,7 +52,7 @@ export function utcInstant(text: string): number | undefined {
 /**
  * Service-tier ids from a discovery row's `service_tiers` array, deduplicated
  * in advertisement order. Entries may be codex-rs `{ id, name, description }`
- * objects or bare id strings (OpenAI-compatible relays). Returns `undefined`
+ * objects or bare id strings (WireApi-compatible relays). Returns `undefined`
  * when the value is not an array; an empty array is kept, since it is a
  * statement that the model offers no optional tier.
  */
@@ -67,12 +67,12 @@ export function parseServiceTierIds(value: unknown): string[] | undefined {
 	return ids;
 }
 
-export function isAnthropicOAuthToken(key: string): boolean {
+export function isMsgWireOAuthToken(key: string): boolean {
 	return key.includes("sk-ant-oat");
 }
 
 /**
- * Gateway author prefix ("OpenAI: ", "Z.ai: ", "Arcee AI: ") as emitted by
+ * Gateway author prefix ("WireApi: ", "Z.ai: ", "Arcee AI: ") as emitted by
  * aggregator catalogs (OpenRouter, Kilo, NanoGPT, ZenMux).
  */
 const AUTHOR_PREFIX = /^[A-Za-z][A-Za-z0-9 .+&'-]{0,23}: /;

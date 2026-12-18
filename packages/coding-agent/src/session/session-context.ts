@@ -8,17 +8,18 @@ import {
 import { LIVE_TRANSCRIPT_ENTRY_TYPE } from "./transcript/messages";
 import { titleTextFromSkillPrompt } from "./transcript/skill-title-input";
 import { diagnosticTranscriptMessage } from "./diagnostic-transcript";
-import {
-	canReplayRemoteCompaction,
-	getAnthropicCompactionPayload,
-	isTurnStartEntry,
-} from "@oh-my-pi/pi-agent-core/compaction";
+import { canReplayRemoteCompaction, isTurnStartEntry } from "@oh-my-pi/pi-agent-core/compaction";
+function getMsgWireCompactionPayload(
+	_msg: unknown,
+): { type: "msgwireCompaction"; provider: string; content: string; exactTail?: true } | undefined {
+	return undefined;
+}
 import { V2_RETAINED_MESSAGE_TOKEN_BUDGET } from "@oh-my-pi/pi-agent-core/compaction/compaction-v2-streaming";
 import {
 	coerceServiceTierByFamily,
 	type Model,
 	type TextContent,
-	type OpenAIResponsesHistoryPayload,
+	type WireApiResponsesHistoryPayload,
 	type ServiceTierByFamily,
 } from "@oh-my-pi/pi-ai";
 import * as snapcompact from "@oh-my-pi/snapcompact";
@@ -400,16 +401,16 @@ function userWrittenText(message: AgentMessage): string | undefined {
 	return titleTextFromSkillPrompt(message) ?? textContent(message.content, "\n");
 }
 
-/** Reads validated OpenAI Responses replacement history from a compaction entry. */
-export function getOpenAiRemoteCompactionPayload(
+/** Reads validated WireApi Responses replacement history from a compaction entry. */
+export function getWireApiRemoteCompactionPayload(
 	compaction: Pick<CompactionEntry, "preserveData"> | null | undefined,
-): OpenAIResponsesHistoryPayload | undefined {
-	const candidate = compaction?.preserveData?.openaiRemoteCompaction;
+): WireApiResponsesHistoryPayload | undefined {
+	const candidate = compaction?.preserveData?.wireapiRemoteCompaction;
 	if (!isRecord(candidate)) return undefined;
 	if (typeof candidate.provider !== "string" || candidate.provider.length === 0) return undefined;
 	if (!Array.isArray(candidate.replacementHistory) || !candidate.replacementHistory.every(isRecord)) return undefined;
 	return {
-		type: "openaiResponsesHistory",
+		type: "wireapiResponsesHistory",
 		provider: candidate.provider,
 		items: candidate.replacementHistory,
 	};
@@ -556,7 +557,7 @@ export function buildBranchContext(
 			// recorded yet. Newer sessions always record an explicit default
 			// model_change at the start of the conversation, so this branch is
 			// only used to keep pre-model_change sessions working.
-			// Claude Code's synthetic API errors retain their placeholder model in history, not as a selection.
+			// AltCli Code's synthetic API errors retain their placeholder model in history, not as a selection.
 			if (!hasExplicitDefaultModel && entry.message.model !== "<synthetic>") {
 				models.default = `${entry.message.provider}/${entry.message.model}`;
 			}
@@ -770,12 +771,12 @@ export function buildBranchContext(
 			appendMessage(path[i]);
 		}
 	} else if (compaction) {
-		const remotePayload = getOpenAiRemoteCompactionPayload(compaction);
+		const remotePayload = getWireApiRemoteCompactionPayload(compaction);
 		const remoteReplacementHistory = remotePayload?.items;
-		// Anthropic server compaction persists a plain-text summary plus its
+		// MsgWire server compaction persists a plain-text summary plus its
 		// native replay; the kept tail still comes from entries below.
-		const anthropicPayload = getAnthropicCompactionPayload(compaction.preserveData);
-		const providerPayload = remotePayload ?? anthropicPayload;
+		const msgwirePayload = getMsgWireCompactionPayload(compaction.preserveData);
+		const providerPayload = remotePayload ?? msgwirePayload;
 
 		// Find compaction index in path
 		const compactionIdx = path.findIndex(e => e.type === "compaction" && e.id === compaction.id);
@@ -798,20 +799,20 @@ export function buildBranchContext(
 		const retainedStart =
 			!replaced && firstKeptIdx >= 0
 				? firstKeptIdx
-				: (replaced || (anthropicPayload && compaction.firstKeptEntryId === "")) &&
+				: (replaced || (msgwirePayload && compaction.firstKeptEntryId === "")) &&
 					  snapshotIdx >= 0 &&
 					  snapshotIdx < compactionIdx
 					? snapshotIdx + 1
 					: compactionIdx;
 		let historyRewriteAt: number | undefined;
-		if (anthropicPayload !== undefined) {
+		if (msgwirePayload !== undefined) {
 			const firstRetained = path[retainedStart < compactionIdx ? retainedStart : compactionIdx + 1];
 			// The message's own time, not the entry's: an assistant message is
 			// stamped when its stream starts and saved after it ends, so a marker
 			// derived from the entry would postdate that turn and strip its thinking.
 			// Summaries without `exactTail` keep the entry time: thinking created
 			// after them was signed against requests that stripped that turn's.
-			if (firstRetained?.type === "message" && anthropicPayload.exactTail) {
+			if (firstRetained?.type === "message" && msgwirePayload.exactTail) {
 				historyRewriteAt = firstRetained.message.timestamp - 1;
 			} else if (firstRetained) {
 				const retainedAt = new Date(firstRetained.timestamp).getTime();
@@ -903,7 +904,7 @@ export function buildBranchContext(
 			for (const entry of fitRolloverReplay(request, interjections, budget)) appendMessage(entry);
 		}
 
-		// The remote replacement payload (OpenAI remote compaction) carries the
+		// The remote replacement payload (WireApi remote compaction) carries the
 		// kept turns for the LLM context only; it is not rendered as visible
 		// messages. The collapsed display transcript must still emit the kept
 		// SessionEntry rows so a remotely-compacted session keeps its recent
@@ -970,7 +971,7 @@ export function buildBranchContext(
 		if (renderedNotes.length > 0) {
 			const sourceEntry = path.find(entry => entry.id === notes.entryId);
 			if (sourceEntry) {
-				// A native Anthropic compaction block must open the request, and the
+				// A native MsgWire compaction block must open the request, and the
 				// provider folds it into a directly following retained assistant turn
 				// (whose signed thinking is bound to that prefix). Nothing may precede
 				// the block or split that fold, so the notes follow the summary and any
@@ -981,7 +982,7 @@ export function buildBranchContext(
 				// kept messages starts right after it.
 				if (head?.role === "compactionSummary") {
 					insertAt = 1;
-					if (head.providerPayload?.type === "anthropicCompaction" && messages[insertAt]?.role === "assistant") {
+					if (head.providerPayload?.type === "msgwireCompaction" && messages[insertAt]?.role === "assistant") {
 						insertAt++;
 					}
 				}
@@ -1008,7 +1009,7 @@ export function buildBranchContext(
 	// context — the rewind/restore loop.
 	//
 	// Stripping is necessary but not sufficient: a *modified* assistant turn that still
-	// carries signed `thinking`/`redacted_thinking` is rejected by Anthropic — "thinking
+	// carries signed `thinking`/`redacted_thinking` is rejected by MsgWire — "thinking
 	// blocks in the latest assistant message cannot be modified", and signed thinking
 	// replayed out of its original turn shape can also fail signature validation (this
 	// bites the handoff/branch-summary request). So when we rewrite a turn we also

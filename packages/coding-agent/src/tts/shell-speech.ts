@@ -46,7 +46,7 @@ import { cfgSpeechEnabled, cfgTtsLocalSpeed, cfgTtsLocalVoice } from "./settings
 
 /** Words per minute `say` speaks at when given no `-r`; a rate scales against it. */
 const SAY_DEFAULT_RATE = 175;
-/** Speed range the OpenAI-compatible speech endpoint accepts. */
+/** Speed range the WireApi-compatible speech endpoint accepts. */
 const CLOUD_SPEED_MIN = 0.25;
 const CLOUD_SPEED_MAX = 4;
 /** Sample rate reported for a capture that synthesized nothing. */
@@ -244,7 +244,7 @@ export class ShellSpeechHost {
 		const asked = request.voice?.trim().toLowerCase();
 		const voice = model.api === "xai-tts" ? XAI_BUILTIN_VOICES.find(candidate => candidate === asked) : undefined;
 		const speed =
-			model.api === "openai-speech" && typeof request.rate === "number"
+			model.api === "wireapi-speech" && typeof request.rate === "number"
 				? Math.min(CLOUD_SPEED_MAX, Math.max(CLOUD_SPEED_MIN, request.rate / SAY_DEFAULT_RATE))
 				: undefined;
 		const result = await this.#services.synthesizeCloud(

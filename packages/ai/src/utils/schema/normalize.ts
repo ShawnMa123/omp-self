@@ -274,7 +274,7 @@ function preHandleNullFields(obj: JsonObject): JsonObject {
  * Rewrites a multi-type `type` array (`["string", "array"]`) as one `anyOf`
  * branch per non-null type, each carrying only the keywords that constrain its
  * type. Collapsing to the first type instead narrows what the tool accepts and
- * strands the other types' keywords: Gemini rejects `items` beside
+ * strands the other types' keywords: AuxWire rejects `items` beside
  * `type: "string"` with HTTP 400. A `null` member becomes `nullable: true`, as
  * in the scalar collapse. Returns `obj` itself when it has fewer than two
  * non-null types or already carries `anyOf`.
@@ -893,7 +893,7 @@ export function normalizeSchemaForMCP(value: unknown): unknown {
  * Moonshot Flavored JSON Schema (MFJS) — the stricter subset Moonshot/Kimi
  * native hosts (api.moonshot.ai, api.kimi.com) validate
  * `tools.function.parameters` against. It rejects standard JSON Schema
- * constructs that OpenAI-compatible hosts accept, returning HTTP 400
+ * constructs that WireApi-compatible hosts accept, returning HTTP 400
  * `tools.function.parameters is not a valid moonshot flavored json schema`.
  * Differences this normalizer reconciles:
  *
@@ -1086,7 +1086,7 @@ const GRAMMAR_SCHEMA_VALUE_KEYS: Record<string, true> = {
 };
 
 /**
- * Rewrites the one JSON Schema form that grammar-constrained OpenAI-compatible
+ * Rewrites the one JSON Schema form that grammar-constrained WireApi-compatible
  * backends (llama.cpp, LM Studio, vLLM) cannot compile to GBNF: a bare boolean
  * subschema. `toolWireSchema` normalizes `{}` open subschemas to boolean `true`
  * (issue #1179); llama.cpp's `json-schema-to-grammar.cpp` `visit()` has no case
@@ -1135,23 +1135,23 @@ export function sanitizeSchemaForGrammar(schema: JsonObject): JsonObject {
 }
 
 // ---------------------------------------------------------------------------
-// OpenAI Responses — schema-valued normalization
+// WireApi Responses — schema-valued normalization
 // ---------------------------------------------------------------------------
 
-const OPENAI_RESPONSES_SCHEMA_ARRAY_KEYS = new Set(["anyOf", "oneOf", "allOf", "prefixItems"]);
-const OPENAI_RESPONSES_SCHEMA_MAP_KEYS = new Set([
+const WIREAPI_RESPONSES_SCHEMA_ARRAY_KEYS = new Set(["anyOf", "oneOf", "allOf", "prefixItems"]);
+const WIREAPI_RESPONSES_SCHEMA_MAP_KEYS = new Set([
 	"properties",
 	"patternProperties",
 	// `dependencies` is the Draft-04..07 schema-valued form; older MCP servers
 	// still emit `{ dependencies: { foo: { type: "object" } } }`. String-array
-	// branches per key pass through `normalizeOpenAIResponsesSchemaNode`
+	// branches per key pass through `normalizeWireApiResponsesSchemaNode`
 	// untouched because non-objects return as-is.
 	"dependencies",
 	"dependentSchemas",
 	"$defs",
 	"definitions",
 ]);
-const OPENAI_RESPONSES_SCHEMA_VALUE_KEYS = new Set([
+const WIREAPI_RESPONSES_SCHEMA_VALUE_KEYS = new Set([
 	"items",
 	"additionalItems",
 	"contains",
@@ -1167,7 +1167,7 @@ const OPENAI_RESPONSES_SCHEMA_VALUE_KEYS = new Set([
 ]);
 
 /**
- * OpenAI Responses rejects `oneOf` in tool schemas even when strict mode is
+ * WireApi Responses rejects `oneOf` in tool schemas even when strict mode is
  * disabled, and rejects every schema node with `type: "object"` unless it has
  * a `properties` member. Codex opts into repairing arrays without `items` with
  * explicit open `items: true`, including the default open tail after
@@ -1185,12 +1185,12 @@ const OPENAI_RESPONSES_SCHEMA_VALUE_KEYS = new Set([
  * concatenated (the wire payload accepts a single union; preserving both
  * would not survive).
  */
-export function sanitizeSchemaForOpenAIResponses(
+export function sanitizeSchemaForWireApiResponses(
 	schema: JsonObject,
 	options?: { repairArrayItems?: boolean },
 ): JsonObject {
 	const repairArrayItems = options?.repairArrayItems === true && !containsUnevaluatedItems(schema);
-	return normalizeOpenAIResponsesSchemaNode(schema, new WeakMap(), repairArrayItems) as JsonObject;
+	return normalizeWireApiResponsesSchemaNode(schema, new WeakMap(), repairArrayItems) as JsonObject;
 }
 
 function containsUnevaluatedItems(value: unknown, epoch: number = epochNext()): boolean {
@@ -1206,13 +1206,13 @@ function containsUnevaluatedItems(value: unknown, epoch: number = epochNext()): 
 	for (const key in value) {
 		if (!Object.hasOwn(value, key)) continue;
 		const child = value[key];
-		if (OPENAI_RESPONSES_SCHEMA_MAP_KEYS.has(key) && isJsonObject(child)) {
+		if (WIREAPI_RESPONSES_SCHEMA_MAP_KEYS.has(key) && isJsonObject(child)) {
 			for (const name in child) {
 				if (Object.hasOwn(child, name) && containsUnevaluatedItems(child[name], epoch)) return true;
 			}
 		} else if (
-			(OPENAI_RESPONSES_SCHEMA_ARRAY_KEYS.has(key) && Array.isArray(child)) ||
-			OPENAI_RESPONSES_SCHEMA_VALUE_KEYS.has(key)
+			(WIREAPI_RESPONSES_SCHEMA_ARRAY_KEYS.has(key) && Array.isArray(child)) ||
+			WIREAPI_RESPONSES_SCHEMA_VALUE_KEYS.has(key)
 		) {
 			if (containsUnevaluatedItems(child, epoch)) return true;
 		}
@@ -1221,20 +1221,20 @@ function containsUnevaluatedItems(value: unknown, epoch: number = epochNext()): 
 }
 
 /**
- * Alias for {@link sanitizeSchemaForOpenAIResponses} matching the
+ * Alias for {@link sanitizeSchemaForWireApiResponses} matching the
  * `normalizeSchemaFor*` dispatcher naming used elsewhere in this module.
  */
-export const normalizeSchemaForOpenAIResponses: typeof sanitizeSchemaForOpenAIResponses =
-	sanitizeSchemaForOpenAIResponses;
-const OPENAI_UNSUPPORTED_REGEX_LOOKAROUNDS = new Set(["=", "!", "<=", "<!"]);
-const OPENAI_RESPONSES_PATTERN_PROPERTIES_FALLBACK = ".*";
+export const normalizeSchemaForWireApiResponses: typeof sanitizeSchemaForWireApiResponses =
+	sanitizeSchemaForWireApiResponses;
+const WIREAPI_UNSUPPORTED_REGEX_LOOKAROUNDS = new Set(["=", "!", "<=", "<!"]);
+const WIREAPI_RESPONSES_PATTERN_PROPERTIES_FALLBACK = ".*";
 
 /**
- * Whether OpenAI's tool-schema regex validator rejects `pattern` although ECMAScript accepts it:
+ * Whether WireApi's tool-schema regex validator rejects `pattern` although ECMAScript accepts it:
  * lookaround groups, or an unescaped `[` inside a character class (a literal in ECMAScript, a
- * nested class for OpenAI, which then reports the outer class as unclosed — e.g. `^[^[\]]*$`).
+ * nested class for WireApi, which then reports the outer class as unclosed — e.g. `^[^[\]]*$`).
  */
-function isOpenAIUnsupportedRegex(pattern: string): boolean {
+function isWireApiUnsupportedRegex(pattern: string): boolean {
 	let inClass = false;
 	for (let i = 0; i < pattern.length; i++) {
 		const char = pattern[i];
@@ -1247,13 +1247,13 @@ function isOpenAIUnsupportedRegex(pattern: string): boolean {
 			inClass = true;
 		} else if (char === "(" && pattern[i + 1] === "?") {
 			const operator = pattern[i + 2] === "<" ? pattern.slice(i + 2, i + 4) : pattern[i + 2];
-			if (OPENAI_UNSUPPORTED_REGEX_LOOKAROUNDS.has(operator)) return true;
+			if (WIREAPI_UNSUPPORTED_REGEX_LOOKAROUNDS.has(operator)) return true;
 		}
 	}
 	return false;
 }
 
-function normalizeOpenAIResponsesSchemaNode(
+function normalizeWireApiResponsesSchemaNode(
 	value: unknown,
 	cache: WeakMap<JsonObject, unknown>,
 	repairArrayItems: boolean,
@@ -1265,7 +1265,7 @@ function normalizeOpenAIResponsesSchemaNode(
 	// "generate an empty object" rather than "any JSON value" (issue #1179).
 	// `toolWireSchema` already runs `normalizeEmptySchemas` upstream, but this
 	// guard remains as a safety net for callers that invoke
-	// `sanitizeSchemaForOpenAIResponses` directly on a schema that bypassed
+	// `sanitizeSchemaForWireApiResponses` directly on a schema that bypassed
 	// the wire-schema pipeline (e.g. provider-specific fixtures, debug paths).
 	if (isJsonObjectEmpty(value)) return true;
 
@@ -1293,7 +1293,7 @@ function normalizeOpenAIResponsesSchemaNode(
 			changed = true;
 			continue;
 		}
-		if (key === "pattern" && typeof value.pattern === "string" && isOpenAIUnsupportedRegex(value.pattern)) {
+		if (key === "pattern" && typeof value.pattern === "string" && isWireApiUnsupportedRegex(value.pattern)) {
 			changed = true;
 			continue;
 		}
@@ -1301,13 +1301,13 @@ function normalizeOpenAIResponsesSchemaNode(
 		const child = value[key];
 		let next: unknown = child;
 		if (key === "patternProperties" && isJsonObject(child)) {
-			next = normalizeOpenAIResponsesSchemaMap(child, cache, true, repairArrayItems);
-		} else if (OPENAI_RESPONSES_SCHEMA_MAP_KEYS.has(key) && isJsonObject(child)) {
-			next = normalizeOpenAIResponsesSchemaMap(child, cache, false, repairArrayItems);
-		} else if (OPENAI_RESPONSES_SCHEMA_ARRAY_KEYS.has(key) && Array.isArray(child)) {
-			next = mapArrayIfChanged(child, item => normalizeOpenAIResponsesSchemaNode(item, cache, repairArrayItems));
-		} else if (OPENAI_RESPONSES_SCHEMA_VALUE_KEYS.has(key) && isJsonObject(child)) {
-			next = normalizeOpenAIResponsesSchemaNode(child, cache, repairArrayItems);
+			next = normalizeWireApiResponsesSchemaMap(child, cache, true, repairArrayItems);
+		} else if (WIREAPI_RESPONSES_SCHEMA_MAP_KEYS.has(key) && isJsonObject(child)) {
+			next = normalizeWireApiResponsesSchemaMap(child, cache, false, repairArrayItems);
+		} else if (WIREAPI_RESPONSES_SCHEMA_ARRAY_KEYS.has(key) && Array.isArray(child)) {
+			next = mapArrayIfChanged(child, item => normalizeWireApiResponsesSchemaNode(item, cache, repairArrayItems));
+		} else if (WIREAPI_RESPONSES_SCHEMA_VALUE_KEYS.has(key) && isJsonObject(child)) {
+			next = normalizeWireApiResponsesSchemaNode(child, cache, repairArrayItems);
 		}
 
 		if (next !== child) changed = true;
@@ -1322,7 +1322,7 @@ function normalizeOpenAIResponsesSchemaNode(
 
 	if (Array.isArray(value.oneOf)) {
 		const rewrittenOneOf = mapArrayIfChanged(value.oneOf, item =>
-			normalizeOpenAIResponsesSchemaNode(item, cache, repairArrayItems),
+			normalizeWireApiResponsesSchemaNode(item, cache, repairArrayItems),
 		);
 		const existingAnyOf = output.anyOf;
 		output.anyOf = Array.isArray(existingAnyOf)
@@ -1388,7 +1388,7 @@ function isBareOpenObject(schema: Record<string, unknown>): boolean {
 	);
 }
 
-function normalizeOpenAIResponsesSchemaMap(
+function normalizeWireApiResponsesSchemaMap(
 	schemaMap: JsonObject,
 	cache: WeakMap<JsonObject, unknown>,
 	stripUnsupportedRegexKeys: boolean,
@@ -1399,11 +1399,11 @@ function normalizeOpenAIResponsesSchemaMap(
 	for (const key in schemaMap) {
 		if (!Object.hasOwn(schemaMap, key)) continue;
 		const child = schemaMap[key];
-		const next = normalizeOpenAIResponsesSchemaNode(child, cache, repairArrayItems);
+		const next = normalizeWireApiResponsesSchemaNode(child, cache, repairArrayItems);
 		if (next !== child) changed = true;
-		if (stripUnsupportedRegexKeys && isOpenAIUnsupportedRegex(key)) {
+		if (stripUnsupportedRegexKeys && isWireApiUnsupportedRegex(key)) {
 			changed = true;
-			appendOpenAIResponsesFallbackPatternProperty(output, next);
+			appendWireApiResponsesFallbackPatternProperty(output, next);
 			continue;
 		}
 		if (key === "__proto__") {
@@ -1415,21 +1415,21 @@ function normalizeOpenAIResponsesSchemaMap(
 	return changed ? output : schemaMap;
 }
 
-function appendOpenAIResponsesFallbackPatternProperty(output: JsonObject, schema: unknown): void {
-	const existing = output[OPENAI_RESPONSES_PATTERN_PROPERTIES_FALLBACK];
+function appendWireApiResponsesFallbackPatternProperty(output: JsonObject, schema: unknown): void {
+	const existing = output[WIREAPI_RESPONSES_PATTERN_PROPERTIES_FALLBACK];
 	if (existing === undefined) {
-		output[OPENAI_RESPONSES_PATTERN_PROPERTIES_FALLBACK] = schema;
+		output[WIREAPI_RESPONSES_PATTERN_PROPERTIES_FALLBACK] = schema;
 		return;
 	}
 	if (isJsonObject(existing) && Array.isArray(existing.anyOf) && Object.keys(existing).length === 1) {
 		existing.anyOf = [...existing.anyOf, schema];
 		return;
 	}
-	output[OPENAI_RESPONSES_PATTERN_PROPERTIES_FALLBACK] = { anyOf: [existing, schema] };
+	output[WIREAPI_RESPONSES_PATTERN_PROPERTIES_FALLBACK] = { anyOf: [existing, schema] };
 }
 
 // ---------------------------------------------------------------------------
-// OpenAI strict mode — sanitize + enforce
+// WireApi strict mode — sanitize + enforce
 // ---------------------------------------------------------------------------
 
 /**
@@ -1519,7 +1519,7 @@ const kStrictSchema = Symbol("omp.schema.strict");
 
 /**
  * A boolean schema (`true`/`false`) or the empty object schema `{}`: an
- * unconstrained branch with no declared type. Strict providers (OpenAI/Codex)
+ * unconstrained branch with no declared type. Strict providers (WireApi/Codex)
  * reject these, and `enforceStrictSchema` would otherwise wave a non-object
  * branch through as `strict: true`, so they disqualify a schema from strict mode
  * wherever they sit in a combinator or `items`/`prefixItems` position.
@@ -1540,7 +1540,7 @@ function isUnrepresentableStrictBranch(value: unknown): boolean {
  *    combinator supplying its shape: open in
  *    JSON Schema, but `enforceStrictSchema` would close it to `{}`-only.
  *  - boolean schemas (`true`/`false`) inside `anyOf`/`oneOf`/`allOf`/`items`/
- *    `prefixItems` — strict providers (OpenAI/Codex) reject the unconstrained
+ *    `prefixItems` — strict providers (WireApi/Codex) reject the unconstrained
  *    branch, and `enforceStrictSchema` would otherwise wave the non-object
  *    branch through as `strict: true` (the `T | undefined` → `anyOf: [<T>, {}]`
  *    → `[<T>, true]` encoding is the canonical offender).
@@ -1657,9 +1657,9 @@ export function sanitizeSchemaForStrictMode(
 	if (!once(schema, epoch)) return {};
 
 	// Pre-pass: unravel `$ref` with sibling keys by inlining the resolved def.
-	// OpenAI strict mode forbids `{$ref, description, ...}`; the SDK resolves
+	// WireApi strict mode forbids `{$ref, description, ...}`; the SDK resolves
 	// and merges, with sibling keys taking precedence over the ref'd def.
-	// Cite: openai-python/src/openai/lib/_pydantic.py:96-110 (`_ensure_strict_json_schema`)
+	// Cite: wireapi-python/src/wireapi/lib/_pydantic.py:96-110 (`_ensure_strict_json_schema`)
 	if (typeof schema.$ref === "string") {
 		let hasSibling = false;
 		for (const k in schema) {
@@ -1687,7 +1687,7 @@ export function sanitizeSchemaForStrictMode(
 	// Pre-pass: collapse single-element `allOf` by inlining its sole entry.
 	// SDK semantics: `json_schema.update(ensured(all_of[0]))` — the inlined
 	// entry's keys WIN over original sibling keys, then `allOf` is dropped.
-	// Cite: openai-python/src/openai/lib/_pydantic.py:79-83
+	// Cite: wireapi-python/src/wireapi/lib/_pydantic.py:79-83
 	{
 		const allOf = schema.allOf;
 		if (Array.isArray(allOf) && allOf.length === 1 && isJsonObject(allOf[0])) {
@@ -1721,7 +1721,7 @@ export function sanitizeSchemaForStrictMode(
 		// `description` is metadata that applies to the whole union, not to any
 		// single type variant, so hoist it to the wrapper so both branches share
 		// it without duplication. Matches the optional-property wrap in
-		// `enforceStrictSchema` and the typical OpenAI strict-mode "description
+		// `enforceStrictSchema` and the typical WireApi strict-mode "description
 		// on the union" shape.
 		const { description, ...variantBase } = sanitizedWithoutType;
 		const variants: Record<string, unknown>[] = [];
@@ -1874,7 +1874,7 @@ export function sanitizeSchemaForStrictMode(
 	// `nullable: true` was stripped above — re-introduce it as an `anyOf` wrapper.
 	// `description` hoists to the wrapper so both branches share it without
 	// duplication — matches the optional-property wrap in `enforceStrictSchema`
-	// and the typical OpenAI strict-mode "description on the union" shape.
+	// and the typical WireApi strict-mode "description on the union" shape.
 	if (schema.nullable === true) {
 		const { nullable: _, description, ...withoutNullable } = sanitized;
 		const wrapper: JsonObject = { anyOf: [withoutNullable, { type: "null" }] };
@@ -1901,7 +1901,7 @@ function isPureAnyOfNode(value: unknown): value is Record<string, unknown> & { a
 }
 
 /**
- * Recursively enforces JSON Schema constraints required by OpenAI/Codex strict mode:
+ * Recursively enforces JSON Schema constraints required by WireApi/Codex strict mode:
  *   - `additionalProperties: false` on every object node
  *   - every key in `properties` present in `required`
  *
@@ -2090,7 +2090,7 @@ export function tryEnforceStrictSchema(schema: Record<string, unknown>): {
 
 /**
  * Resolve a URI-fragment JSON Pointer against the root schema. Each segment
- * must dereference to a dictionary, as in the OpenAI SDK's `resolve_ref` helper.
+ * must dereference to a dictionary, as in the WireApi SDK's `resolve_ref` helper.
  */
 function resolveStrictRef(root: Record<string, unknown>, ref: string): Record<string, unknown> | undefined {
 	const pointer = parseLocalRefPointer(ref);

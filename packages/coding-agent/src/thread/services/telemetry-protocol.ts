@@ -3,25 +3,23 @@
  * kinds, method tables, and the plain-data forms of OTEL values that hold
  * class instances (`TraceState`) and so cannot cross as-is.
  */
-import type * as OtelApi from "@opentelemetry/api";
-import type {
-	Attributes,
-	Exception,
-	Link,
-	Span,
-	SpanAttributes,
-	SpanAttributeValue,
-	SpanContext,
-	SpanKind,
-	SpanOptions,
-	SpanStatus,
-	TimeInput,
-} from "@opentelemetry/api";
+import {
+	type Attributes,
+	type Exception,
+	type Link,
+	noopOtelApi,
+	type Span,
+	type SpanAttributes,
+	type SpanAttributeValue,
+	type SpanContext,
+	type SpanKind,
+	type SpanOptions,
+	type SpanStatus,
+	type TimeInput,
+} from "@oh-my-pi/pi-agent-core";
 
-let otelApiCache: typeof OtelApi | undefined;
-function otelApi(): typeof OtelApi {
-	if (!otelApiCache) otelApiCache = require("@opentelemetry/api") as typeof OtelApi;
-	return otelApiCache;
+function otelApi() {
+	return noopOtelApi;
 }
 import type { RpcMethod } from "../rpc";
 

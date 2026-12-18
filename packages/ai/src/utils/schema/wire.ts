@@ -335,8 +335,8 @@ function homogeneousEnumScalarType(values: readonly unknown[]): string | undefin
 /**
  * ArkType emits string-literal unions (and raw JSON-Schema tools can declare
  * enums) as a bare `{ enum: [...] }` with no `type`. That is valid JSON Schema
- * and accepted by OpenAI/Anthropic, but Gemini/Vertex — including the
- * OpenAI-compatible gateways fronting it — reject a function-declaration enum
+ * and accepted by WireApi/MsgWire, but AuxWire/Vertex — including the
+ * WireApi-compatible gateways fronting it — reject a function-declaration enum
  * that omits `type` ("schema didn't specify the schema type field"). Complete
  * the node by inferring the scalar `type` when every member shares one.
  */
@@ -360,7 +360,7 @@ function inferBareEnumScalarType(obj: Record<string, unknown>): void {
  * when it is lossless:
  *   - every branch is a bare `{ const }` (optionally `{ const, description }`),
  *   - all branch values share one scalar JSON type (so `enum` gets a `type`,
- *     which Gemini/Vertex require),
+ *     which AuxWire/Vertex require),
  *   - branch descriptions are either all absent or all identical,
  * so a union whose branches carry *distinct* per-variant descriptions is left
  * untouched (a flat `enum` has nowhere to keep them). The union root's own
@@ -520,7 +520,7 @@ function isUnconstrainedSchema(val: unknown): boolean {
  * `undefined` has no JSON Schema form, so `arkToWireSchema`'s `fallback` degrades the
  * `undefined` arm to the unconstrained empty schema, producing
  * `{ anyOf: [{ type: "string" }, {}] }`. That bare `{}`/`true` combiner branch makes
- * the property match any value; strict providers (OpenAI/Codex) reject it ("Invalid
+ * the property match any value; strict providers (WireApi/Codex) reject it ("Invalid
  * schema for function ..."), and `enforceStrictSchema` waves the non-object `true`
  * branch straight through, so the break only surfaces server-side. This drops the
  * unconstrained branch(es) from every ArkType-emitted `anyOf`/`oneOf` and inlines the

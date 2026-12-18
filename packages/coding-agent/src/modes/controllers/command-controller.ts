@@ -448,22 +448,7 @@ export class CommandController {
 		}
 	}
 	async handleTraceCommand(): Promise<void> {
-		const sessionFile = this.ctx.viewSession.sessionFile;
-		if (!sessionFile) {
-			this.ctx.showWarning("No session file yet — send a message first.");
-			return;
-		}
-		try {
-			// Lazy: the stats dashboard (server + sqlite) loads on demand only,
-			// matching src/cli/stats-cli.ts, to keep CLI startup fast.
-			const { formatStatsDashboardUrl, startServer } = await import("@oh-my-pi/omp-stats");
-			const { hostname, port } = await startServer();
-			const url = `${formatStatsDashboardUrl(hostname, port)}/#/traces?s=${encodeURIComponent(sessionFile)}`;
-			this.openInBrowser(url);
-			this.ctx.showStatus(`Trace: ${url}`);
-		} catch (error: unknown) {
-			this.ctx.showError(`Failed to open trace: ${error instanceof Error ? error.message : "Unknown error"}`);
-		}
+		this.ctx.showWarning("Trace dashboard is disabled in kcode offline/intranet builds.");
 	}
 
 	async handleDumpCommand(): Promise<void> {
@@ -2599,7 +2584,7 @@ function formatAccountLabel(
 	peers: readonly UsageReport[],
 	index: number,
 ): string {
-	const codex = report.provider === "openai-codex";
+	const codex = report.provider === "wireapi-codex";
 	const email = report.metadata?.email;
 	if (typeof email === "string" && email)
 		return codex ? formatCodexTuiLabel(report, peers, email) : `${email}${orgSuffix(report)}`;
@@ -2619,17 +2604,17 @@ function formatAccountLabel(
 function formatUnlimitedReportLabel(report: UsageReport, peers: readonly UsageReport[], index: number): string {
 	const email = report.metadata?.email;
 	if (typeof email === "string" && email)
-		return report.provider === "openai-codex"
+		return report.provider === "wireapi-codex"
 			? formatCodexTuiLabel(report, peers, email)
 			: `${email}${orgSuffix(report)}`;
 	const accountId = report.metadata?.accountId;
 	if (typeof accountId === "string" && accountId)
-		return report.provider === "openai-codex"
+		return report.provider === "wireapi-codex"
 			? formatCodexTuiLabel(report, peers, accountId)
 			: `${accountId}${orgSuffix(report)}`;
 	const projectId = report.metadata?.projectId;
 	const base = typeof projectId === "string" && projectId ? projectId : `account ${index + 1}`;
-	return report.provider === "openai-codex" ? formatCodexTuiLabel(report, peers, base) : base;
+	return report.provider === "wireapi-codex" ? formatCodexTuiLabel(report, peers, base) : base;
 }
 
 function formatResetShort(limit: UsageLimit, nowMs: number): string | undefined {
@@ -2875,7 +2860,7 @@ export function renderUsageReports(
 			for (const limit of report.limits) {
 				const windowId = limit.window?.id ?? limit.scope.windowId ?? "default";
 				// Distinct buckets can share a label and window (e.g. two weekly
-				// buckets both labelled "Gemini") and must stay separate rows instead of
+				// buckets both labelled "AuxWire") and must stay separate rows instead of
 				// averaging into "50% free", so the id joins the key. Label and window
 				// stay in it too: some providers build ids positionally or per plan
 				// (kimi's `${index}`, copilot's allowance), where ids differ across
@@ -2897,7 +2882,7 @@ export function renderUsageReports(
 
 		lines.push(bold(uiTheme.fg("accent", providerName)));
 		const activeReport =
-			provider === "openai-codex" && activeAccount
+			provider === "wireapi-codex" && activeAccount
 				? ((activeAccount.accountId
 						? providerReports.find(
 								report =>
@@ -2914,7 +2899,7 @@ export function renderUsageReports(
 					))
 				: undefined;
 		const activeAccountLabel =
-			provider === "openai-codex"
+			provider === "wireapi-codex"
 				? activeReport
 					? formatCodexTuiLabel(
 							activeReport,
@@ -2965,7 +2950,7 @@ export function renderUsageReports(
 			const orgLabel =
 				typeof orgName === "string" && orgName ? orgName : typeof orgId === "string" ? orgId : undefined;
 			const rawLabel =
-				provider === "openai-codex"
+				provider === "wireapi-codex"
 					? formatCodexTuiLabel(report, providerReports, identityLabel)
 					: orgLabel && orgLabel !== identityLabel
 						? `${identityLabel} (${orgLabel})`
@@ -2975,7 +2960,7 @@ export function renderUsageReports(
 			const reportOrg = typeof report.metadata?.orgId === "string" ? report.metadata.orgId : undefined;
 			const orgMatches = !activeOrg && !reportOrg ? true : activeOrg === reportOrg;
 			const isActive =
-				provider === "openai-codex"
+				provider === "wireapi-codex"
 					? activeReport === report
 					: orgMatches &&
 						!!activeAccount &&
@@ -3112,7 +3097,7 @@ export function renderUsageReports(
 		const unlimitedReports = providerReports.filter(report => report.limits.length === 0);
 		for (const report of unlimitedReports) {
 			const label = formatUnlimitedReportLabel(report, providerReports, 0);
-			const tier = report.provider === "openai-codex" ? undefined : report.metadata?.planType;
+			const tier = report.provider === "wireapi-codex" ? undefined : report.metadata?.planType;
 			const tierSuffix = typeof tier === "string" && tier ? ` ${uiTheme.fg("dim", `(${tier})`)}` : "";
 			const daybreakSuffix = report.metadata?.daybreak === true ? uiTheme.fg("success", " daybreak") : "";
 			lines.push(

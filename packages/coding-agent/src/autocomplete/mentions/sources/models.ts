@@ -236,7 +236,7 @@ export class ModelsMentionSource implements MentionSource {
 		return ids;
 	}
 
-	/** Whether `head` prefixes any available model provider id (used to disambiguate `anthropic/…` vs `src/…`). */
+	/** Whether `head` prefixes any available model provider id (used to disambiguate `msgwire/…` vs `src/…`). */
 	hasProviderPrefix(head: string): boolean {
 		const key = compactModelSearchText(head);
 		if (!key) return false;
@@ -275,7 +275,7 @@ export class ModelsMentionSource implements MentionSource {
 			};
 		}
 
-		// Handle typed `:effort`/`:speed` suffixes (e.g. `@opus:h`, `^anthropic/claude-opus-4-6:high:f`),
+		// Handle typed `:effort`/`:speed` suffixes (e.g. `@opus:h`, `^msgwire/altcli-opus-4-6:high:f`),
 		// keeping literal colon model ids (`qwen3:8b`, `glm-4.7:max`) ahead of modifier rows.
 		const suffix = q.modelSuffix;
 		if (suffix !== undefined) {
@@ -347,7 +347,7 @@ export class ModelsMentionSource implements MentionSource {
 				if (browserItem && !roleMatchedSelectors.has(selector)) {
 					roleMatchedSelectors.add(selector);
 					// The role names the model only: like every default mention it inherits thinking,
-					// so `@opus` with `opus: claude-opus-5-5:high` inserts the bare model.
+					// so `@opus` with `opus: altcli-opus-5-5:high` inserts the bare model.
 					roleItems.push(buildModelItem(browserItem, MATCH_TIER.Exact, scope.roles, this.#host.source));
 				}
 			}
@@ -360,7 +360,7 @@ export class ModelsMentionSource implements MentionSource {
 		for (const candidate of ranked) {
 			if (items.length >= MAX_MODEL_ITEMS) break;
 			if (roleMatchedSelectors.has(candidate.selector)) continue;
-			// Under unlocked `@`, ignore provider-only matches (e.g. `@co` matching `openai-codex/*`)
+			// Under unlocked `@`, ignore provider-only matches (e.g. `@co` matching `wireapi-codex/*`)
 			// so unrelated models never drown out workspace files.
 			if (!explicit && qCompact) {
 				const idKey = compactModelSearchText(candidate.id);

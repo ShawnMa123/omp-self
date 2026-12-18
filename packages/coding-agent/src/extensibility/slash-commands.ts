@@ -36,7 +36,7 @@ export interface FileSlashCommand {
 	 * side question (off the transcript, runnable mid-turn). Other modes expand it as a prompt.
 	 */
 	side?: boolean;
-	source: string; // e.g., "via Claude Code (User)"
+	source: string; // e.g., "via AltCli Code (User)"
 	/** Source metadata for display */
 	_source?: { providerName: string; level: "user" | "project" | "native" };
 }

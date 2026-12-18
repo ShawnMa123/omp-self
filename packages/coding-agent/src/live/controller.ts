@@ -605,7 +605,7 @@ export class LiveSessionController {
 		if (
 			this.#phase === "connecting" ||
 			this.#switchingRoute ||
-			(cfgOffline.get(this.#session.settings) && this.#session.model?.provider !== "openai-codex")
+			(cfgOffline.get(this.#session.settings) && this.#session.model?.provider !== "wireapi-codex")
 		) {
 			this.#transportAbort.abort();
 		}
@@ -615,7 +615,7 @@ export class LiveSessionController {
 		await this.#sendChain;
 		const sendClose =
 			!this.#transportAbort.signal.aborted &&
-			(!cfgOffline.get(this.#session.settings) || this.#session.model?.provider === "openai-codex");
+			(!cfgOffline.get(this.#session.settings) || this.#session.model?.provider === "wireapi-codex");
 		let cleanupError = await this.#closeMedia(sendClose);
 		this.#transportAbort.abort();
 
@@ -793,8 +793,8 @@ export class LiveSessionController {
 	/** Offline mode reaches only the session's provider, unless `live.endpoint` names the voice server. */
 	#assertProviderAllowed(): void {
 		if (this.#endpoint || !cfgOffline.get(this.#session.settings)) return;
-		if (this.#session.model?.provider !== "openai-codex") {
-			throw new Error("Live audio requires the openai-codex session provider or live.endpoint in offline mode.");
+		if (this.#session.model?.provider !== "wireapi-codex") {
+			throw new Error("Live audio requires the wireapi-codex session provider or live.endpoint in offline mode.");
 		}
 	}
 

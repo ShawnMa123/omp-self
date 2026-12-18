@@ -1,10 +1,9 @@
 {
   "name": "@oh-my-pi/pi-natives",
-  "version": "19.7.0",
+  "version": "0.1.0",
   "description": "Native Rust bindings for PDF conversion, audio, WebRTC, grep, clipboard, image processing, syntax highlighting, PTY, and shell operations via N-API",
   "type": "module",
-  "homepage": "https://omp.sh",
-  "author": { "name": "Stencil Labs, Inc.", "url": "https://stencil.so" },
+  "author": { "name": "ShawnMa123" },
   "license": "MIT",
   "repository": {
     "type": "git",

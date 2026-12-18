@@ -1,7 +1,7 @@
 /**
  * Foreign tool calls and results as OMP's own tools.
  *
- * Claude Code, Codex and Antigravity name their tools and arguments their own way (`Bash`, `exec_command`,
+ * AltCli Code, Codex and Antigravity name their tools and arguments their own way (`Bash`, `exec_command`,
  * `run_command`; `file_path`, `CommandLine`) and report results in their own envelopes (`Exit code 1`,
  * `Process exited with code 0`, `N\t` line prefixes). An imported session is rewritten into the OMP tool that
  * does the same thing — `bash`, `read`, `write`, `edit`, `grep`, `glob`, `web_search`, `todo`, `task`, `eval`,
@@ -11,7 +11,7 @@
  *
  * @example
  * ```ts ignore
- * const tools = new ForeignToolTranslator("claude");
+ * const tools = new ForeignToolTranslator("altcli");
  * const assistant = tools.message(importedAssistant); // `Bash {command, description}` → `bash {i, command}`
  * const result = tools.message(importedResult, record.toolUseResult); // `Exit code 1\n…` → `details.exitCode`
  * ```
@@ -55,7 +55,7 @@ interface ForeignResult {
 	readonly text: string;
 	readonly content: ResultContent;
 	readonly isError: boolean;
-	/** Structured data the source keeps beside the result: Claude's `toolUseResult`, Codex's patch changes. */
+	/** Structured data the source keeps beside the result: AltCli's `toolUseResult`, Codex's patch changes. */
 	readonly extra: unknown;
 }
 
@@ -70,7 +70,7 @@ interface NativeResult {
 interface NativeCall {
 	readonly name: string;
 	readonly args: Args;
-	/** Why the call ran, in the source's own words (Claude's `description`, agy's `toolSummary`). */
+	/** Why the call ran, in the source's own words (AltCli's `description`, agy's `toolSummary`). */
 	readonly intent?: string;
 	/**
 	 * The OMP tool goes by the foreign custom-tool wire name too (Codex's `apply_patch` is OMP's edit in
@@ -296,7 +296,7 @@ function editDetails(files: readonly EditToolPerFileResult[]): EditToolDetails |
 	};
 }
 
-/** Hunks of a structured patch (`{oldStart, newStart, lines}` each, as Claude records them). */
+/** Hunks of a structured patch (`{oldStart, newStart, lines}` each, as AltCli records them). */
 function structuredHunks(value: unknown): TspDiffHunk[] | undefined {
 	if (!Array.isArray(value)) return undefined;
 	const hunks: TspDiffHunk[] = [];
@@ -421,13 +421,13 @@ function todoStatus(value: unknown): TodoStatus {
 	}
 }
 
-// ─── Claude Code ────────────────────────────────────────────────────────────
+// ─── AltCli Code ────────────────────────────────────────────────────────────
 
-const CLAUDE_EXIT = /^Exit code (-?\d+)(?:\n|$)/;
+const ALTCLI_EXIT = /^Exit code (-?\d+)(?:\n|$)/;
 
-/** Claude reports a failed command as `Exit code N` over its output; a success is the bare output. */
-function claudeShellOutcome(result: ForeignResult): ShellOutcome | undefined {
-	const exit = CLAUDE_EXIT.exec(result.text);
+/** AltCli reports a failed command as `Exit code N` over its output; a success is the bare output. */
+function altcliShellOutcome(result: ForeignResult): ShellOutcome | undefined {
+	const exit = ALTCLI_EXIT.exec(result.text);
 	if (exit) return { output: result.text.slice(exit[0].length), exitCode: Number(exit[1]) };
 	// A rejected or interrupted call states why in its own words.
 	if (result.isError) return undefined;
@@ -435,30 +435,30 @@ function claudeShellOutcome(result: ForeignResult): ShellOutcome | undefined {
 	return { output: result.text, exitCode: backgrounded ? undefined : 0 };
 }
 
-/** Claude numbers read lines `N\t` (formerly right-aligned `N→`). */
-const CLAUDE_READ_ROW = /^\s*(\d+)(?:\t|→)(.*)$/;
-/** The harness note Claude appends after a read's lines. */
-const CLAUDE_REMINDER = /(?:^|\n)<system-reminder>/;
+/** AltCli numbers read lines `N\t` (formerly right-aligned `N→`). */
+const ALTCLI_READ_ROW = /^\s*(\d+)(?:\t|→)(.*)$/;
+/** The harness note AltCli appends after a read's lines. */
+const ALTCLI_REMINDER = /(?:^|\n)<system-reminder>/;
 
-function claudeFileLines(result: ForeignResult): FileLines | undefined {
+function altcliFileLines(result: ForeignResult): FileLines | undefined {
 	const file = isRecord(result.extra) && isRecord(result.extra.file) ? result.extra.file : undefined;
 	if (file && typeof file.content === "string") {
 		return { text: file.content, startLine: positiveInt(file, "startLine") ?? 1 };
 	}
-	const reminder = result.text.search(CLAUDE_REMINDER);
-	return numberedLines(reminder < 0 ? result.text : result.text.slice(0, reminder), CLAUDE_READ_ROW);
+	const reminder = result.text.search(ALTCLI_REMINDER);
+	return numberedLines(reminder < 0 ? result.text : result.text.slice(0, reminder), ALTCLI_READ_ROW);
 }
 
-/** Claude records an edit's changes as a structured patch beside its result. */
-function claudeEditDetails(file: string): (result: ForeignResult) => EditToolDetails | undefined {
+/** AltCli records an edit's changes as a structured patch beside its result. */
+function altcliEditDetails(file: string): (result: ForeignResult) => EditToolDetails | undefined {
 	return result => {
 		const hunks = isRecord(result.extra) ? structuredHunks(result.extra.structuredPatch) : undefined;
 		return hunks && hunks.length > 0 ? editDetails([fileEdit(file, hunks)]) : undefined;
 	};
 }
 
-/** Claude's `Task` (since renamed `Agent`) as an OMP `task` running the same brief. */
-function claudeTask(args: Args): NativeCall | undefined {
+/** AltCli's `Task` (since renamed `Agent`) as an OMP `task` running the same brief. */
+function altcliTask(args: Args): NativeCall | undefined {
 	const task = stringField(args, "prompt");
 	if (!task) return undefined;
 	return {
@@ -468,13 +468,13 @@ function claudeTask(args: Args): NativeCall | undefined {
 	};
 }
 
-const CLAUDE_TOOLS: Readonly<Record<string, CallTranslation>> = {
+const ALTCLI_TOOLS: Readonly<Record<string, CallTranslation>> = {
 	Bash: args => {
 		const command = stringField(args, "command");
 		return command
 			? bashCall(
 					{ command, timeoutMs: positiveInt(args, "timeout"), intent: stringField(args, "description") },
-					claudeShellOutcome,
+					altcliShellOutcome,
 				)
 			: undefined;
 	},
@@ -483,7 +483,7 @@ const CLAUDE_TOOLS: Readonly<Record<string, CallTranslation>> = {
 		if (!file) return undefined;
 		const offset = positiveInt(args, "offset");
 		const limit = positiveInt(args, "limit");
-		return readCall(readTarget(file, offset, limit && (offset ?? 1) + limit - 1), claudeFileLines);
+		return readCall(readTarget(file, offset, limit && (offset ?? 1) + limit - 1), altcliFileLines);
 	},
 	Write: args => {
 		const file = stringField(args, "file_path");
@@ -494,12 +494,12 @@ const CLAUDE_TOOLS: Readonly<Record<string, CallTranslation>> = {
 	Edit: args => {
 		const file = stringField(args, "file_path");
 		const edit = replacement(args, "old_string", "new_string", "replace_all");
-		return file && edit ? editCall(file, [edit], claudeEditDetails(file)) : undefined;
+		return file && edit ? editCall(file, [edit], altcliEditDetails(file)) : undefined;
 	},
 	MultiEdit: args => {
 		const file = stringField(args, "file_path");
 		const edits = replacements(args.edits, edit => replacement(edit, "old_string", "new_string", "replace_all"));
-		return file ? editCall(file, edits, claudeEditDetails(file)) : undefined;
+		return file ? editCall(file, edits, altcliEditDetails(file)) : undefined;
 	},
 	Grep: args =>
 		grepCall(
@@ -519,12 +519,12 @@ const CLAUDE_TOOLS: Readonly<Record<string, CallTranslation>> = {
 	WebSearch: args =>
 		webSearchCall(stringField(args, "query"), strings(args.allowed_domains), strings(args.blocked_domains)),
 	TodoWrite: args => todoCall(todoItems(args.todos, "content", "status")),
-	Task: claudeTask,
-	Agent: claudeTask,
+	Task: altcliTask,
+	Agent: altcliTask,
 };
 
-/** Claude names MCP tools `mcp__<server>__<tool>`. */
-function claudeMcpName(name: string): string | undefined {
+/** AltCli names MCP tools `mcp__<server>__<tool>`. */
+function altcliMcpName(name: string): string | undefined {
 	if (!name.startsWith("mcp__")) return undefined;
 	const rest = name.slice("mcp__".length);
 	const split = rest.indexOf("__");
@@ -904,7 +904,7 @@ interface SourceTools {
 }
 
 const SOURCE_TOOLS: Readonly<Record<ForeignSessionSource, SourceTools>> = {
-	claude: { tools: CLAUDE_TOOLS, mcpName: claudeMcpName },
+	altcli: { tools: ALTCLI_TOOLS, mcpName: altcliMcpName },
 	codex: { tools: CODEX_TOOLS, mcpName: codexMcpName },
 	agy: { tools: AGY_TOOLS, mcpName: () => undefined },
 };
@@ -925,7 +925,7 @@ export class ForeignToolTranslator {
 	/**
 	 * The message with its tool calls, or its tool result, in OMP's tools; other messages pass through.
 	 * A result is named after its call. `extra` is the structured data the source keeps beside a result
-	 * (Claude's `toolUseResult`, Codex's `patch_apply_end` changes).
+	 * (AltCli's `toolUseResult`, Codex's `patch_apply_end` changes).
 	 */
 	message(message: ForeignMessage, extra?: unknown): ForeignMessage {
 		if (message.role === "assistant") {

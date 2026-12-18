@@ -4,8 +4,8 @@ import { AbortError } from "./abort";
 import { isHtmlErrorBody, summarizeHtmlErrorBody } from "./html-body";
 import { networkFailureMessage } from "./network-cause";
 
-/** Prefix on errors raised when an Anthropic SSE stream envelope is malformed. */
-export const STREAM_ENVELOPE_ERROR_PREFIX = "Anthropic stream envelope error:";
+/** Prefix on errors raised when an MsgWire SSE stream envelope is malformed. */
+export const STREAM_ENVELOPE_ERROR_PREFIX = "MsgWire stream envelope error:";
 
 /** Structured HTTP errors thrown by provider clients. */
 export interface ProviderHttpErrorOptions {
@@ -31,18 +31,18 @@ export class ProviderHttpError extends Error {
 	}
 }
 
-/** Non-2xx response from an OpenAI-wire endpoint, with the decoded body attached. */
-export class OpenAIHttpError extends ProviderHttpError {
+/** Non-2xx response from an WireApi-wire endpoint, with the decoded body attached. */
+export class WireHttpError extends ProviderHttpError {
 	readonly captured: CapturedHttpErrorResponse;
 
 	constructor(message: string, captured: CapturedHttpErrorResponse, code?: string, cause?: unknown) {
 		super(message, captured.status, { headers: captured.headers, code, cause });
-		this.name = "OpenAIHttpError";
+		this.name = "WireHttpError";
 		this.captured = captured;
 	}
 
 	/**
-	 * Pull a human-readable message and machine code out of an OpenAI-style error
+	 * Pull a human-readable message and machine code out of an WireApi-style error
 	 * envelope (`{ error: { message, code, type } }`), tolerating the flat shapes
 	 * compat hosts return (`{ error: "..." }`, `{ message: "..." }`) and falling
 	 * back to the raw body text.
@@ -72,41 +72,41 @@ export class OpenAIHttpError extends ProviderHttpError {
 	}
 }
 
-/** Non-2xx response from the Anthropic API. */
-const DEFAULT_ANTHROPIC_ERROR_BODY_READ_TIMEOUT_MS = 5_000;
-const MAX_ANTHROPIC_ERROR_BODY_BYTES = 64 * 1024;
-const ANTHROPIC_ERROR_BODY_TRUNCATION_MARKER = "\n[Response body truncated after 64 KiB]";
-let anthropicErrorBodyReadTimeoutMs = DEFAULT_ANTHROPIC_ERROR_BODY_READ_TIMEOUT_MS;
+/** Non-2xx response from the MsgWire API. */
+const DEFAULT_MSGWIRE_ERROR_BODY_READ_TIMEOUT_MS = 5_000;
+const MAX_MSGWIRE_ERROR_BODY_BYTES = 64 * 1024;
+const MSGWIRE_ERROR_BODY_TRUNCATION_MARKER = "\n[Response body truncated after 64 KiB]";
+let msgwireErrorBodyReadTimeoutMs = DEFAULT_MSGWIRE_ERROR_BODY_READ_TIMEOUT_MS;
 
-/** Test-only control for the otherwise bounded Anthropic error-body drain. */
-export const __anthropicApiErrorForTesting = {
+/** Test-only control for the otherwise bounded MsgWire error-body drain. */
+export const __msgwireApiErrorForTesting = {
 	setBodyReadTimeoutMs(timeoutMs: number | undefined): void {
 		if (timeoutMs !== undefined && (!Number.isFinite(timeoutMs) || timeoutMs < 0)) {
-			throw new RangeError("Anthropic error-body timeout must be a non-negative finite number.");
+			throw new RangeError("MsgWire error-body timeout must be a non-negative finite number.");
 		}
-		anthropicErrorBodyReadTimeoutMs = timeoutMs ?? DEFAULT_ANTHROPIC_ERROR_BODY_READ_TIMEOUT_MS;
+		msgwireErrorBodyReadTimeoutMs = timeoutMs ?? DEFAULT_MSGWIRE_ERROR_BODY_READ_TIMEOUT_MS;
 	},
 };
 
-/** Non-2xx response from the Anthropic API. */
-export class AnthropicApiError extends ProviderHttpError {
+/** Non-2xx response from the MsgWire API. */
+export class MsgWireApiError extends ProviderHttpError {
 	declare readonly headers: Headers;
 	readonly requestId: string | null;
 
 	constructor(status: number, message: string, headers: Headers, options?: { code?: string; cause?: unknown }) {
 		super(message, status, { headers, code: options?.code, cause: options?.cause });
-		this.name = "AnthropicApiError";
+		this.name = "MsgWireApiError";
 		this.requestId = headers.get("request-id");
 	}
 
-	static async fromResponse(response: Response, signal?: AbortSignal): Promise<AnthropicApiError> {
+	static async fromResponse(response: Response, signal?: AbortSignal): Promise<MsgWireApiError> {
 		// Avoid getReader() throwing when another consumer already owns the body.
 		const reader = response.body?.locked ? undefined : response.body?.getReader();
 
 		if (!reader) {
 			if (signal?.aborted) throw new AbortError("Request was aborted.");
 			const detail = "status code (no body)";
-			return new AnthropicApiError(response.status, `${response.status} ${detail}`, response.headers);
+			return new MsgWireApiError(response.status, `${response.status} ${detail}`, response.headers);
 		}
 
 		let aborted = false;
@@ -125,11 +125,11 @@ export class AnthropicApiError extends ProviderHttpError {
 		if (signal?.aborted) onAbort();
 		else signal?.addEventListener("abort", onAbort, { once: true });
 
-		const deadline = performance.now() + anthropicErrorBodyReadTimeoutMs;
+		const deadline = performance.now() + msgwireErrorBodyReadTimeoutMs;
 		const timeout = setTimeout(() => {
 			timedOut = true;
 			cancelReader();
-		}, anthropicErrorBodyReadTimeoutMs);
+		}, msgwireErrorBodyReadTimeoutMs);
 
 		let capturedBytes = 0;
 		let truncated = false;
@@ -158,7 +158,7 @@ export class AnthropicApiError extends ProviderHttpError {
 
 				const chunk = result.value;
 				if (!chunk) break;
-				const bytesToCapture = Math.min(MAX_ANTHROPIC_ERROR_BODY_BYTES - capturedBytes, chunk.byteLength);
+				const bytesToCapture = Math.min(MAX_MSGWIRE_ERROR_BODY_BYTES - capturedBytes, chunk.byteLength);
 				if (bytesToCapture > 0) {
 					bodyChunks.push(decoder.decode(chunk.subarray(0, bytesToCapture), { stream: true }));
 					capturedBytes += bytesToCapture;
@@ -171,7 +171,7 @@ export class AnthropicApiError extends ProviderHttpError {
 			}
 			if (aborted || signal?.aborted) throw new AbortError("Request was aborted.");
 			if (cleanEof) bodyChunks.push(decoder.decode());
-			if (truncated) bodyChunks.push(ANTHROPIC_ERROR_BODY_TRUNCATION_MARKER);
+			if (truncated) bodyChunks.push(MSGWIRE_ERROR_BODY_TRUNCATION_MARKER);
 		} finally {
 			if (timeout !== undefined) clearTimeout(timeout);
 			signal?.removeEventListener("abort", onAbort);
@@ -207,7 +207,7 @@ export class AnthropicApiError extends ProviderHttpError {
 				}
 			}
 		}
-		return new AnthropicApiError(response.status, `${response.status} ${detail}`, response.headers, { code });
+		return new MsgWireApiError(response.status, `${response.status} ${detail}`, response.headers, { code });
 	}
 }
 
@@ -246,7 +246,7 @@ export class ConnectionLostBeforeResponseError extends Error {
 }
 
 /** Network-level failure (DNS, TLS, socket reset) after retries were exhausted. */
-export class AnthropicConnectionError extends Error {
+export class MsgWireConnectionError extends Error {
 	constructor(cause: unknown, requestUrl?: string) {
 		super(
 			cause instanceof ConnectionLostBeforeResponseError
@@ -254,20 +254,20 @@ export class AnthropicConnectionError extends Error {
 				: (networkFailureMessage(cause, requestUrl) ?? "Connection error."),
 			{ cause },
 		);
-		this.name = "AnthropicConnectionError";
+		this.name = "MsgWireConnectionError";
 	}
 }
 
 /** No response headers arrived within the configured request timeout. */
-export class AnthropicConnectionTimeoutError extends Error {
+export class MsgWireConnectionTimeoutError extends Error {
 	constructor() {
 		super("Request timed out.");
-		this.name = "AnthropicConnectionTimeoutError";
+		this.name = "MsgWireConnectionTimeoutError";
 	}
 }
 
 /**
- * A malformed or truncated Anthropic SSE stream envelope — events arriving out
+ * A malformed or truncated MsgWire SSE stream envelope — events arriving out
  * of order (before `message_start`), a retryable in-band `error` frame that ends
  * the message before its terminal frame, or otherwise a stream that never
  * reached that frame. A deterministic provider rejection keeps its
@@ -275,10 +275,10 @@ export class AnthropicConnectionTimeoutError extends Error {
  * {@link STREAM_ENVELOPE_ERROR_PREFIX} so the shared envelope predicates
  * classify it.
  */
-export class AnthropicStreamEnvelopeError extends Error {
+export class MsgWireStreamEnvelopeError extends Error {
 	constructor(detail: string) {
 		super(`${STREAM_ENVELOPE_ERROR_PREFIX} ${detail}`);
-		this.name = "AnthropicStreamEnvelopeError";
+		this.name = "MsgWireStreamEnvelopeError";
 	}
 }
 

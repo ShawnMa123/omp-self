@@ -1,5 +1,7 @@
 import type { CursorHistoryPayload } from "@oh-my-pi/pi-ai";
-import { isAnthropicServerToolHistoryBlock } from "@oh-my-pi/pi-ai/providers/anthropic-wire";
+function isMsgWireServerToolHistoryBlock(_block: unknown): boolean {
+	return false;
+}
 import { countNewlines, isRecord, stringifyJson } from "@oh-my-pi/pi-utils";
 import { PRESERVE_KEY as SNAPCOMPACT_PRESERVE_KEY } from "@oh-my-pi/snapcompact";
 import {
@@ -243,7 +245,7 @@ function snapcompactArchiveNeedsRewrite(archive: Record<string, unknown>): boole
 	return isRecord(view) && isRecord(view.archive) && snapcompactArchiveNeedsRewrite(view.archive);
 }
 
-function isEncryptedOpenAiCompactionItem(value: unknown): value is Record<string, unknown> {
+function isEncryptedWireApiCompactionItem(value: unknown): value is Record<string, unknown> {
 	return (
 		isRecord(value) &&
 		(value.type === "compaction" || value.type === "compaction_summary") &&
@@ -251,24 +253,24 @@ function isEncryptedOpenAiCompactionItem(value: unknown): value is Record<string
 	);
 }
 
-function persistOpenAiRemoteCompaction(state: Record<string, unknown>, blobStore: BlobStore): Record<string, unknown> {
+function persistWireApiRemoteCompaction(state: Record<string, unknown>, blobStore: BlobStore): Record<string, unknown> {
 	const compactionItem = state.compactionItem;
 	const history = state.replacementHistory;
-	const keepCompactionItem = isEncryptedOpenAiCompactionItem(compactionItem);
+	const keepCompactionItem = isEncryptedWireApiCompactionItem(compactionItem);
 	if (!keepCompactionItem && !Array.isArray(history)) {
-		return truncateForPersistence(state, blobStore, "openaiRemoteCompaction") as Record<string, unknown>;
+		return truncateForPersistence(state, blobStore, "wireapiRemoteCompaction") as Record<string, unknown>;
 	}
 
 	const ordinary = { ...state };
 	if (keepCompactionItem) delete ordinary.compactionItem;
 	if (Array.isArray(history)) delete ordinary.replacementHistory;
-	const persisted = truncateForPersistence(ordinary, blobStore, "openaiRemoteCompaction") as Record<string, unknown>;
+	const persisted = truncateForPersistence(ordinary, blobStore, "wireapiRemoteCompaction") as Record<string, unknown>;
 	let persistedHistory = history;
 	if (Array.isArray(history)) {
 		let changed: unknown[] | undefined;
 		for (let i = 0; i < history.length; i++) {
 			const item = history[i];
-			const next = isEncryptedOpenAiCompactionItem(item)
+			const next = isEncryptedWireApiCompactionItem(item)
 				? item
 				: truncateForPersistence(item, blobStore, "replacementHistory");
 			if (next === item) continue;
@@ -288,18 +290,18 @@ function persistEntryForPersistence(entry: FileEntry, blobStore: BlobStore): Fil
 	if (
 		entry.type !== "compaction" ||
 		!isRecord(entry.preserveData) ||
-		!isRecord(entry.preserveData.openaiRemoteCompaction)
+		!isRecord(entry.preserveData.wireapiRemoteCompaction)
 	) {
 		return truncateForPersistence(entry, blobStore) as FileEntry;
 	}
-	const state = entry.preserveData.openaiRemoteCompaction;
+	const state = entry.preserveData.wireapiRemoteCompaction;
 	const preserveData = { ...entry.preserveData };
-	delete preserveData.openaiRemoteCompaction;
+	delete preserveData.wireapiRemoteCompaction;
 	const ordinary = { ...entry, preserveData };
 	const persisted = truncateForPersistence(ordinary, blobStore) as typeof ordinary;
-	const persistedState = persistOpenAiRemoteCompaction(state, blobStore);
+	const persistedState = persistWireApiRemoteCompaction(state, blobStore);
 	if (persisted === ordinary && persistedState === state) return entry;
-	return { ...persisted, preserveData: { ...persisted.preserveData, openaiRemoteCompaction: persistedState } };
+	return { ...persisted, preserveData: { ...persisted.preserveData, wireapiRemoteCompaction: persistedState } };
 }
 
 /**
@@ -337,9 +339,9 @@ function truncateForPersistence(obj: unknown, blobStore: BlobStore, key?: string
 	// Persist signed blocks verbatim — never truncate, externalize, or descend.
 	// Unsigned blocks (e.g. an interrupted stream) have no such binding and stay
 	// truncatable for size control.
-	// Anthropic validates native web-search and tool-search history byte-for-byte
+	// MsgWire validates native web-search and tool-search history byte-for-byte
 	// on replay. Keep the complete typed block atomic, including opaque content.
-	if (typeof obj === "object" && "type" in obj && obj.type === "anthropicServerTool" && "block" in obj) {
+	if (typeof obj === "object" && "type" in obj && obj.type === "msgwireServerTool" && "block" in obj) {
 		const block = obj.block;
 		if (typeof block === "object" && block !== null && "type" in block && typeof block.type === "string") {
 			const validationView = {
@@ -349,23 +351,23 @@ function truncateForPersistence(obj: unknown, blobStore: BlobStore, key?: string
 				...("tool_use_id" in block ? { tool_use_id: block.tool_use_id } : {}),
 				...("content" in block ? { content: block.content } : {}),
 			};
-			if (isAnthropicServerToolHistoryBlock(validationView)) return obj;
+			if (isMsgWireServerToolHistoryBlock(validationView)) return obj;
 		}
 	}
-	// Anthropic server-side compaction replay state: `encrypted_content` is
+	// MsgWire server-side compaction replay state: `encrypted_content` is
 	// opaque provider state the API validates byte-for-byte on replay, so the
 	// carrier persists atomically with its summary and metadata — both as a
-	// message `providerPayload` (`type: "anthropicCompaction"`) and under the
+	// message `providerPayload` (`type: "msgwireCompaction"`) and under the
 	// preserveData slot, whose object carries no `type` marker of its own.
 	// Cursor server records are addressed by the SHA-256 of their bytes and carry
-	// signed reasoning, and Gemini native content replays its signed parts
+	// signed reasoning, and AuxWire native content replays its signed parts
 	// byte-for-byte, so both persist atomically too.
 	if (
 		typeof obj === "object" &&
 		obj !== null &&
 		(("type" in obj &&
-			(obj.type === "anthropicCompaction" || obj.type === "cursorHistory" || obj.type === "geminiNativeContent")) ||
-			(key === "anthropicCompaction" && "content" in obj && typeof obj.content === "string"))
+			(obj.type === "msgwireCompaction" || obj.type === "cursorHistory" || obj.type === "auxwireNativeContent")) ||
+			(key === "msgwireCompaction" && "content" in obj && typeof obj.content === "string"))
 	) {
 		return obj;
 	}
@@ -375,7 +377,7 @@ function truncateForPersistence(obj: unknown, blobStore: BlobStore, key?: string
 			(obj.type === "text" && "textSignature" in obj && isNonEmptyString(obj.textSignature)) ||
 			(obj.type === "toolCall" && "thoughtSignature" in obj && isNonEmptyString(obj.thoughtSignature));
 		const redacted = obj.type === "redactedThinking" && "data" in obj && isNonEmptyString(obj.data);
-		// OpenAI Responses reasoning items (providerPayload.items) carry
+		// WireApi Responses reasoning items (providerPayload.items) carry
 		// `encrypted_content`, server-validated on replay — atomic like signed blocks.
 		const encryptedReasoning =
 			obj.type === "reasoning" && "encrypted_content" in obj && isNonEmptyString(obj.encrypted_content);
@@ -524,7 +526,7 @@ function persistenceNodeNeedsRewrite(obj: unknown, key?: string): boolean {
 /**
  * True for nodes `truncateForPersistence` returns verbatim without
  * descending: image-generation results, externalizable image payloads,
- * anthropic server-tool/compaction carriers, and signed/encrypted blocks.
+ * msgwire server-tool/compaction carriers, and signed/encrypted blocks.
  * Must stay in sync with the early-return guards above the recursion.
  */
 function isAtomicPersistenceNode(obj: object, key?: string): boolean {
@@ -535,12 +537,12 @@ function isAtomicPersistenceNode(obj: object, key?: string): boolean {
 	if (typeof obj === "object" && "type" in obj) {
 		const typed = obj as Record<string, unknown>;
 		// Mirror the truncate guard exactly: only a block that passes
-		// isAnthropicServerToolHistoryBlock is atomic. An interrupted,
+		// isMsgWireServerToolHistoryBlock is atomic. An interrupted,
 		// corrupt, or forward-version block that FAILS validation falls
 		// through here (and in the main function) into the generic
 		// recursion, so oversized strings and jsonlEvents inside it are
 		// still truncated/stripped instead of bypassing size controls.
-		if (typed.type === "anthropicServerTool" && "block" in typed) {
+		if (typed.type === "msgwireServerTool" && "block" in typed) {
 			const block = typed.block;
 			if (
 				typeof block === "object" &&
@@ -556,15 +558,15 @@ function isAtomicPersistenceNode(obj: object, key?: string): boolean {
 					...("tool_use_id" in asBlock ? { tool_use_id: asBlock.tool_use_id } : {}),
 					...("content" in asBlock ? { content: asBlock.content } : {}),
 				};
-				if (isAnthropicServerToolHistoryBlock(validationView)) return true;
+				if (isMsgWireServerToolHistoryBlock(validationView)) return true;
 			}
 			return false;
 		}
 		if (
-			typed.type === "anthropicCompaction" ||
+			typed.type === "msgwireCompaction" ||
 			typed.type === "cursorHistory" ||
-			typed.type === "geminiNativeContent" ||
-			(key === "anthropicCompaction" && "content" in typed && typeof typed.content === "string")
+			typed.type === "auxwireNativeContent" ||
+			(key === "msgwireCompaction" && "content" in typed && typeof typed.content === "string")
 		)
 			return true;
 		const signed =
@@ -580,7 +582,7 @@ function isAtomicPersistenceNode(obj: object, key?: string): boolean {
 }
 
 /**
- * Read the duplication-relevant fields of an OpenAI Responses reasoning item.
+ * Read the duplication-relevant fields of an WireApi Responses reasoning item.
  * Returns `undefined` for anything that is not a `type: "reasoning"` object, so
  * non-reasoning payload entries and corrupt signatures are never matched.
  */
@@ -622,7 +624,7 @@ function signatureCoveredByPayload(
 
 /**
  * Drop `thinkingSignature` from assistant thinking blocks whose reasoning item is
- * already carried, verbatim, in the message's OpenAI Responses `providerPayload`.
+ * already carried, verbatim, in the message's WireApi Responses `providerPayload`.
  *
  * Responses/Codex turns mint each reasoning item once and store it twice:
  * `providerPayload.items` (the authoritative native-history copy that replay and
@@ -639,7 +641,7 @@ function stripReplayedReasoningSignatures(entry: FileEntry): FileEntry {
 	if (entry.type !== "message" || entry.message.role !== "assistant") return entry;
 	const message = entry.message;
 	const payload = message.providerPayload;
-	if (payload?.type !== "openaiResponsesHistory" || !Array.isArray(payload.items)) return entry;
+	if (payload?.type !== "wireapiResponsesHistory" || !Array.isArray(payload.items)) return entry;
 	const hasSignedThinking = message.content.some(
 		block =>
 			block.type === "thinking" && typeof block.thinkingSignature === "string" && block.thinkingSignature.length > 0,

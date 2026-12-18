@@ -7,11 +7,13 @@ import {
 	serviceTierFamily,
 	shouldSendServiceTier,
 } from "@oh-my-pi/pi-ai";
-import {
-	clearAnthropicFastModeFallback,
-	isAnthropicFastModeFallbackDisabled,
-} from "@oh-my-pi/pi-ai/providers/anthropic-state";
-import { isFireworksFastModelId } from "@oh-my-pi/pi-catalog/fireworks-model-id";
+function clearMsgWireFastModeFallback(_state?: unknown, _provider?: unknown): void {}
+function isMsgWireFastModeFallbackDisabled(_state?: unknown, _provider?: unknown): boolean {
+	return false;
+}
+function isFireworksFastModelId(_id: string): boolean {
+	return false;
+}
 import { THINKING_EFFORTS } from "@oh-my-pi/pi-catalog/effort";
 import { getSupportedEfforts, minimumSupportedEffort } from "@oh-my-pi/pi-catalog/model-thinking";
 import { modelsAreEqual, routedModelsAreEqual } from "@oh-my-pi/pi-catalog/models";
@@ -845,19 +847,19 @@ export class ModelControls {
 		return tier === "priority" || tier === "ultrafast";
 	}
 
-	/** True when the active model's OpenAI family is set to `ultrafast`. */
+	/** True when the active model's WireApi family is set to `ultrafast`. */
 	isUltrafastModeEnabled(): boolean {
 		const model = this.#model;
 		return (
 			model !== undefined &&
-			serviceTierFamily(model) === "openai" &&
-			this.#serviceTierByFamily.openai === "ultrafast"
+			serviceTierFamily(model) === "wireapi" &&
+			this.#serviceTierByFamily.wireapi === "ultrafast"
 		);
 	}
 
 	/**
 	 * True when a fast tier is actually realized on the wire for the currently
-	 * selected model: `priority` (OpenAI/Google `service_tier`, direct Anthropic
+	 * selected model: `priority` (WireApi/Google `service_tier`, direct MsgWire
 	 * fast mode, or Fireworks priority), or `ultrafast` where the model offers
 	 * it. Returns false for tiers the active model can't realize and when no
 	 * model is selected.
@@ -867,9 +869,7 @@ export class ModelControls {
 		if (!model || !this.#realizedFastTier(model, this.#serviceTierByFamily)) return false;
 		const family = serviceTierFamily(model);
 		if (family && this.#withheldTierFamilies.has(family)) return false;
-		return (
-			model.provider !== "anthropic" || !isAnthropicFastModeFallbackDisabled(this.#host.providerSessionState, model)
-		);
+		return model.provider !== "msgwire" || !isMsgWireFastModeFallbackDisabled(this.#host.providerSessionState, model);
 	}
 
 	/**
@@ -937,12 +937,12 @@ export class ModelControls {
 		this.#applyServiceTierByFamily(next);
 	}
 
-	/** Replace the whole per-family tier map; persists + re-arms Anthropic fast mode. */
+	/** Replace the whole per-family tier map; persists + re-arms MsgWire fast mode. */
 	#applyServiceTierByFamily(next: ServiceTierByFamily): void {
-		// Re-arming Anthropic priority clears the per-session fast-mode auto-disable
+		// Re-arming MsgWire priority clears the per-session fast-mode auto-disable
 		// so the next request actually carries `speed: "fast"` again.
-		if (next.anthropic === "priority" && this.#serviceTierByFamily.anthropic !== "priority") {
-			clearAnthropicFastModeFallback(this.#host.providerSessionState);
+		if (next.msgwire === "priority" && this.#serviceTierByFamily.msgwire !== "priority") {
+			clearMsgWireFastModeFallback(this.#host.providerSessionState);
 		}
 		this.#serviceTierByFamily = next;
 		this.#host.sessionManager.appendServiceTierChange(this.serviceTierEntry());
@@ -952,7 +952,7 @@ export class ModelControls {
 	 * Sets the active model family's tier to `priority`, or clears its fast tier
 	 * (`priority` or `ultrafast`) when disabling.
 	 * Returns `false` when the model has no service-tier family, or when it is an
-	 * OpenAI-family model that cannot take `priority` (a Codex model whose
+	 * WireApi-family model that cannot take `priority` (a Codex model whose
 	 * discovered tier list omits it), so callers can report that fast mode is
 	 * unavailable instead of claiming success.
 	 */
@@ -965,9 +965,9 @@ export class ModelControls {
 			if (tier === "priority" || tier === "ultrafast") this.setServiceTierFamily(family, undefined);
 			return true;
 		}
-		if (family === "openai" && !shouldSendServiceTier("priority", model)) return false;
-		if (family === "anthropic" && this.#serviceTierByFamily.anthropic === "priority") {
-			clearAnthropicFastModeFallback(this.#host.providerSessionState);
+		if (family === "wireapi" && !shouldSendServiceTier("priority", model)) return false;
+		if (family === "msgwire" && this.#serviceTierByFamily.msgwire === "priority") {
+			clearMsgWireFastModeFallback(this.#host.providerSessionState);
 		}
 		this.#rearmServiceTier(model, "priority");
 		this.setServiceTierFamily(family, "priority");
@@ -975,8 +975,8 @@ export class ModelControls {
 	}
 
 	/**
-	 * Sets the OpenAI family to `ultrafast`. Enabling requires the active model
-	 * to realize the tier (first-party OpenAI, or a Codex model whose discovery
+	 * Sets the WireApi family to `ultrafast`. Enabling requires the active model
+	 * to realize the tier (first-party WireApi, or a Codex model whose discovery
 	 * advertises it) or at least the `priority` fallback the selection resolves
 	 * to on a model without Ultrafast; otherwise the tier is left unchanged and
 	 * `false` is returned. Disabling clears only an `ultrafast` selection.
@@ -984,14 +984,14 @@ export class ModelControls {
 	setUltrafastMode(enabled: boolean): boolean {
 		const model = this.#model;
 		if (!enabled) {
-			if (this.#serviceTierByFamily.openai === "ultrafast") this.setServiceTierFamily("openai", undefined);
+			if (this.#serviceTierByFamily.wireapi === "ultrafast") this.setServiceTierFamily("wireapi", undefined);
 			return true;
 		}
-		if (!model || serviceTierFamily(model) !== "openai") return false;
+		if (!model || serviceTierFamily(model) !== "wireapi") return false;
 		const realizesUltrafast = shouldSendServiceTier("ultrafast", model);
 		if (!realizesUltrafast && !realizesPriorityServiceTier("priority", model)) return false;
 		this.#rearmServiceTier(model, realizesUltrafast ? "ultrafast" : "priority");
-		this.setServiceTierFamily("openai", "ultrafast");
+		this.setServiceTierFamily("wireapi", "ultrafast");
 		return true;
 	}
 

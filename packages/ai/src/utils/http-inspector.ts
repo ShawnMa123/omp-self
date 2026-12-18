@@ -217,7 +217,7 @@ const STATUS_PREFIX_PATTERN = /^\s*\d{3}\s+/;
 
 /**
  * Fold the captured provider body into the thrown message so it prints once.
- * Works on the message before any retry hint is appended: OpenAI-family errors
+ * Works on the message before any retry hint is appended: WireApi-family errors
  * cap the body they interpolate, so the thrown message may hold only a prefix
  * of the captured body, which the captured copy then replaces.
  */

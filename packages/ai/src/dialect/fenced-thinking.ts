@@ -15,7 +15,7 @@
  * inline-close behavior (` ```Visible reply ` ends the block) while skipping
  * language-tagged inner fences.
  *
- * Used by both the owned Gemini scanner (live ` ```thinking ` stream) and the
+ * Used by both the owned AuxWire scanner (live ` ```thinking ` stream) and the
  * generic `ThinkingInbandScanner` (leaked-idiom healing).
  *
  * Limitation: an *info-less* nested fence (a bare ` ``` ` opening a code block

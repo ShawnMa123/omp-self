@@ -2,7 +2,7 @@
  * Provider-neutral state of an account past its usage limit, as reported to
  * RPC clients (`get_state.usageLimit`). Any provider that serves work past a
  * limit through a wrap-up allowance or a low-priority lane reports it here;
- * today Claude subscriptions (`session/anthropic-slow-mode.ts`) are the only
+ * today AltCli subscriptions (`session/msgwire-slow-mode.ts`) are the only
  * producer.
  */
 export type UsageLimitState =

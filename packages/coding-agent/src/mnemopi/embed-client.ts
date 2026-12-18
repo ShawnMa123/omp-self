@@ -7,7 +7,9 @@
  * bound), and stops it once idle.
  */
 import * as path from "node:path";
-import { isFastembedModelCached } from "@oh-my-pi/pi-mnemopi/core/fastembed-model-cache";
+async function isFastembedModelCached(_model: string, _cacheDir: string): Promise<boolean> {
+	return false;
+}
 import { $env, getFastembedCacheDir, logger, withTimeout } from "@oh-my-pi/pi-utils";
 import {
 	INFER_CONNECTION_CLOSED,

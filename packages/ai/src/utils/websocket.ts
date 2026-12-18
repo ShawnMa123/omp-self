@@ -57,7 +57,7 @@ export function extractWebSocketHandshakeHeaders(socket: Bun.WebSocket, openEven
 	);
 }
 
-const OPENAI_RESPONSES_PROGRESS_EVENT_TYPES: ReadonlySet<string> = new Set([
+const WIREAPI_RESPONSES_PROGRESS_EVENT_TYPES: ReadonlySet<string> = new Set([
 	"response.created",
 	"response.output_item.added",
 	"response.reasoning_summary_part.added",
@@ -79,8 +79,8 @@ const OPENAI_RESPONSES_PROGRESS_EVENT_TYPES: ReadonlySet<string> = new Set([
 	"error",
 ]);
 
-export function isOpenAIResponsesProgressEvent(event: unknown): boolean {
+export function isResponsesWireProgressEvent(event: unknown): boolean {
 	if (!event || typeof event !== "object") return false;
 	const type = (event as { type?: unknown }).type;
-	return typeof type === "string" && OPENAI_RESPONSES_PROGRESS_EVENT_TYPES.has(type);
+	return typeof type === "string" && WIREAPI_RESPONSES_PROGRESS_EVENT_TYPES.has(type);
 }

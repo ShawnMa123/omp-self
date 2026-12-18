@@ -126,7 +126,7 @@ export class AutoLearnController {
 		// queue a hidden custom message for the next real turn, but that mutates the
 		// persisted conversation prefix after providers have cached it. The standing
 		// auto-learn system guidance is stable; keep passive mode to that guidance
-		// so Anthropic prompt-cache prefixes survive long sessions.
+		// so MsgWire prompt-cache prefixes survive long sessions.
 		const autoContinue = cfgAutolearnAutoContinue.get(this.#settings) === true;
 		if (!autoContinue) return;
 

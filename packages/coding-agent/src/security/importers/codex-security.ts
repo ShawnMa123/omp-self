@@ -214,7 +214,7 @@ export async function importCodexSecurityBundle(
 	const producer: SecurityProducer = {
 		kind: "codex-security-bundle",
 		name: manifest.scan.producer?.name || "codex-security",
-		vendor: "openai",
+		vendor: "wireapi",
 	};
 	if (manifest.scan.producer?.version !== undefined) producer.version = manifest.scan.producer.version;
 	if (fixtureProvenance.revision !== undefined) producer.revision = fixtureProvenance.revision;

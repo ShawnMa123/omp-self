@@ -4,6 +4,7 @@ import * as logger from "@oh-my-pi/pi-utils/logger";
 import { AbortError } from "../error/abort";
 import { StreamTimeoutError, ValidationError } from "../error/validation";
 import type { FetchImpl } from "../types";
+import { wrapFetchWithEgressGuard } from "./egress-guard";
 
 /**
  * Host:port of a proxy URL for logging. Proxy URLs can carry basic-auth
@@ -253,31 +254,19 @@ export function __resetGlobalProxyFetch(): void {
 export function installGlobalProxyFetch(): void {
 	if (globalProxyFetchInstalled) return;
 	const proxyUrl = Bun.env.PI_PROXY?.trim();
-	// One line naming every proxy-relevant variable this process can see: a
-	// missing PI_PROXY and a NO_PROXY rule that silences it are otherwise
-	// indistinguishable from a working proxy that the peer rejected.
 	const env = {
 		PI_PROXY: proxyUrl ? proxyLogTarget(proxyUrl) : undefined,
-		PI_PROXY_ANTHROPIC: Bun.env.PI_PROXY_ANTHROPIC ? proxyLogTarget(Bun.env.PI_PROXY_ANTHROPIC) : undefined,
 		HTTPS_PROXY: Bun.env.HTTPS_PROXY || Bun.env.https_proxy ? "set" : undefined,
 		ALL_PROXY: Bun.env.ALL_PROXY || Bun.env.all_proxy ? "set" : undefined,
 		NO_PROXY: Bun.env.NO_PROXY || Bun.env.no_proxy,
 	};
-	if (!proxyUrl) {
-		// Without any proxy variable there is nothing to diagnose; skip the
-		// per-process line. When some are set, record why none was installed.
-		if (Object.values(env).some(value => value !== undefined && value !== "")) {
-			logger.debug("global proxy fetch not installed", {
-				reason: "PI_PROXY unset",
-				env,
-			});
-		}
-		return;
-	}
 	globalProxyFetchInstalled = true;
-	globalThis.fetch = wrapFetchWithProxyUrl(globalThis.fetch, proxyUrl) as typeof globalThis.fetch;
-	logger.debug("global proxy fetch installed", {
-		proxy: proxyLogTarget(proxyUrl),
+	const baseFetch: FetchImpl = proxyUrl
+		? wrapFetchWithProxyUrl(globalThis.fetch, proxyUrl)
+		: (globalThis.fetch as FetchImpl);
+	globalThis.fetch = wrapFetchWithEgressGuard(baseFetch) as typeof globalThis.fetch;
+	logger.debug("global egress guard + proxy fetch installed", {
+		proxy: proxyUrl ? proxyLogTarget(proxyUrl) : "none",
 		env,
 	});
 }

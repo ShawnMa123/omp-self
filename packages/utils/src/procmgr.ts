@@ -33,14 +33,14 @@ let capturedChildShellEnv: Record<string, string> | undefined;
  * Build the spawn environment (cached).
  */
 function buildSpawnEnv(shell: string): Record<string, string> {
-	const noCI = $env.PI_BASH_NO_CI || $env.CLAUDE_BASH_NO_CI;
+	const noCI = $env.PI_BASH_NO_CI || $env.ALTCLI_BASH_NO_CI;
 	return {
 		...(capturedChildShellEnv ?? filterChildShellEnv(Bun.env, getDotenvProjectDir())),
 		SHELL: shell,
 		GIT_EDITOR: "true",
 		GPG_TTY: "not a tty",
 		OMPCODE: "1",
-		CLAUDECODE: "1",
+		ALTCLICODE: "1",
 		...(noCI ? {} : { CI: "true" }),
 	} as Record<string, string>;
 }
@@ -49,14 +49,14 @@ function buildSpawnEnv(shell: string): Record<string, string> {
  * Get shell args for the resolved shell.
  * cmd.exe takes `/c`; PowerShell (powershell.exe / pwsh) takes
  * `-NoLogo -Command`, with `-NoProfile` when PI_BASH_NO_LOGIN /
- * CLAUDE_BASH_NO_LOGIN is set (profile scripts are PowerShell's login-shell
+ * ALTCLI_BASH_NO_LOGIN is set (profile scripts are PowerShell's login-shell
  * analog); POSIX shells take `-c`, with `-l` unless the same env is set.
  *
  * Exported for tests; `env` overrides the process env gate.
  */
 export function getShellArgs(shell: string, env: Record<string, string | undefined> = $env): string[] {
 	if (isCmdShell(shell)) return ["/c"];
-	const noLogin = env.PI_BASH_NO_LOGIN || env.CLAUDE_BASH_NO_LOGIN;
+	const noLogin = env.PI_BASH_NO_LOGIN || env.ALTCLI_BASH_NO_LOGIN;
 	if (isPowerShell(shell)) {
 		return noLogin ? ["-NoLogo", "-NoProfile", "-Command"] : ["-NoLogo", "-Command"];
 	}
@@ -90,7 +90,7 @@ export function isPosixShell(shell: string): boolean {
  * Get shell prefix for wrapping commands (profilers, strace, etc.).
  */
 function getShellPrefix(): string | undefined {
-	return $env.PI_SHELL_PREFIX || $env.CLAUDE_CODE_SHELL_PREFIX;
+	return $env.PI_SHELL_PREFIX || $env.ALTCLI_CODE_SHELL_PREFIX;
 }
 
 /**

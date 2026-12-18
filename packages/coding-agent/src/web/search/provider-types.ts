@@ -12,10 +12,10 @@
 export const SEARCH_PROVIDER_LABELS = {
 	parallel: "Parallel",
 	perplexity: "Perplexity",
-	gemini: "Gemini",
-	anthropic: "Anthropic",
-	codex: "OpenAI Codex",
-	openai: "OpenAI API",
+	auxwire: "AuxWire",
+	msgwire: "MsgWire",
+	codex: "WireApi Codex",
+	wireapi: "WireApi API",
 	xai: "xAI",
 	openrouter: "OpenRouter",
 	zai: "Z.AI",
@@ -74,7 +74,7 @@ export interface SearchCitation {
 export interface SearchUsage {
 	inputTokens?: number;
 	outputTokens?: number;
-	/** Anthropic: number of web search requests made */
+	/** MsgWire: number of web search requests made */
 	searchRequests?: number;
 	/** Perplexity: combined token count */
 	totalTokens?: number;
@@ -89,7 +89,7 @@ export interface SearchResponse {
 	sources: SearchSource[];
 	/** Text citations with context */
 	citations?: SearchCitation[];
-	/** Intermediate search queries (anthropic) */
+	/** Intermediate search queries (msgwire) */
 	searchQueries?: string[];
 	/** Follow-up question suggestions (provider-dependent) */
 	relatedQuestions?: string[];

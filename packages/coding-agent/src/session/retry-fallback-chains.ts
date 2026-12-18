@@ -126,8 +126,8 @@ export function parseRetryFallbackSelector(
 		isLiteralModelId: (provider, id) => modelLookup?.find(provider, id) !== undefined,
 	});
 	if (!parsed) return undefined;
-	// Adopt the catalog id for a dotted revision spelling (`claude-sonnet-5.5` for
-	// `claude-sonnet-5-5`): the lookup that validated the key accepts it, so the
+	// Adopt the catalog id for a dotted revision spelling (`altcli-sonnet-5.5` for
+	// `altcli-sonnet-5-5`): the lookup that validated the key accepts it, so the
 	// key must match the live model too. Other lookup aliases (effort-tier
 	// variants, wire-route ids) carry an effort the parsed level lacks, so they
 	// keep their own id.

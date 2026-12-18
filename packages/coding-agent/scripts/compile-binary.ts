@@ -1,21 +1,16 @@
 import * as path from "node:path";
 // Deep import: the pi-utils barrel loads the host native addon, which is
 // absent on cross-compiling release runners.
-import { APP_NAME, USER_AGENT, VERSION } from "@oh-my-pi/pi-utils/dirs";
+import { BRAND } from "@oh-my-pi/pi-utils/brand";
+import { USER_AGENT, VERSION } from "@oh-my-pi/pi-utils/dirs";
 import { embeddedAddonFiles, type NativeEmbedTarget } from "../../natives/scripts/embed-native";
-import { author } from "../package.json" with { type: "json" };
 import { buildDocsIndexPayload } from "./generate-docs-index";
-import { embeddedRelayExtensionFiles } from "./embed-relay-extension";
 import { createJsonParsePlugin } from "./json-parse-plugin";
 import { createLegacyPiVirtualModulePlugin } from "./legacy-pi-virtual-module";
 import { brandWindowsExecutable, type WindowsBranding } from "./windows-branding";
 
-/** Native runtime dependencies always resolved from the on-demand install instead of embedded into compiled binaries. */
-export const COMPILED_EXTERNAL_DEPENDENCIES: readonly string[] = Object.freeze([
-	"@huggingface/transformers",
-	"fastembed",
-	"onnxruntime-node",
-]);
+/** External runtime dependencies excluded from compiled binaries. */
+export const COMPILED_EXTERNAL_DEPENDENCIES: readonly string[] = Object.freeze([]);
 
 /** Inputs shared by local and release coding-agent binary builds. */
 export interface CodingAgentCompileOptions {
@@ -40,15 +35,15 @@ export interface CodingAgentCompileOptions {
 	readonly skipBuiltinCodesign?: boolean;
 }
 
-/** omp's Windows executable identity, stamped over Bun's. */
-const OMP_WINDOWS_BRANDING: WindowsBranding = {
-	name: APP_NAME,
-	icon: path.join(import.meta.dir, "..", "assets", "omp.ico"),
-	title: APP_NAME,
-	publisher: author.name,
+/** kcode's Windows executable identity, stamped over Bun's. */
+const KCODE_WINDOWS_BRANDING: WindowsBranding = {
+	name: BRAND.appName,
+	icon: path.join(import.meta.dir, "..", "assets", "kcode.ico"),
+	title: BRAND.appName,
+	publisher: BRAND.publisher,
 	version: VERSION,
-	description: `${APP_NAME} coding agent`,
-	copyright: `Copyright (c) ${author.name}`,
+	description: BRAND.description,
+	copyright: `Copyright (c) ${BRAND.publisher}`,
 };
 
 /**
@@ -68,17 +63,16 @@ export async function compileCodingAgent(options: CodingAgentCompileOptions): Pr
 			external: [...COMPILED_EXTERNAL_DEPENDENCIES],
 			files: {
 				...(options.native ? await embeddedAddonFiles(options.native) : {}),
-				...(await embeddedRelayExtensionFiles()),
 			},
 			define: {
 				"process.env.PI_COMPILED": JSON.stringify("true"),
+				"process.env.PI_OFFLINE_LITE": JSON.stringify("true"),
 				"process.env.PI_DOCS_EMBED": JSON.stringify((await buildDocsIndexPayload()).payload),
 			},
-			// Precompiled bytecode skips parsing the ~20 MB bundle at boot:
-			// `omp --version` 256 ms -> 30 ms on M4 Max (+52 MB binary).
-			// Keep import.meta.resolve in bundled dependencies valid under bytecode.
+			// Default bytecode=false saves ~52 MB on standalone Windows/Linux binaries.
+			// Set KCODE_COMPILE_BYTECODE=1 to opt in to bytecode embedding.
 			format: "esm",
-			bytecode: true,
+			bytecode: Bun.env.KCODE_COMPILE_BYTECODE === "1",
 			splitting: true,
 			// The legacy Pi registry lazily imports every exported module, so side-effect-only
 			// modules (e.g. tui `painters/input.ts` and `widgets/input.ts`) become facade chunks
@@ -86,13 +80,15 @@ export async function compileCodingAgent(options: CodingAgentCompileOptions): Pr
 			// each source path so same-named modules in different directories never collide.
 			naming: { chunk: "chunks/[dir]/[name]-[hash].[ext]" },
 			minify: {
-				identifiers: options.minifyIdentifiers ?? false,
+				whitespace: true,
+				syntax: true,
+				identifiers: options.minifyIdentifiers ?? true,
 				keepNames: true,
 			},
 			plugins: [createJsonParsePlugin(), await createLegacyPiVirtualModulePlugin()],
 			compile: {
 				// Bun's process-wide fetch User-Agent default. Any explicit
-				// provider fingerprint (Anthropic/Codex OAuth) still wins.
+				// provider fingerprint (MsgWire/Codex OAuth) still wins.
 				execArgv: [`--user-agent=${USER_AGENT}`],
 				...(options.executablePath
 					? { executablePath: options.executablePath }
@@ -111,7 +107,7 @@ export async function compileCodingAgent(options: CodingAgentCompileOptions): Pr
 			throw new Error(`Coding-agent binary bundle failed:\n${output.logs.map(log => log.message).join("\n")}`);
 		}
 		if (options.target ? options.target.startsWith("bun-windows") : process.platform === "win32") {
-			await brandWindowsExecutable(output.outputs[0].path, OMP_WINDOWS_BRANDING);
+			await brandWindowsExecutable(output.outputs[0].path, KCODE_WINDOWS_BRANDING);
 		}
 	} finally {
 		if (previousCodesignSetting === undefined) {

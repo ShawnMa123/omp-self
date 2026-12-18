@@ -63,8 +63,8 @@ export const cfgSkillsEnableSkillCommands = register({
 	},
 });
 
-export const cfgSkillsEnableClaudeProject = register({
-	id: "skills.enableClaudeProject",
+export const cfgSkillsEnableAltCliProject = register({
+	id: "skills.enableAltCliProject",
 	type: "boolean",
 	default: true,
 });
@@ -109,7 +109,7 @@ export const cfgSkillsIncludeSkills = register({
 export const cfgSkills = combine({
 	enabled: cfgSkillsEnabled,
 	enableSkillCommands: cfgSkillsEnableSkillCommands,
-	enableClaudeProject: cfgSkillsEnableClaudeProject,
+	enableAltCliProject: cfgSkillsEnableAltCliProject,
 	enablePiUser: cfgSkillsEnablePiUser,
 	enablePiProject: cfgSkillsEnablePiProject,
 	enableAgentsUser: cfgSkillsEnableAgentsUser,
@@ -125,15 +125,15 @@ export type SkillsSettings = Partial<SettingValueOf<typeof cfgSkills>>;
 
 // Commands
 
-export const cfgCommandsEnableClaudeProject = register({
-	id: "commands.enableClaudeProject",
+export const cfgCommandsEnableAltCliProject = register({
+	id: "commands.enableAltCliProject",
 	type: "boolean",
 	default: true,
 	ui: {
 		tab: "tasks",
 		group: "Commands & Skills",
-		label: "Claude Project Commands",
-		description: "Load commands from .claude/commands/",
+		label: "AltCli Project Commands",
+		description: "Load commands from .altcli/commands/",
 	},
 });
 

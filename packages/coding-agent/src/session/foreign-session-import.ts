@@ -1,6 +1,6 @@
 import { directoryExists, normalizePathForComparison } from "@oh-my-pi/pi-utils";
 import type * as AgyStore from "./agy-session-store";
-import type * as ClaudeStore from "./claude-session-store";
+import type * as AltCliStore from "./altcli-session-store";
 import type * as CodexStore from "./codex-session-store";
 import type { ForeignSessionInfo, ForeignSessionSource, ForeignSessionStore } from "./foreign-session-store";
 import type { SessionInfo } from "./session-listing";
@@ -8,9 +8,9 @@ import type { SessionManager } from "./session-manager";
 
 /** Construct the importer for a supported foreign session source. */
 export function createForeignSessionStore(source: ForeignSessionSource): ForeignSessionStore {
-	if (source === "claude") {
-		const { ClaudeSessionStore } = require("./claude-session-store") as typeof ClaudeStore;
-		return new ClaudeSessionStore();
+	if (source === "altcli") {
+		const { AltCliSessionStore } = require("./altcli-session-store") as typeof AltCliStore;
+		return new AltCliSessionStore();
 	}
 	if (source === "agy") {
 		const { AgySessionStore } = require("./agy-session-store") as typeof AgyStore;
@@ -21,7 +21,7 @@ export function createForeignSessionStore(source: ForeignSessionSource): Foreign
 }
 
 const FOREIGN_SOURCE_NAMES: Record<ForeignSessionSource, string> = {
-	claude: "Claude",
+	altcli: "AltCli",
 	codex: "Codex",
 	agy: "Antigravity",
 };

@@ -11,15 +11,7 @@ import {
 	type DestinationRuntimeConfig,
 	DestinationUnavailableError,
 	destinationSpawnContext,
-	optionString,
 } from "./uploader-runtime";
-import { createAnonymousUploader } from "./uploaders-anonymous";
-import { createCloudDriveUploader } from "./uploaders-cloud-drives";
-import { createDiscordUploader } from "./uploaders-discord";
-import { createImageHostUploader } from "./uploaders-image-hosts";
-import { createLegacyUploader } from "./uploaders-legacy";
-import { createObjectStorageUploader } from "./uploaders-object-storage";
-import { createSelfHostedUploader } from "./uploaders-self-hosted";
 
 const UPLOAD_TIMEOUT_MS = 60_000;
 const URL_PATTERN = /https?:\/\/\S+/g;
@@ -147,37 +139,14 @@ export function createCommandUploader(template: string, spawnContext?: Destinati
  */
 export function createConfiguredUploader(
 	destination: BlobDestinationId,
-	config: DestinationRuntimeConfig,
+	_config: DestinationRuntimeConfig,
 ): BlobUploader | null {
 	const metadata: BlobDestinationMetadata = BUILTIN_BLOB_DESTINATIONS[destination];
-	if (metadata.status === "incompatible" || metadata.status === "defunct") {
-		const reason = metadata.reason ?? `the destination is classified as ${metadata.status}`;
-		throw new DestinationUnavailableError(destination, reason);
-	}
-
-	if (destination === "command") {
-		const command = optionString(config, "command");
-		if (!command) {
-			throw new DestinationUnavailableError(destination, "an upload command containing {file} is required");
-		}
-		return createCommandUploader(command, config.spawn);
-	}
-
-	const uploader =
-		createAnonymousUploader(destination, config) ??
-		createImageHostUploader(destination, config) ??
-		createCloudDriveUploader(destination, config) ??
-		createObjectStorageUploader(destination, config) ??
-		createSelfHostedUploader(destination, config) ??
-		createLegacyUploader(destination, config) ??
-		createDiscordUploader(destination, config);
-	if (uploader) return uploader;
-
-	if (destination === "provider-files") {
-		throw new DestinationUnavailableError(destination, "provider-native files must use the provider file channel");
-	}
-	if (metadata.family === "local-serving" || metadata.family === "tunnel") return null;
-	throw new DestinationUnavailableError(destination, "no built-in uploader or serving adapter is implemented");
+	if (metadata.family === "local-serving") return null;
+	throw new DestinationUnavailableError(
+		destination,
+		"external blob uploaders are disabled in kcode offline/intranet build",
+	);
 }
 
 /** Wrap an uploader with per-hash memoization so bytes upload at most once. */

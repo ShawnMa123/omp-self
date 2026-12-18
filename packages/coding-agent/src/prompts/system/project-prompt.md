@@ -28,7 +28,7 @@ Before changes in these directories, MUST read:
 {% endif %}
 
 {% if contextFiles or agentsMdSearch.files %}
-Context files above auto-loaded. NEVER `grep`/`glob` for `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, or similar agent/context files: relevant files already in context; others noise.
+Context files above auto-loaded. NEVER `grep`/`glob` for `AGENTS.md`, `ALTCLI.md`, `.cursorrules`, or similar agent/context files: relevant files already in context; others noise.
 {% endif %}
 
 {% if includeWorkspaceTree and workspaceTree.rendered %}

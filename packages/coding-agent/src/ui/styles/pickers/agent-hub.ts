@@ -216,7 +216,7 @@ export function recentActivityRow(theme: Theme, line: HubRecentLine, width: numb
 	return `${prefix}${oneLine(line.summary, Math.max(1, width - visibleWidth(prefix)))}`;
 }
 
-/** `claude-haiku ◒ high`, a fallback led by `fallback →`, a pick yet to answer trailed by `(was <served>)`. */
+/** `altcli-haiku ◒ high`, a fallback led by `fallback →`, a pick yet to answer trailed by `(was <served>)`. */
 function modelBadge(pen: Pen, model: HubModel | undefined): string | undefined {
 	if (!model) return undefined;
 	const { theme } = pen;

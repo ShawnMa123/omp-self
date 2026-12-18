@@ -9,17 +9,17 @@ import { allowsForcedToolChoice } from "@oh-my-pi/pi-ai/utils/tool-choice";
 export function buildNamedToolChoice(toolName: string, model?: Model<Api>): ToolChoice | undefined {
 	if (!model || !allowsForcedToolChoice(model)) return undefined;
 
-	if (model.api === "anthropic-messages" || model.api === "bedrock-converse-stream") {
+	if (model.api === "msgwire-messages" || model.api === "bedrock-converse-stream") {
 		return { type: "tool", name: toolName };
 	}
 
-	// openrouter streams through the openai-responses or openai-completions path
+	// openrouter streams through the wireapi-responses or wireapi-completions path
 	// (stream.ts), both of which map a named function choice onto the wire.
 	if (
-		model.api === "openai-codex-responses" ||
-		model.api === "openai-responses" ||
-		model.api === "openai-completions" ||
-		model.api === "azure-openai-responses" ||
+		model.api === "wireapi-codex-responses" ||
+		model.api === "wireapi-responses" ||
+		model.api === "wireapi-completions" ||
+		model.api === "azure-wireapi-responses" ||
 		model.api === "openrouter"
 	) {
 		return { type: "function", name: toolName };

@@ -48,7 +48,7 @@ import type { SlashCommandResult, SlashCommandRuntime, SlashCommandSpec, TuiSlas
 import { cfgComputerEnabled, cfgRatchetEnabled } from "../tools/settings";
 import { COMPUTER_PRELUDE, switchPrelude } from "../eval/mentionable-preludes";
 import { cfgPrewalkFrom, cfgPrewalkInto, cfgSkillful } from "../session/settings";
-import { formatSlowModeResetClock } from "../session/anthropic-slow-mode";
+import { formatSlowModeResetClock } from "../session/msgwire-slow-mode";
 import { cfgExtendedContext } from "../session/context-settings";
 import { cfgGoalEnabled } from "../goals/settings";
 import { cfgPlanEnabled } from "../plan-mode/settings";
@@ -214,26 +214,26 @@ function speedToggle(name: "fast" | "ultrafast", description: string): SlashComm
 
 /**
  * `/slow [on|off]` for the active model: the `flex` service tier on
- * OpenAI/Google, subscription low priority (`providers.anthropic.slowMode`
- * `auto`/`off`) on Anthropic. Bare invocation toggles.
+ * WireApi/Google, subscription low priority (`providers.msgwire.slowMode`
+ * `auto`/`off`) on MsgWire. Bare invocation toggles.
  */
 function runSlowCommand(args: string, session: AgentSession): string | undefined {
 	const enable = toggleTarget(args.toLowerCase(), session.isSlowModeEnabled());
 	if (enable === undefined) return undefined;
-	const anthropic = session.model?.provider === "anthropic";
+	const msgwire = session.model?.provider === "msgwire";
 	if (!session.setSlowMode(enable)) {
-		return "The current model has no slow mode: /slow uses the flex tier on OpenAI/Google models and low priority on Anthropic subscriptions.";
+		return "The current model has no slow mode: /slow uses the flex tier on WireApi/Google models and low priority on MsgWire subscriptions.";
 	}
 	if (!session.isSlowModeEnabled()) {
-		return anthropic
-			? "Slow mode off: at your Claude usage limit, requests may get a short wrap-up allowance, then wait for the limit to reset."
+		return msgwire
+			? "Slow mode off: at your AltCli usage limit, requests may get a short wrap-up allowance, then wait for the limit to reset."
 			: "Slow mode off.";
 	}
-	if (!anthropic) return "Slow mode on: requests use the flex tier (lower cost, higher latency).";
-	const resetsAtSec = session.getAnthropicSlowModeLane()?.activeResetsAtSec();
+	if (!msgwire) return "Slow mode on: requests use the flex tier (lower cost, higher latency).";
+	const resetsAtSec = session.getMsgWireSlowModeLane()?.activeResetsAtSec();
 	return resetsAtSec !== undefined
 		? `Slow mode on: continuing at low priority until your limit resets at ${formatSlowModeResetClock(resetsAtSec)}. Your weekly limit still applies, and responses may pause while waiting for spare capacity.`
-		: "Slow mode on: when your Claude subscription hits its session limit and Anthropic offers low priority, requests switch to it after any wrap-up allowance.";
+		: "Slow mode on: when your AltCli subscription hits its session limit and MsgWire offers low priority, requests switch to it after any wrap-up allowance.";
 }
 
 /** Tools the ratchet loop needs: the eval kernel hosts `ratchet()`, `task` runs its analyzer. */
@@ -533,14 +533,14 @@ export const BUILTIN_MODE_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpec> = [
 		},
 	},
 	speedToggle("fast", "Toggle fast service (priority tier)"),
-	speedToggle("ultrafast", "Toggle Ultrafast service on supported OpenAI-family models"),
+	speedToggle("ultrafast", "Toggle Ultrafast service on supported WireApi-family models"),
 	{
 		name: "slow",
 		inline: true,
 		inlineArgumentCompleter: () => completeToggle,
 		icon: "fast",
 		description:
-			"Toggle slow mode: flex tier on OpenAI/Google; on Anthropic, continue at low priority after the Claude session limit",
+			"Toggle slow mode: flex tier on WireApi/Google; on MsgWire, continue at low priority after the AltCli session limit",
 		allowArgs: true,
 		...replyHandlers("Usage: /slow [on|off]\nCheck status with /session info.", runSlowCommand),
 	},

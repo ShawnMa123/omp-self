@@ -115,7 +115,7 @@ export function syncToolCallSymbols(
  * Marks a text block synthesized by cross-model thinking demotion in
  * `transformMessages`; the value is the source thinking text before dialect
  * wrapping. Converters that flatten adjacent text blocks into one string
- * (openai-completions) insert a paragraph separator after marked blocks;
+ * (wireapi-completions) insert a paragraph separator after marked blocks;
  * unmarked adjacent blocks keep their original byte sequence. Responses
  * encoders that must replay a reasoning item for the turn reuse the source
  * text (see {@link demotedThinkingSource}). Symbol-keyed so the marker never
@@ -154,10 +154,10 @@ export function isCarriedReasoning(block: CarriedReasoningCarrier | null | undef
 }
 
 /**
- * Marks an Anthropic wire message that was serialized from a source
+ * Marks an MsgWire wire message that was serialized from a source
  * `role: "user"` message.
  *
- * The wire role alone cannot answer this. `convertAnthropicMessages` emits
+ * The wire role alone cannot answer this. `convertMsgWireMessages` emits
  * `role: "user"` for several things that are not a conversational turn:
  * `developer` messages on models without mid-conversation `system` support,
  * `tool_result` runs, and the synthetic `Continue.` pads inserted between

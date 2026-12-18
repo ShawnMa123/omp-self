@@ -66,13 +66,13 @@ export const messageDefs = {
 	},
 	FallbackContent: doc(
 		{ type: "'fallback'", from: JSON_OBJECT, to: JSON_OBJECT },
-		"Anthropic server-side fallback boundary marker; consumers other than Anthropic ignore it.",
+		"MsgWire server-side fallback boundary marker; consumers other than MsgWire ignore it.",
 	),
-	AnthropicServerToolContent: { type: "'anthropicServerTool'", block: JSON_OBJECT },
+	MsgWireServerToolContent: { type: "'msgwireServerTool'", block: JSON_OBJECT },
 	UserContent: "TextContent | ImageContent | AudioContent",
 	MessageContent: doc("string | UserContent[]", "Message content: plain text or content blocks."),
 	AssistantContent:
-		"TextContent | ThinkingContent | RedactedThinkingContent | FallbackContent | AnthropicServerToolContent | ImageContent | ToolCall",
+		"TextContent | ThinkingContent | RedactedThinkingContent | FallbackContent | MsgWireServerToolContent | ImageContent | ToolCall",
 
 	UsageCost: {
 		input: "number",

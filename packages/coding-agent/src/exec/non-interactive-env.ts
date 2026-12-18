@@ -153,7 +153,7 @@ export function buildNonInteractiveEnv(
 	// injection. Mirrors the session-env gate in `procmgr.ts` so the opt-out
 	// reaches the per-command env, which otherwise overrides the session value.
 	const env: Record<string, string> =
-		baseEnv.PI_BASH_NO_CI || baseEnv.CLAUDE_BASH_NO_CI ? withoutCI(NON_INTERACTIVE_ENV) : { ...NON_INTERACTIVE_ENV };
+		baseEnv.PI_BASH_NO_CI || baseEnv.ALTCLI_BASH_NO_CI ? withoutCI(NON_INTERACTIVE_ENV) : { ...NON_INTERACTIVE_ENV };
 
 	// Agent commands pin the locale whatever the launcher inherited, so sort
 	// order, number formats, and messages do not vary by machine; a locale in

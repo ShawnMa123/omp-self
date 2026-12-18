@@ -41,7 +41,7 @@ export interface DialectDefinition {
 	readonly dialect: CatalogDialect;
 	readonly prompt: string;
 	createScanner(options?: InbandScannerOptions): InbandScanner;
-	/** Render a single tool-call invocation — the inner element only, WITHOUT any parallel-call block envelope (e.g. anthropic's `<function_calls>` / kimi's section wrapper). */
+	/** Render a single tool-call invocation — the inner element only, WITHOUT any parallel-call block envelope (e.g. msgwire's `<function_calls>` / kimi's section wrapper). */
 	renderToolCall(call: ToolCall, options?: DialectRenderOptions): string;
 	/** Render a batch of (parallel) tool calls as one complete block, including whatever envelope the dialect wraps multiple calls in. */
 	renderAssistantToolCalls(calls: readonly ToolCall[], options?: DialectRenderOptions): string;
@@ -55,8 +55,8 @@ export interface InbandScannerOptions {
 	stringArgs?: (toolName: string) => ReadonlySet<string>;
 	/** Full tool schemas for schema-driven dialects such as GLM XML and pi-native. */
 	tools?: readonly InbandTool[];
-	/** XML only: parse pipe-wrapped DeepSeek DSML tags vs plain Anthropic invoke/parameter tags. */
-	xmlTagset?: "anthropic" | "dsml";
+	/** XML only: parse pipe-wrapped DeepSeek DSML tags vs plain MsgWire invoke/parameter tags. */
+	xmlTagset?: "msgwire" | "dsml";
 	/** Emit thinking markers as thinking events instead of visible text when the dialect defines them. */
 	parseThinking?: boolean;
 }

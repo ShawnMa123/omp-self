@@ -1,7 +1,7 @@
 import { Args, Command, Flags } from "@oh-my-pi/pi-utils/cli";
 import { runBenchCommand } from "../cli/bench-cli";
 import { benchHelp as commandHelp } from "../cli/command-help";
-import { SERVICE_TIER_OPENAI_VALUES } from "../config/service-tier";
+import { SERVICE_TIER_WIREAPI_VALUES } from "../config/service-tier";
 
 export default class Bench extends Command {
 	static description = commandHelp.description;
@@ -36,7 +36,7 @@ export default class Bench extends Command {
 		}),
 		"service-tier": Flags.string({
 			description: "Service tier applied per model family (default: configured `tier.*` settings; `none` omits it)",
-			options: SERVICE_TIER_OPENAI_VALUES,
+			options: SERVICE_TIER_WIREAPI_VALUES,
 		}),
 		account: Flags.integer({
 			description: "Select the Nth OAuth account (1-based, as listed by omp token PROVIDER --list)",
@@ -46,7 +46,7 @@ export default class Bench extends Command {
 			description: "Execute runs with N parallel queries/requests (default: 4); --detailed's parallel phase width",
 		}),
 		cache: Flags.boolean({
-			description: "Run independent cold/warm prompt-cache pairs (not supported for openai-codex-responses)",
+			description: "Run independent cold/warm prompt-cache pairs (not supported for wireapi-codex-responses)",
 		}),
 		"cache-prefix-file": Flags.string({ description: "Stable prompt prefix file for --cache" }),
 		"cache-prefix-bytes": Flags.integer({ description: "Stable prefix byte budget for --cache (default: 8192)" }),
@@ -57,15 +57,15 @@ export default class Bench extends Command {
 	};
 
 	static examples = [
-		"# Compare TTFT and tok/s of two models\n  omp bench anthropic/claude-opus-4-5 openai/gpt-5.2",
+		"# Compare TTFT and tok/s of two models\n  omp bench msgwire/altcli-opus-4-5 wireapi/gpt-5.2",
 		"# Fuzzy selectors work\n  omp bench opus sonnet",
 		"# Average over 3 runs each\n  omp bench opus gpt-5.2 --runs 3",
 		"# Rotate chat, prefill, and generation challenges in one run\n  omp bench opus sonnet --profile mix",
 		"# Isolate prompt-ingestion speed with a 64 KiB cache-busted input\n  omp bench opus sonnet --profile prefill --prefill-bytes 65536",
 		"# Isolate sustained decode throughput\n  omp bench opus sonnet --profile generation",
 		"# Compare single-user vs 8 concurrent users, plus prefill speed\n  omp bench apple --detailed --par 8",
-		"# Force priority serving tier\n  omp bench openai-codex/gpt-5.5:low --runs 10 --service-tier priority",
-		"# Measure one cold/warm prompt-cache pair\n  omp bench openai/gpt-5.6 --cache --json",
+		"# Force priority serving tier\n  omp bench wireapi-codex/gpt-5.5:low --runs 10 --service-tier priority",
+		"# Measure one cold/warm prompt-cache pair\n  omp bench wireapi/gpt-5.6 --cache --json",
 	];
 
 	async run(): Promise<void> {

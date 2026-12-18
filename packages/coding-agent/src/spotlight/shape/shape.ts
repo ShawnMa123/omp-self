@@ -161,7 +161,7 @@ const VERBATIM = /[;,]\s*verbatim(?: copy)?: \S+\]$/;
  */
 const WHOLE_READ = /^(?:agent|local|skill|rule):\/\//i;
 /** Project/skill instruction Markdown files: kept whole on first read, seen-collapsed only if reloaded. */
-const INSTRUCTION_DOC = /(?:^|\/)(?:AGENTS|CLAUDE|GEMINI|SKILL|CONTRIBUTING)\.md$/i;
+const INSTRUCTION_DOC = /(?:^|\/)(?:AGENTS|ALTCLI|AUXWIRE|SKILL|CONTRIBUTING)\.md$/i;
 /** A `read` of one pull request or issue (`pr://7`, `issue://owner/repo/7?comments=0`), not a listing or a PR's diff. */
 const THREAD_READ = /^(?:pr|issue):\/\/(?:[^?#]*\/)?(?<!diff\/)\d+(?:[?#].*)?$/i;
 
@@ -180,7 +180,7 @@ function isRawBypass(input: ShapeInput): boolean {
 
 /**
  * Whether a result is kept whole on first read and only seen-collapsed on repeat: {@link WHOLE_READ} targets and
- * instruction Markdown files (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`, …).
+ * instruction Markdown files (`AGENTS.md`, `ALTCLI.md`, `SKILL.md`, …).
  */
 function isSeenOnlyRead(input: ShapeInput): boolean {
 	const target = input.path ?? "";

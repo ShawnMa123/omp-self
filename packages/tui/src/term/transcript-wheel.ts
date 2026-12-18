@@ -1,4 +1,4 @@
-/** Gap that ends a gesture on OS-accelerated input; Claude Code's native wheel window. */
+/** Gap that ends a gesture on OS-accelerated input; AltCli Code's native wheel window. */
 const RAMP_GAP_MS = 40;
 /** Line-count growth per event inside one OS-accelerated gesture. */
 const RAMP_STEP = 0.3;
@@ -10,7 +10,7 @@ const MAX_LINES = 6;
  *
  * Notch-reporting terminals follow pi's velocity curve: one row per isolated notch, up to six per
  * report on a fast spin. Local macOS terminals already apply the OS acceleration but still report
- * one event per row, so a sustained gesture ramps like Claude Code's native window: each report
+ * one event per row, so a sustained gesture ramps like AltCli Code's native window: each report
  * within 40 ms of the last adds 0.3 rows, up to six, and a pause or reversal starts again at one.
  */
 export class TranscriptWheel {

@@ -2,99 +2,28 @@ export * from "@oh-my-pi/pi-catalog/effort";
 export * from "@oh-my-pi/pi-catalog/types";
 
 import type { Type } from "@oh-my-pi/omptype";
-import type { ToolEffect } from "./tool-effects";
-import type { AnthropicSlowModeHooks } from "./providers/anthropic-slow-mode";
-import type {
-	DeleteArgs,
-	DeleteResult,
-	DiagnosticsArgs,
-	DiagnosticsResult,
-	GrepArgs,
-	GrepResult,
-	LsArgs,
-	LsResult,
-	McpResult,
-	PiBashExecArgs,
-	PiBashExecResult,
-	PiEditExecArgs,
-	PiEditExecResult,
-	PiFindExecArgs,
-	PiFindExecResult,
-	PiGrepExecArgs,
-	PiGrepExecResult,
-	PiLsExecArgs,
-	PiLsExecResult,
-	PiReadExecArgs,
-	PiReadExecResult,
-	PiWriteExecArgs,
-	PiWriteExecResult,
-	ReadArgs,
-	ReadResult,
-	ShellArgs,
-	ShellResult,
-	WriteArgs,
-	WriteResult,
-} from "@oh-my-pi/pi-catalog/discovery/cursor-proto";
 import type { Effort } from "@oh-my-pi/pi-catalog/effort";
 import type { Api, FetchImpl, KnownApi, Model, Provider, ThinkingBudgets, Usage } from "@oh-my-pi/pi-catalog/types";
 import type { RichTextPart } from "@oh-my-pi/pi-wire";
 import type { ApiKey } from "./auth-retry";
 import type { OAuthRequestIdentity } from "./auth/types";
-import type { BedrockOptions } from "./providers/amazon-bedrock";
-import type { AnthropicOptions } from "./providers/anthropic";
-import type { AntigravityCliOptions } from "./providers/antigravity-cli";
-import type { FallbackParam, MessageCreateParamsStreaming, StopDetails } from "./providers/anthropic-wire";
-import type { AzureOpenAIResponsesOptions } from "./providers/azure-openai-responses";
-import type { CursorOptions } from "./providers/cursor";
-import type { AppleFoundationModelsOptions } from "./providers/apple-foundation-models";
-import type { DevinOptions } from "./providers/devin";
-import type { FactoryDroidOptions } from "./providers/factory-droid";
-import type { GitLabDuoWorkflowOptions } from "./providers/gitlab-duo-workflow";
-import type { GoogleOptions } from "./providers/google";
-import type { GoogleInteractionsOptions } from "./providers/google-interactions";
-import type { GoogleVertexOptions } from "./providers/google-vertex";
-import type { KiroOptions } from "./providers/kiro/stream";
-import type { OllamaChatOptions } from "./providers/ollama";
-import type { OpenAICodexResponsesOptions } from "./providers/openai-codex-responses";
-import type { OpenAICompletionsOptions } from "./providers/openai-completions";
-import type { OpenAIResponsesOptions } from "./providers/openai-responses";
+import type { ChatWireOptions } from "./providers/chat-wire";
+import type { ResponsesWireOptions } from "./providers/responses-wire";
 import type { kStreamingPartialJson } from "./utils/block-symbols";
 import type { AssistantMessageEventStream } from "./utils/event-stream";
 
-export type { StopDetails } from "./providers/anthropic-wire";
+export interface StopDetails {
+	type: string;
+	category?: string | null;
+	explanation?: string | null;
+}
 export type { AssistantMessageEventStream } from "./utils/event-stream";
 
-/**
- * Ceiling on the output-token count omp requests from any OpenAI-family endpoint
- * (openai-responses, azure/xai responses, and openai-completions).
- *
- * Catalog `maxTokens` frequently reflects a model's context window rather than a
- * given upstream's real per-request output cap. OpenRouter, for instance,
- * advertises 131072 output tokens for `z-ai/glm-4.7`, but the Cerebras upstream
- * only allows ~131072 tokens total — so requesting the full ceiling overflows
- * with a 400. Requested output is clamped to this value (and to `model.maxTokens`).
- */
-export const OPENAI_MAX_OUTPUT_TOKENS = 64000;
+export const WIRE_MAX_OUTPUT_TOKENS = 64000;
 
 export interface ApiOptionsMap {
-	"anthropic-messages": AnthropicOptions;
-	"bedrock-converse-stream": BedrockOptions;
-	"openai-completions": OpenAICompletionsOptions;
-	"openai-responses": OpenAIResponsesOptions;
-	openrouter: OpenAIResponsesOptions | OpenAICompletionsOptions;
-	"openai-codex-responses": OpenAICodexResponsesOptions;
-	"azure-openai-responses": AzureOpenAIResponsesOptions;
-	"google-generative-ai": GoogleOptions;
-	"google-vertex": GoogleVertexOptions;
-	"google-interactions": GoogleInteractionsOptions;
-	"kiro-api": KiroOptions;
-	"ollama-chat": OllamaChatOptions;
-	"cursor-agent": CursorOptions;
-	"factory-droid-agent": FactoryDroidOptions;
-	"gitlab-duo-agent": GitLabDuoWorkflowOptions;
-	"devin-agent": DevinOptions;
-	"antigravity-acp": AntigravityCliOptions;
-	"apple-foundation-models": AppleFoundationModelsOptions;
+	"chat-wire": ChatWireOptions;
+	"responses-wire": ResponsesWireOptions;
 }
 // Compile-time exhaustiveness check - this will fail if ApiOptionsMap doesn't have all KnownApi keys
 type _CheckExhaustive =
@@ -135,16 +64,16 @@ export type CacheRetention = "none" | "short" | "long";
  * Service tier hint for processing priority / cost control. These are the
  * values providers consume on the wire:
  *
- * - OpenAI / OpenAI-Codex: sent verbatim as the `service_tier` field
+ * - WireApi / WireApi-Codex: sent verbatim as the `service_tier` field
  *   (`flex`/`scale`/`priority`/`ultrafast`). `ultrafast` is a separate
- *   low-latency serving path: sent to the OpenAI API as-is (preview access is
+ *   low-latency serving path: sent to the WireApi API as-is (preview access is
  *   per project), and to Codex only for models whose discovery advertises it.
- * - Google (Gemini API + Vertex AI): sent as the top-level `serviceTier`
+ * - Google (AuxWire API + Vertex AI): sent as the top-level `serviceTier`
  *   field (`flex`/`priority`).
  * - OpenRouter: passed through as `service_tier`; OpenRouter realizes it for
- *   the OpenAI- and Google-family upstreams it supports and ignores it
+ *   the WireApi- and Google-family upstreams it supports and ignores it
  *   otherwise.
- * - Direct Anthropic: `"priority"` is translated into `speed: "fast"` plus the
+ * - Direct MsgWire: `"priority"` is translated into `speed: "fast"` plus the
  *   fast-mode beta on supported Opus models. Other tiers are ignored.
  * - Devin: `"priority"` sends the model's fast-lane wire id
  *   ({@link Model.priorityLane}). Other tiers are ignored.
@@ -155,7 +84,7 @@ export type CacheRetention = "none" | "short" | "long";
 export type ServiceTier = "auto" | "default" | "flex" | "scale" | "priority" | "ultrafast";
 
 /** Provider families that expose an independent service-tier knob. */
-export const SERVICE_TIER_FAMILIES = ["openai", "anthropic", "google", "devin"] as const;
+export const SERVICE_TIER_FAMILIES = ["wireapi", "msgwire", "google", "devin"] as const;
 
 /** One of {@link SERVICE_TIER_FAMILIES}. */
 export type ServiceTierFamily = (typeof SERVICE_TIER_FAMILIES)[number];
@@ -179,21 +108,21 @@ type ServiceTierModel = Pick<Model, "provider" | "api" | "identity"> &
 // structured `classifyModel` facts, api, and a short provider list, which is
 // the sanctioned mechanism layer.
 
-function isOpenAIServiceTierApi(api: Api | undefined): boolean {
-	return api === "openai-completions" || api === "openai-responses" || api === "openai-codex-responses";
+function isWireApiServiceTierApi(api: Api | undefined): boolean {
+	return api === "chat-wire" || api === "responses-wire" || api === "wireapi-codex-responses";
 }
 
-function excludesInferredOpenAIServiceTier(provider: Provider | undefined): boolean {
-	// Fireworks has its own priority-only control. GitHub Copilot proxies OpenAI
-	// models but rejects OpenAI's `service_tier` request field.
+function excludesInferredWireApiServiceTier(provider: Provider | undefined): boolean {
+	// Fireworks has its own priority-only control. GitHub Copilot proxies WireApi
+	// models but rejects WireApi's `service_tier` request field.
 	return provider === "fireworks" || provider === "github-copilot";
 }
 
-function isOpenAIServiceTierModel(model: ServiceTierModel): boolean {
+function isWireApiServiceTierModel(model: ServiceTierModel): boolean {
 	return (
-		!excludesInferredOpenAIServiceTier(model.provider) &&
-		isOpenAIServiceTierApi(model.api) &&
-		model.identity.class === "openai"
+		!excludesInferredWireApiServiceTier(model.provider) &&
+		isWireApiServiceTierApi(model.api) &&
+		model.identity.class === "wireapi"
 	);
 }
 
@@ -201,27 +130,27 @@ function isOpenAIServiceTierModel(model: ServiceTierModel): boolean {
  * Classify a model into the service-tier family whose knob governs it, or
  * `undefined` when the model exposes no serving-priority control.
  *
- * OpenRouter models are classified by id namespace (`anthropic/`, `google/`,
- * `openai/`); Claude on Bedrock/Vertex (api `anthropic-messages`) is the
- * anthropic family even though its provider is `amazon-bedrock`/`google-vertex`.
- * Custom OpenAI-compatible relays that serve OpenAI model ids are OpenAI family
+ * OpenRouter models are classified by id namespace (`msgwire/`, `google/`,
+ * `wireapi/`); AltCli on Bedrock/Vertex (api `msgwire-messages`) is the
+ * msgwire family even though its provider is `amazon-bedrock`/`google-vertex`.
+ * Custom WireApi-compatible relays that serve WireApi model ids are WireApi family
  * too unless the provider owns a separate tier control (Fireworks) or rejects
- * OpenAI's service-tier field (GitHub Copilot). Devin models with a fast lane
+ * WireApi's service-tier field (GitHub Copilot). Devin models with a fast lane
  * share one `devin` knob whatever lineage they serve.
  */
 export function serviceTierFamily(model: ServiceTierModel): ServiceTierFamily | undefined {
 	if (model.api === "devin-agent") return model.priorityLane ? "devin" : undefined;
 	const provider = model.provider;
 	if (provider === "openrouter") {
-		if (model.identity.class === "anthropic") return "anthropic";
-		if (model.identity.class === "gemini") return "google";
-		if (model.identity.class === "openai") return "openai";
+		if (model.identity.class === "msgwire") return "msgwire";
+		if (model.identity.class === "auxwire") return "google";
+		if (model.identity.class === "wireapi") return "wireapi";
 		return undefined;
 	}
-	if (provider === "openai" || provider === "openai-codex") return "openai";
-	if (model.api === "anthropic-messages") return "anthropic";
+	if (provider === "wireapi" || provider === "wireapi-codex") return "wireapi";
+	if (model.api === "msgwire-messages") return "msgwire";
 	if (provider === "google" || provider === "google-vertex") return "google";
-	if (isOpenAIServiceTierModel(model)) return "openai";
+	if (isWireApiServiceTierModel(model)) return "wireapi";
 	return undefined;
 }
 
@@ -249,21 +178,21 @@ export function resolveModelServiceTier(
 
 /**
  * True when the tier should be sent on the wire as the provider's service-tier
- * request field. `auto` is never forwarded — it is OpenAI's implicit default, so
+ * request field. `auto` is never forwarded — it is WireApi's implicit default, so
  * omitting `service_tier` is identical to requesting `auto`, and the Codex
- * (ChatGPT OAuth) endpoint rejects an explicit `auto` outright. OpenAI /
- * OpenAI-Codex accept every other {@link ServiceTier}; Google (Gemini API +
+ * (ChatGPT OAuth) endpoint rejects an explicit `auto` outright. WireApi /
+ * WireApi-Codex accept every other {@link ServiceTier}; Google (AuxWire API +
  * Vertex) and OpenRouter accept `flex`/`priority`; Fireworks Serverless
- * realizes only its Priority serving path. Anthropic is absent because it
+ * realizes only its Priority serving path. MsgWire is absent because it
  * realizes `priority` via `speed: "fast"`.
  *
- * Codex-backend models (`openai-codex-responses`): `ultrafast` is sent only
+ * Codex-backend models (`wireapi-codex-responses`): `ultrafast` is sent only
  * when the model's discovered `service_tiers` lists it. `priority`/`scale`
  * are dropped only when that list is non-empty and omits them (codex-rs
  * `service_tier_for_request`); an empty or missing list counts as "not
  * reported" — accounts whose `/models` lists no tiers keep `/fast` — so the
  * provider-level answer stands. `flex` and `default` are never gated.
- * First-party OpenAI takes `ultrafast` as-is. An OpenAI-family relay on the
+ * First-party WireApi takes `ultrafast` as-is. An WireApi-family relay on the
  * Responses/Completions APIs gets `ultrafast` only when its discovered
  * `service_tiers` lists it. A bare provider string cannot carry the list, so
  * it answers for the provider alone.
@@ -276,7 +205,7 @@ export function shouldSendServiceTier(
 	const provider = typeof target === "string" ? target : target?.provider;
 	if (
 		typeof target !== "string" &&
-		target?.api === "openai-codex-responses" &&
+		target?.api === "wireapi-codex-responses" &&
 		serviceTier !== "flex" &&
 		serviceTier !== "default"
 	) {
@@ -285,17 +214,19 @@ export function shouldSendServiceTier(
 		if (advertised !== undefined && advertised.length > 0) return advertised.includes(serviceTier);
 	}
 	if (serviceTier === "ultrafast") {
-		if (typeof target === "string") return provider === "openai" || provider === "openai-codex";
-		if (provider === "openai") return true;
+		if (typeof target === "string") return provider === "wireapi" || provider === "wireapi-codex";
+		if (provider === "wireapi") return true;
 		return (
-			target !== undefined && isOpenAIServiceTierModel(target) && target.serviceTiers?.includes(serviceTier) === true
+			target !== undefined &&
+			isWireApiServiceTierModel(target) &&
+			target.serviceTiers?.includes(serviceTier) === true
 		);
 	}
-	if (provider === "openai" || provider === "openai-codex") return true;
+	if (provider === "wireapi" || provider === "wireapi-codex") return true;
 	if (provider === "openrouter") {
 		return serviceTier === "flex" || serviceTier === "scale" || serviceTier === "priority";
 	}
-	if (typeof target !== "string" && target && isOpenAIServiceTierModel(target)) return true;
+	if (typeof target !== "string" && target && isWireApiServiceTierModel(target)) return true;
 	if (provider === "google") {
 		return serviceTier === "flex" || serviceTier === "priority";
 	}
@@ -338,10 +269,10 @@ export function serviceTierOffersByAccount(
 
 /**
  * True when `priority` will actually be realized on the wire for `model`.
- * Direct Anthropic realizes fast mode; OpenAI/Google/Fireworks emit the
- * service-tier field; OpenRouter realizes it only for its OpenAI- and
+ * Direct MsgWire realizes fast mode; WireApi/Google/Fireworks emit the
+ * service-tier field; OpenRouter realizes it only for its WireApi- and
  * Google-family upstreams; Devin routes to the model's fast lane.
- * Bedrock/Vertex Claude and OpenRouter Anthropic models do not realize
+ * Bedrock/Vertex AltCli and OpenRouter MsgWire models do not realize
  * priority and return `false`.
  */
 export function realizesPriorityServiceTier(
@@ -349,30 +280,30 @@ export function realizesPriorityServiceTier(
 	model: ServiceTierModel,
 ): boolean {
 	if (serviceTier !== "priority") return false;
-	if (model.provider === "anthropic") return true;
+	if (model.provider === "msgwire") return true;
 	if (model.api === "devin-agent") return model.priorityLane !== undefined;
 	if (model.provider === "openrouter") {
 		const family = serviceTierFamily(model);
-		return family === "openai" || family === "google";
+		return family === "wireapi" || family === "google";
 	}
-	if (model.api === "anthropic-messages") return false;
+	if (model.api === "msgwire-messages") return false;
 	return shouldSendServiceTier(serviceTier, model);
 }
 
 /**
  * Premium-request weight contributed by a request a provider bills above
  * standard. Priority (Fast mode) counts 1 on every provider that realizes it;
- * `ultrafast` counts 1 on the OpenAI family, where it is a premium serving tier
+ * `ultrafast` counts 1 on the WireApi family, where it is a premium serving tier
  * (its cost premium is recorded separately in `usage.cost`). Mirrors GitHub
  * Copilot's `premiumRequests` accounting so the "premium requests" stat
- * aggregates premium traffic across the OpenAI family, direct Anthropic fast
+ * aggregates premium traffic across the WireApi family, direct MsgWire fast
  * mode, and Google priority.
  *
  * Returns 1 only when the tier is actually realized on the wire for `model`
  * (see {@link realizesPriorityServiceTier} and {@link shouldSendServiceTier})
  * and the provider bills it as a premium request. OpenRouter is excluded — it
  * bills per its own pricing, not Copilot-premium semantics — as are
- * Bedrock/Vertex Claude, where priority is silently dropped.
+ * Bedrock/Vertex AltCli, where priority is silently dropped.
  *
  * Pass `served: true` when the tier is the one the provider reported serving
  * (an assistant message's {@link AssistantMessage.serviceTier}) rather than a
@@ -387,16 +318,16 @@ export function getPremiumServiceTierRequests(
 ): number {
 	const provider = model.provider;
 	if (serviceTier === "ultrafast") {
-		if (provider !== "openai" && provider !== "openai-codex") return 0;
+		if (provider !== "wireapi" && provider !== "wireapi-codex") return 0;
 		return options?.served === true || shouldSendServiceTier("ultrafast", model) ? 1 : 0;
 	}
 	if (serviceTier !== "priority") return 0;
 	// A served tier is proof it reached the wire, so the realization gate only
 	// applies to requested-tier inference.
 	if (!options?.served && !realizesPriorityServiceTier(serviceTier, model)) return 0;
-	return provider === "openai" ||
-		provider === "openai-codex" ||
-		provider === "anthropic" ||
+	return provider === "wireapi" ||
+		provider === "wireapi-codex" ||
+		provider === "msgwire" ||
 		provider === "google" ||
 		provider === "google-vertex"
 		? 1
@@ -421,8 +352,8 @@ export function parseServiceTier(value: unknown): ServiceTier | undefined {
 /**
  * Coerce a persisted service-tier value to a {@link ServiceTierByFamily}. Newer
  * sessions store the family map directly; legacy sessions stored a single
- * scalar — `"priority"` applied everywhere, `"openai-only"`/`"claude-only"`
- * scoped to one family, and the remaining values were OpenAI-only semantics.
+ * scalar — `"priority"` applied everywhere, `"wireapi-only"`/`"altcli-only"`
+ * scoped to one family, and the remaining values were WireApi-only semantics.
  */
 export function coerceServiceTierByFamily(value: unknown): ServiceTierByFamily | undefined {
 	if (value === null || value === undefined) return undefined;
@@ -446,19 +377,19 @@ export function coerceServiceTierByFamily(value: unknown): ServiceTierByFamily |
 	}
 	switch (value) {
 		case "priority":
-			return { openai: "priority", anthropic: "priority", google: "priority" };
-		case "openai-only":
-			return { openai: "priority" };
-		case "claude-only":
-			return { anthropic: "priority" };
+			return { wireapi: "priority", msgwire: "priority", google: "priority" };
+		case "wireapi-only":
+			return { wireapi: "priority" };
+		case "altcli-only":
+			return { msgwire: "priority" };
 		case "auto":
-			return { openai: "auto" };
+			return { wireapi: "auto" };
 		case "default":
-			return { openai: "default" };
+			return { wireapi: "default" };
 		case "flex":
-			return { openai: "flex" };
+			return { wireapi: "flex" };
 		case "scale":
-			return { openai: "scale" };
+			return { wireapi: "scale" };
 		default:
 			return undefined;
 	}
@@ -549,7 +480,7 @@ export interface CodexCompactionRequestContext extends CodexCompactionMetadata {
 }
 
 /** On-demand compaction request (`compact-2026-09-04` beta). */
-export interface AnthropicCompactionRequest {
+export interface MsgWireCompactionRequest {
 	/** Custom summarization prompt; replaces the API default entirely when set. */
 	instructions?: string;
 	/**
@@ -559,12 +490,12 @@ export interface AnthropicCompactionRequest {
 	filesDueBefore?: number;
 }
 
-/** OpenAI's GPT-5.6+ explicit prompt-cache controls. */
-export interface OpenAIPromptCacheOptions {
-	/** `explicit` disables OpenAI's automatic latest-message breakpoint. */
+/** WireApi's GPT-5.6+ explicit prompt-cache controls. */
+export interface WireApiPromptCacheOptions {
+	/** `explicit` disables WireApi's automatic latest-message breakpoint. */
 	mode: "implicit" | "explicit";
 	/**
-	 * Minimum cache lifetime. `30m` is OpenAI's default; `12h` (Responses API only)
+	 * Minimum cache lifetime. `30m` is WireApi's default; `12h` (Responses API only)
 	 * bills writes at 2.5× input instead of 1.25×. Defaults to `12h` when
 	 * `cacheRetention` resolves to `long`, otherwise `30m`.
 	 */
@@ -577,7 +508,7 @@ export interface OpenAIPromptCacheOptions {
 	 */
 	breakpoint?: "message-boundaries" | "none";
 }
-export type OpenAIResponseInclude =
+export type WireApiResponseInclude =
 	| "file_search_call.results"
 	| "web_search_call.results"
 	| "web_search_call.action.sources"
@@ -598,21 +529,21 @@ export interface StreamOptions {
 	presencePenalty?: number;
 	repetitionPenalty?: number;
 	/**
-	 * Stop sequences. Anthropic encodes as `stop_sequences` (array, max 4);
-	 * OpenAI chat-completions encodes as `stop` (string or array of up to 4);
-	 * OpenAI Responses API has no `stop` field today (silently dropped by the
+	 * Stop sequences. MsgWire encodes as `stop_sequences` (array, max 4);
+	 * WireApi chat-completions encodes as `stop` (string or array of up to 4);
+	 * WireApi Responses API has no `stop` field today (silently dropped by the
 	 * provider when present).
 	 */
 	stopSequences?: string[];
 	/**
-	 * Frequency penalty (OpenAI). Penalizes new tokens based on existing frequency
+	 * Frequency penalty (WireApi). Penalizes new tokens based on existing frequency
 	 * in the text so far. Range -2.0 to 2.0. Parallel to {@link presencePenalty}.
 	 */
 	frequencyPenalty?: number;
 	maxTokens?: number;
 	signal?: AbortSignal;
 	/**
-	 * OpenAI chat-completions HTTP attempt budget. When set, transient provider
+	 * WireApi chat-completions HTTP attempt budget. When set, transient provider
 	 * errors are not replayed above the transport, so retries share this limit.
 	 */
 	maxHttpAttempts?: number;
@@ -623,29 +554,29 @@ export interface StreamOptions {
 	oauthIdentity?: OAuthRequestIdentity;
 	cacheRetention?: CacheRetention;
 	/**
-	 * Anthropic preserved-thinking behavior when a signed block no longer matches
+	 * MsgWire preserved-thinking behavior when a signed block no longer matches
 	 * its conversation prefix. Binding-capable models default to `"drop_block"`.
 	 */
-	anthropicPrefixMismatchBehavior?: "drop_block" | "error";
+	msgwirePrefixMismatchBehavior?: "drop_block" | "error";
 	/**
 	 * Leave other models' reasoning, which would replay as text, out of the
-	 * request. Anthropic Messages only; other providers ignore it.
+	 * request. MsgWire Messages only; other providers ignore it.
 	 */
 	omitDemotedReasoning?: boolean;
 	/**
 	 * Save each refused request, with the reply streamed before the refusal, to
 	 * the rejected-request dumps (`~/.omp/logs/http-400-requests/`). Also attach
-	 * the payload-free refusalTimeline to that reply. Anthropic Messages only.
+	 * the payload-free refusalTimeline to that reply. MsgWire Messages only.
 	 */
 	dumpRefusals?: boolean;
 	/**
-	 * Anthropic on-demand compaction (`compact-2026-09-04` beta). Sends a
+	 * MsgWire on-demand compaction (`compact-2026-09-04` beta). Sends a
 	 * top-level `compaction: { type: "summarize", instructions? }` request; the
-	 * signed summary arrives as an {@link AnthropicCompactionPayload}.
+	 * signed summary arrives as an {@link MsgWireCompactionPayload}.
 	 * Ignored by providers and endpoints without on-demand compaction support.
 	 */
-	anthropicCompaction?: AnthropicCompactionRequest;
-	/** Attribute Anthropic Messages requests to this user profile (`anthropic-user-profile-id`). */
+	msgwireCompaction?: MsgWireCompactionRequest;
+	/** Attribute MsgWire Messages requests to this user profile (`msgwire-user-profile-id`). */
 	userProfileId?: string;
 	/**
 	 * Additional headers to include in provider requests.
@@ -667,7 +598,7 @@ export interface StreamOptions {
 	/**
 	 * Optional metadata to include in API requests.
 	 * Providers extract the fields they understand and ignore the rest.
-	 * For example, Anthropic uses `user_id` for abuse tracking and rate limiting.
+	 * For example, MsgWire uses `user_id` for abuse tracking and rate limiting.
 	 */
 	metadata?: Record<string, unknown>;
 	/**
@@ -675,8 +606,8 @@ export interface StreamOptions {
 	 * generic API transports do not forward its fields onto the wire.
 	 */
 	providerOptions?: Readonly<Record<string, unknown>>;
-	/** OpenAI Responses/Codex response fields to include verbatim. */
-	include?: OpenAIResponseInclude[];
+	/** WireApi Responses/Codex response fields to include verbatim. */
+	include?: WireApiResponseInclude[];
 	/**
 	 * Config options for the thinking/response loop guard.
 	 */
@@ -686,14 +617,14 @@ export interface StreamOptions {
 		/** Keep exact-cycle protection but skip semantic repetition heuristics. */
 		exactOnly?: boolean;
 		/**
-		 * Cut Gemini reasoning that narrates `GEMINI_HEADER_RUNAWAY_THRESHOLD`
+		 * Cut AuxWire reasoning that narrates `AUXWIRE_HEADER_RUNAWAY_THRESHOLD`
 		 * titled thoughts without a tool call, and continue with a reminder to
 		 * act. Unset: on.
 		 */
 		toolCallReminder?: boolean;
 	};
 	/**
-	 * Advisory token budget for a full agentic loop. Anthropic encodes this as
+	 * Advisory token budget for a full agentic loop. MsgWire encodes this as
 	 * `output_config.task_budget` with the `task-budgets-2026-03-13` beta header.
 	 */
 	taskBudget?: TokenTaskBudget;
@@ -704,20 +635,20 @@ export interface StreamOptions {
 	 */
 	sessionId?: string;
 	/**
-	 * Optional prompt-cache identity. OpenAI-family providers use this for
+	 * Optional prompt-cache identity. WireApi-family providers use this for
 	 * `prompt_cache_key` payloads and cache-affinity headers such as
 	 * `x-grok-conv-id`; when omitted, they fall back to `sessionId`.
 	 */
 	promptCacheKey?: string;
 	/**
-	 * OpenAI GPT-5.6+ prompt-cache policy. Ignored by providers that do not
-	 * support explicit OpenAI cache breakpoints; explicit mode fails locally on
-	 * incompatible OpenAI-compatible endpoints.
+	 * WireApi GPT-5.6+ prompt-cache policy. Ignored by providers that do not
+	 * support explicit WireApi cache breakpoints; explicit mode fails locally on
+	 * incompatible WireApi-compatible endpoints.
 	 */
-	promptCache?: OpenAIPromptCacheOptions;
+	promptCache?: WireApiPromptCacheOptions;
 	/**
-	 * Server-side turn chaining: OpenAI Responses `previous_response_id` and
-	 * Anthropic message threads. `false` sends every request in full (diagnostic
+	 * Server-side turn chaining: WireApi Responses `previous_response_id` and
+	 * MsgWire message threads. `false` sends every request in full (diagnostic
 	 * callers comparing independent requests); `true` chains even where the
 	 * provider would not by default. Unset follows the provider default.
 	 */
@@ -733,23 +664,23 @@ export interface StreamOptions {
 	 */
 	storeResponses?: boolean;
 	/**
-	 * Gemini: stream function-call arguments as they are generated, on models whose
+	 * AuxWire: stream function-call arguments as they are generated, on models whose
 	 * catalog row accepts it (`compat.streamFunctionCallArguments`: Vertex and the
-	 * Interactions API, Gemini 3+). Off unless `true`: with it on, Gemini fails
+	 * Interactions API, AuxWire 3+). Off unless `true`: with it on, AuxWire fails
 	 * calls with long arguments as `malformed_tool_call` far more often. Ignored
 	 * elsewhere.
 	 */
 	streamFunctionCallArguments?: boolean;
 	/**
 	 * Request the Daybreak Blue cyber access program on Codex when the account
-	 * is eligible (see `openai-codex/access-programs.ts`). `false` omits
+	 * is eligible (see `wireapi-codex/access-programs.ts`). `false` omits
 	 * `access_programs`. Unset falls back to the host's
 	 * `configureCodexAccessPrograms` default, else on. Ignored elsewhere.
 	 */
 	codexAccessPrograms?: boolean;
 	/**
 	 * Disable native reasoning when the caller supplies an external scratchpad.
-	 * OpenAI Responses emits `reasoning: { effort: "none" }`; Anthropic and
+	 * WireApi Responses emits `reasoning: { effort: "none" }`; MsgWire and
 	 * Google transports use their native thinking-off controls.
 	 */
 	forceReasoningOff?: boolean;
@@ -762,7 +693,7 @@ export interface StreamOptions {
 	thinkingCapabilityDbPath?: string;
 	/**
 	 * Session a side request branches from, so it can read the parent's cached
-	 * prefix. Providers that keep per-conversation request controls (OpenAI
+	 * prefix. Providers that keep per-conversation request controls (WireApi
 	 * `configuration_update` effort baselines) plan the request against a copy
 	 * of that session's controls, never changing the parent's state; the Codex
 	 * backend and OpenCode (`x-opencode-session`) also route it with the
@@ -771,12 +702,12 @@ export interface StreamOptions {
 	parentSessionId?: string;
 	/**
 	 * Provider state of the {@link parentSessionId} session, for a side request that keeps its own
-	 * `providerSessionState` map. The parent's per-conversation request controls (OpenAI
+	 * `providerSessionState` map. The parent's per-conversation request controls (WireApi
 	 * `configuration_update` effort baselines) are read from here, never written.
 	 */
 	parentProviderSessionState?: Map<string, ProviderSessionState>;
 	/**
-	 * Plan OpenAI `configuration_update` effort against a copy of this
+	 * Plan WireApi `configuration_update` effort against a copy of this
 	 * session's controls: the request replays the conversation's recorded
 	 * updates, so it shares the turn's cached prefix, and its own effort never
 	 * reaches the session. Provider-native compaction re-issuing a turn sets it.
@@ -784,14 +715,14 @@ export interface StreamOptions {
 	forkEffortControls?: boolean;
 	/**
 	 * Run at the model's lowest effort where the transport carries the change as
-	 * a per-message control that keeps the cached prefix (Anthropic per-message
-	 * effort, OpenAI `configuration_update`). Elsewhere the requested effort
+	 * a per-message control that keeps the cached prefix (MsgWire per-message
+	 * effort, WireApi `configuration_update`). Elsewhere the requested effort
 	 * applies unchanged: changing request-level reasoning forfeits the cache.
 	 */
 	minimizeEffort?: boolean;
 	/**
 	 * Source of user steering a provider may deliver into the response it is
-	 * streaming (OpenAI Responses `response.steer` over the Codex WebSocket).
+	 * streaming (WireApi Responses `response.steer` over the Codex WebSocket).
 	 * Providers without mid-response input ignore it; unclaimed steering stays
 	 * with the caller for its next request.
 	 */
@@ -846,16 +777,16 @@ export interface StreamOptions {
 	 * `0` to disable both layers for this request. After the first semantic
 	 * event arrives, `streamIdleTimeoutMs` governs inter-event stalls. Falls
 	 * back to `PI_STREAM_FIRST_EVENT_TIMEOUT_MS` and then to a 900s default.
-	 * OpenAI-family transports additionally honor
-	 * `PI_OPENAI_STREAM_FIRST_EVENT_TIMEOUT_MS` as the most-specific override and
+	 * WireApi-family transports additionally honor
+	 * `PI_WIREAPI_STREAM_FIRST_EVENT_TIMEOUT_MS` as the most-specific override and
 	 * floor the first-event budget at the resolved idle (per-call
-	 * `streamIdleTimeoutMs` or `PI_OPENAI_STREAM_IDLE_TIMEOUT_MS`) so slow local
-	 * OpenAI-compatible servers are not undercut during prompt processing.
+	 * `streamIdleTimeoutMs` or `PI_WIREAPI_STREAM_IDLE_TIMEOUT_MS`) so slow local
+	 * WireApi-compatible servers are not undercut during prompt processing.
 	 *
 	 * Iterator-level honored by: every built-in provider (via the lazy-stream
 	 * forwarder in `register-builtins`). SDK-request honored by:
-	 * `openai-completions`, `openai-responses`, `azure-openai-responses`,
-	 * `anthropic-messages`.
+	 * `wireapi-completions`, `wireapi-responses`, `azure-wireapi-responses`,
+	 * `msgwire-messages`.
 	 */
 	streamFirstEventTimeoutMs?: number;
 	/**
@@ -863,7 +794,7 @@ export interface StreamOptions {
 	 * milliseconds. Once the first event arrives, this guards against silent
 	 * mid-stream stalls (broker dies, half-open socket, model produces no real
 	 * progress for too long). Set to `0` to disable. Falls back to
-	 * `PI_STREAM_IDLE_TIMEOUT_MS` (alias: `PI_OPENAI_STREAM_IDLE_TIMEOUT_MS`)
+	 * `PI_STREAM_IDLE_TIMEOUT_MS` (alias: `PI_WIREAPI_STREAM_IDLE_TIMEOUT_MS`)
 	 * and then to a 900s default.
 	 */
 	streamIdleTimeoutMs?: number;
@@ -931,28 +862,28 @@ export interface StreamOptions {
 	/** Cursor exec/MCP tool handlers (cursor-agent only). */
 	execHandlers?: CursorExecHandlers;
 	/**
-	 * Anthropic fallback credit redemption handle from a prior classifier refusal.
-	 * When present, the Anthropic provider replays the frozen request body and betas with
+	 * MsgWire fallback credit redemption handle from a prior classifier refusal.
+	 * When present, the MsgWire provider replays the frozen request body and betas with
 	 * the new model and `fallback_credit_token` to redeem prompt cache credit.
 	 */
-	fallbackCreditRedemption?: AnthropicFallbackCreditHandle;
+	fallbackCreditRedemption?: FallbackCreditHandle;
 	/**
-	 * Anthropic subscription usage-limit state machine (wrap-up allowance and
-	 * Claude Code's `/low-priority`). Consulted only for first-party OAuth
-	 * `anthropic` requests: stamps `anthropic-usage-limit: slow` while active,
+	 * MsgWire subscription usage-limit state machine (wrap-up allowance and
+	 * AltCli Code's `/low-priority`). Consulted only for first-party OAuth
+	 * `msgwire` requests: stamps `msgwire-usage-limit: slow` while active,
 	 * observes limit headers, and decides capacity waits.
 	 */
-	anthropicSlowMode?: AnthropicSlowModeHooks;
+	slowModeHooks?: Record<string, unknown>;
 	/**
-	 * Keep an Anthropic subscription session's 1-hour prompt cache warm with
+	 * Keep an MsgWire subscription session's 1-hour prompt cache warm with
 	 * `cache_touch` renewals while the session is active (beta
 	 * `cache-keepalive-2026-09-03`; first-party OAuth agent-loop requests with a
 	 * `sessionId`). While a record is live the cache lapses about five minutes
 	 * after the last touch rather than an hour after the last request.
 	 */
-	anthropicCacheKeepalive?: boolean;
+	msgwireCacheKeepalive?: boolean;
 	/**
-	 * Prompt-cache pre-warm (Anthropic Messages only). The provider builds the
+	 * Prompt-cache pre-warm (MsgWire Messages only). The provider builds the
 	 * request exactly as it would otherwise (same `onPayload` hooks, auth, and
 	 * headers, so the cache key is identical), then sends it non-streaming
 	 * with `max_tokens: 0`: the endpoint reads the prompt, refreshes the cache
@@ -1009,13 +940,13 @@ export interface SimpleStreamOptions extends Omit<StreamOptions, "apiKey"> {
 	 * (e.g. title generation) where the model would otherwise burn the entire
 	 * output budget on internal thinking. Provider support is format-specific:
 	 * some transports can disable reasoning directly, while generic
-	 * effort-based OpenAI-compatible endpoints use the lowest supported effort.
+	 * effort-based WireApi-compatible endpoints use the lowest supported effort.
 	 */
 	disableReasoning?: boolean;
 	/**
 	 * If true, request that the provider omit thinking/reasoning summaries
-	 * from the response (e.g. Anthropic `thinking.display = "omitted"`,
-	 * OpenAI Responses `reasoning.summary` left unset). The model still
+	 * from the response (e.g. MsgWire `thinking.display = "omitted"`,
+	 * WireApi Responses `reasoning.summary` left unset). The model still
 	 * reasons internally; only the human-readable summary stream is dropped.
 	 * Useful when the UI hides thinking blocks anyway and the summary is wasted bandwidth.
 	 */
@@ -1024,12 +955,12 @@ export interface SimpleStreamOptions extends Omit<StreamOptions, "apiKey"> {
 	reasoningSummary?: ReasoningSummary;
 	/**
 	 * Show the progress updates a model writes between tool calls instead of
-	 * reasoning summaries, where it writes them (Anthropic `thinking.display:
+	 * reasoning summaries, where it writes them (MsgWire `thinking.display:
 	 * "updates"`); reasoning comes back empty. Elsewhere summaries are unchanged.
 	 * {@link hideThinkingSummary} wins.
 	 */
 	thinkingProgressUpdates?: boolean;
-	/** OpenAI Responses/Codex `text.verbosity` response detail level. */
+	/** WireApi Responses/Codex `text.verbosity` response detail level. */
 	textVerbosity?: "low" | "medium" | "high";
 	/** Custom token budgets for thinking levels (token-based providers only) */
 	thinkingBudgets?: ThinkingBudgets;
@@ -1063,12 +994,12 @@ export interface SimpleStreamOptions extends Omit<StreamOptions, "apiKey"> {
 	requestMetadata?: Record<string, string>;
 	/** Optional tool choice override for compatible providers */
 	toolChoice?: ToolChoice;
-	/** OpenAI service tier for processing priority/cost control. Ignored by non-OpenAI providers. */
+	/** WireApi service tier for processing priority/cost control. Ignored by non-WireApi providers. */
 	serviceTier?: ServiceTier;
 	/** Explicit Kimi Code API format override; omitted uses live per-model protocol metadata. */
-	kimiApiFormat?: "openai" | "anthropic";
-	/** API format for Synthetic provider: "openai" or "anthropic" (default: "openai") */
-	syntheticApiFormat?: "openai" | "anthropic";
+	kimiApiFormat?: "wireapi" | "msgwire";
+	/** API format for Synthetic provider: "wireapi" or "msgwire" (default: "wireapi") */
+	syntheticApiFormat?: "wireapi" | "msgwire";
 	/** Standard Responses is opt-in and catalog-gated; either model/request false vetoes true. Codex keeps its independent policy. */
 	preferWebsockets?: boolean;
 	/**
@@ -1083,17 +1014,17 @@ export interface SimpleStreamOptions extends Omit<StreamOptions, "apiKey"> {
 	openrouterVariant?: string;
 	/**
 	 * Caller-owned Google context-cache resource name. Forwarded only to the
-	 * direct Gemini GenerateContent and Vertex GenerateContent APIs; all other
+	 * direct AuxWire GenerateContent and Vertex GenerateContent APIs; all other
 	 * providers ignore it. Callers own the cache lifecycle and compatibility.
 	 */
 	cachedContent?: string;
 	/**
-	 * Anthropic `server-side-fallback-2026-06-01` fallback chain (top-level
+	 * MsgWire `server-side-fallback-2026-06-01` fallback chain (top-level
 	 * `fallbacks` request field). Opt-in ONLY — leaving this undefined is
 	 * the default and preserves the pre-fallback behavior on every
-	 * provider. Non-Anthropic providers ignore the field.
+	 * provider. Non-MsgWire providers ignore the field.
 	 */
-	fallbacks?: FallbackParam[];
+	fallbacks?: Record<string, unknown>[];
 	/** Factory Droid only: omit refusal fallbacks and reject responses served by another model. */
 	disableServerSideFallback?: boolean;
 }
@@ -1120,17 +1051,17 @@ export interface TextSignatureV1 {
 export interface TextContent {
 	type: "text";
 	text: string;
-	textSignature?: string; // e.g., for OpenAI responses, message metadata (legacy id string or TextSignatureV1 JSON)
+	textSignature?: string; // e.g., for WireApi responses, message metadata (legacy id string or TextSignatureV1 JSON)
 }
 
 export interface ThinkingContent {
 	type: "thinking";
 	thinking: string;
-	thinkingSignature?: string; // e.g., for OpenAI responses, the reasoning item ID
+	thinkingSignature?: string; // e.g., for WireApi responses, the reasoning item ID
 	itemId?: string; // item.id from output_item.added, used to match output_item.done
 	/**
 	 * `true`: `thinking` is a provider-written summary of the model's reasoning
-	 * (OpenAI Responses `summary_text`, Gemini thought summaries). `false`: the
+	 * (WireApi Responses `summary_text`, AuxWire thought summaries). `false`: the
 	 * wire delivered it as the reasoning itself, not marked as a summary
 	 * (chat-completions reasoning fields, Responses `reasoning_text`, Devin
 	 * `thinking`); whether that is the full trace is vouched for per family by
@@ -1142,7 +1073,7 @@ export interface ThinkingContent {
 	/**
 	 * `true`: the block is narration — prose the model addressed to the user
 	 * between tool calls, which the provider returned as a signed thinking block
-	 * (Anthropic connector-text summarization). It stays a thinking block for
+	 * (MsgWire connector-text summarization). It stays a thinking block for
 	 * replay; user-facing surfaces present it as answer text.
 	 */
 	narration?: boolean;
@@ -1161,27 +1092,27 @@ export interface RedactedThinkingContent {
 }
 
 /**
- * Anthropic server-side-fallback boundary marker persisted on assistant
+ * MsgWire server-side-fallback boundary marker persisted on assistant
  * turns whose response switched models mid-stream, whether the request
- * opted into `AnthropicOptions.fallbacks` or a gateway opted in on its
- * behalf. Consumers other than the Anthropic provider MUST ignore it —
- * `transformMessages` strips the block on any non-Anthropic hop, and
- * `convertAnthropicMessages` only puts it on the wire for an opted-in
+ * opted into `MsgWireOptions.fallbacks` or a gateway opted in on its
+ * behalf. Consumers other than the MsgWire provider MUST ignore it —
+ * `transformMessages` strips the block on any non-MsgWire hop, and
+ * `convertMsgWireMessages` only puts it on the wire for an opted-in
  * request to the official endpoint.
  */
-export interface AnthropicFallbackContent {
+export interface MsgWireFallbackContent {
 	type: "fallback";
 	from: { model: string };
 	to: { model: string };
 }
 
 /**
- * Verbatim Anthropic web-search or tool-search call/result retained for
+ * Verbatim MsgWire web-search or tool-search call/result retained for
  * same-provider history replay. Other providers discard it in
  * `transformMessages`.
  */
-export interface AnthropicServerToolContent {
-	type: "anthropicServerTool";
+export interface MsgWireServerToolContent {
+	type: "msgwireServerTool";
 	block:
 		| {
 				type: "server_tool_use";
@@ -1200,7 +1131,7 @@ export interface AnthropicServerToolContent {
 
 /** Provider-native uploaded file reference for image reuse without retransmitting bytes. */
 export interface ProviderFileReference {
-	provider: "openai" | "anthropic" | "google";
+	provider: "wireapi" | "msgwire" | "google";
 	id?: string;
 	uri?: string;
 	expiresAt?: number;
@@ -1211,7 +1142,7 @@ export interface ImageContent {
 	data: string; // base64 encoded image data
 	mimeType: string; // e.g., "image/jpeg", "image/png"
 	/**
-	 * OpenAI-only resolution hint. `"original"` preserves native resolution
+	 * WireApi-only resolution hint. `"original"` preserves native resolution
 	 * (required for snapcompact frames, whose glyphs do not survive the
 	 * default `auto` downscale). Providers without a detail knob ignore it.
 	 */
@@ -1224,7 +1155,7 @@ export interface ImageContent {
 	 * base64 payload; every other provider ignores it. `data` remains the
 	 * source of truth — the URL must serve exactly those bytes, and callers
 	 * are responsible for keeping it stable across turns (prefix caches hash
-	 * the URL string, and Anthropic silently forgets images when a resent
+	 * the URL string, and MsgWire silently forgets images when a resent
 	 * turn differs byte-wise).
 	 */
 	url?: string;
@@ -1410,8 +1341,8 @@ export interface ToolCall {
 	 */
 	rawBlock?: string;
 	/**
-	 * Original wire-level name when the tool was invoked via OpenAI's custom-tool
-	 * mechanism (e.g., `apply_patch`). Set by `openai-responses` on receive so
+	 * Original wire-level name when the tool was invoked via WireApi's custom-tool
+	 * mechanism (e.g., `apply_patch`). Set by `wireapi-responses` on receive so
 	 * the history-replay path can re-emit the call as `custom_tool_call` with
 	 * its paired tool-result as `custom_tool_call_output`. Absent for regular
 	 * JSON function tools.
@@ -1425,8 +1356,8 @@ export interface ToolCall {
 
 export type StopReason = "stop" | "length" | "toolUse" | "error" | "aborted";
 
-export interface OpenAIResponsesHistoryPayload {
-	type: "openaiResponsesHistory";
+export interface WireApiResponsesHistoryPayload {
+	type: "wireapiResponsesHistory";
 	provider?: string;
 	dt?: boolean;
 	items: Array<Record<string, unknown>>;
@@ -1439,29 +1370,29 @@ export interface OpenAIResponsesHistoryPayload {
 	encryptedReasoningFloor?: boolean;
 }
 
-/** Anthropic `output_config.effort` level. */
-export type AnthropicOutputEffort = "low" | "medium" | "high" | "xhigh" | "max";
+/** MsgWire `output_config.effort` level. */
+export type MsgWireOutputEffort = "low" | "medium" | "high" | "xhigh" | "max";
 
-/** One `tool_addition`/`tool_removal` block of an Anthropic mid-conversation system message. */
-export interface AnthropicToolChange {
+/** One `tool_addition`/`tool_removal` block of an MsgWire mid-conversation system message. */
+export interface MsgWireToolChange {
 	type: "tool_addition" | "tool_removal";
 	name: string;
 }
 
-/** Anthropic-only controls attached to a mid-conversation system message. */
-export interface AnthropicMessagePayload {
-	type: "anthropicMessage";
+/** MsgWire-only controls attached to a mid-conversation system message. */
+export interface MsgWireMessagePayload {
+	type: "msgwireMessage";
 	clearAt?: "never" | "next_user_message";
-	effort?: AnthropicOutputEffort;
-	toolChanges?: AnthropicToolChange[];
+	effort?: MsgWireOutputEffort;
+	toolChanges?: MsgWireToolChange[];
 }
 
 /**
- * Controls an Anthropic request declared, recorded on its response so later
+ * Controls an MsgWire request declared, recorded on its response so later
  * requests over the same transcript replay a byte-identical prefix.
- * Written by the Anthropic provider; read by it and by the Agent's inactive-tool lookup.
+ * Written by the MsgWire provider; read by it and by the Agent's inactive-tool lookup.
  */
-export interface AnthropicRequestControls {
+export interface MsgWireRequestControls {
 	/**
 	 * `context.messages.length` of the request that produced this response, i.e. the
 	 * response's own index. A record found at another index belongs to a history that was
@@ -1478,21 +1409,21 @@ export interface AnthropicRequestControls {
 		active: string[];
 	};
 	/** Present when the request kept a stable effort (`supportsPerMessageEffort`); `null` = API default. */
-	effort?: { topLevel: AnthropicOutputEffort | null; tail: AnthropicOutputEffort | null };
+	effort?: { topLevel: MsgWireOutputEffort | null; tail: MsgWireOutputEffort | null };
 }
 
 /**
- * Anthropic on-demand compaction summary (`compact-2026-09-04` beta).
+ * MsgWire on-demand compaction summary (`compact-2026-09-04` beta).
  *
- * Produced by the Anthropic provider on the assistant message of a request
+ * Produced by the MsgWire provider on the assistant message of a request
  * that streamed a `compaction` content block, and attached to the user-role
  * compaction summary message that replaces the compacted history so the
  * provider can replay the block verbatim: the API drops every block that
  * precedes it. `content` is the plain-text summary, so every other provider
  * reads the message text and ignores the payload.
  */
-export interface AnthropicCompactionPayload {
-	type: "anthropicCompaction";
+export interface MsgWireCompactionPayload {
+	type: "msgwireCompaction";
 	/** Provider that produced the summary; only that provider replays it natively. */
 	provider: string;
 	content: string;
@@ -1515,7 +1446,7 @@ export interface AnthropicCompactionPayload {
 	 * so each keeps replaying where it did: before the first message created
 	 * after `after` (the earlier summary's commit time).
 	 */
-	retainedFiles?: AnthropicCompactionFiles[];
+	retainedFiles?: MsgWireCompactionFiles[];
 	/**
 	 * Set on summaries whose retained tail replays unchanged: file metadata
 	 * after the tail, earlier metadata at `retainedFiles`. Summaries persisted
@@ -1526,7 +1457,7 @@ export interface AnthropicCompactionPayload {
 }
 
 /** File metadata replayed at a fixed point of a natively compacted conversation. */
-export interface AnthropicCompactionFiles {
+export interface MsgWireCompactionFiles {
 	text: string;
 	/** Replays before the first message created after this time (ms). */
 	after: number;
@@ -1549,13 +1480,13 @@ export interface CursorHistoryPayload {
 }
 
 /**
- * The `candidates[0].content` a Gemini model streamed for one turn, every part
+ * The `candidates[0].content` a AuxWire model streamed for one turn, every part
  * (thought text, signatures, call ids) merged in arrival order. Written and read
- * by the Factory Droid Gemini transport, which replays it unchanged to the same
+ * by the Factory Droid AuxWire transport, which replays it unchanged to the same
  * model while the turn's content still matches `digest`.
  */
-export interface GeminiNativeContentPayload {
-	type: "geminiNativeContent";
+export interface AuxWireNativeContentPayload {
+	type: "auxwireNativeContent";
 	/** Digest of the turn's text, thinking and tool calls when recorded; a rewritten turn rebuilds instead. */
 	digest: string;
 	content: { role?: string; parts: Record<string, unknown>[]; [key: string]: unknown };
@@ -1585,11 +1516,11 @@ export interface AntigravityCliPayload {
 }
 
 export type ProviderPayload =
-	| OpenAIResponsesHistoryPayload
-	| AnthropicMessagePayload
-	| AnthropicCompactionPayload
+	| WireApiResponsesHistoryPayload
+	| MsgWireMessagePayload
+	| MsgWireCompactionPayload
 	| CursorHistoryPayload
-	| GeminiNativeContentPayload
+	| AuxWireNativeContentPayload
 	| AntigravityCliPayload;
 
 /** Provider-reported rewrite applied to request content before inference. */
@@ -1636,7 +1567,7 @@ export interface DeveloperMessage {
 	/** Provider-specific opaque payload used to reconstruct transport-native history. */
 	providerPayload?: ProviderPayload;
 	/**
-	 * Set only on the message the OpenAI Responses provider inserts for a developer-role
+	 * Set only on the message the WireApi Responses provider inserts for a developer-role
 	 * `additional_tools` input item (see {@link ResponsesToolControls}); never stored.
 	 */
 	additionalTools?: Tool[];
@@ -1644,7 +1575,7 @@ export interface DeveloperMessage {
 }
 
 /**
- * The tool declaration an OpenAI Responses request kept stable (`supportsAdditionalTools`),
+ * The tool declaration an WireApi Responses request kept stable (`supportsAdditionalTools`),
  * recorded on its response so later requests over the same transcript replay a byte-identical
  * prefix: top-level `tools` stays `declared`, and tools enabled since ride `additional_tools`
  * items at the position each was first sent. Source tool names, not wire names.
@@ -1709,7 +1640,7 @@ export interface ContextSnapshot {
 	lastMessageTimestamp?: number;
 }
 
-/** A received Anthropic frame or SDK event. Only structural metadata is retained. */
+/** A received MsgWire frame or SDK event. Only structural metadata is retained. */
 export interface RefusalStreamEvent {
 	/** Monotonic milliseconds from the request start specified by the timeline's clock. */
 	elapsedMs: number;
@@ -1733,7 +1664,7 @@ export interface RefusalStreamEvent {
 	incomplete?: boolean;
 }
 
-/** Payload-free arrival log of the physical response that refused an opt-in Anthropic request. */
+/** Payload-free arrival log of the physical response that refused an opt-in MsgWire request. */
 export interface RefusalTimeline {
 	/** SSE decoder dispatch versus an already-decoded transport iterator (not reconstructed SSE). */
 	readonly source: "sse" | "sdk";
@@ -1750,8 +1681,8 @@ export interface AssistantMessage {
 		| TextContent
 		| ThinkingContent
 		| RedactedThinkingContent
-		| AnthropicFallbackContent
-		| AnthropicServerToolContent
+		| MsgWireFallbackContent
+		| MsgWireServerToolContent
 		| ImageContent
 		| ToolCall
 	)[];
@@ -1763,14 +1694,14 @@ export interface AssistantMessage {
 	contextSnapshot?: ContextSnapshot;
 	retryRecovery?: AssistantRetryRecovery;
 	responseId?: string; // Provider-specific response/message identifier when the upstream API exposes one
-	/** Provider request id (Anthropic's `request-id` response header); provider support asks for it when a request is refused or fails. */
+	/** Provider request id (MsgWire's `request-id` response header); provider support asks for it when a request is refused or fails. */
 	requestId?: string;
 	/** Payload-free stream observations of this refused response; present only with dumpRefusals. */
 	refusalTimeline?: RefusalTimeline;
 	/**
 	 * Name of the upstream provider an aggregator routed this request to, as
 	 * reported in the response (e.g. OpenRouter's top-level `provider` field:
-	 * `"OpenAI"`, `"Anthropic"`, `"Together"`). Distinct from `provider`, which
+	 * `"WireApi"`, `"MsgWire"`, `"Together"`). Distinct from `provider`, which
 	 * is the configured gateway we called (`"openrouter"`). Undefined for direct
 	 * providers that expose no such field.
 	 */
@@ -1778,7 +1709,7 @@ export interface AssistantMessage {
 	/**
 	 * Concrete model that produced this turn when it is knowable independently
 	 * of the requested id: reported by a router that selected one, or recovered
-	 * from a signed thinking block (Anthropic signatures name the serving
+	 * from a signed thinking block (MsgWire signatures name the serving
 	 * model). Compared against `model` to notice a gateway serving something
 	 * other than what was requested.
 	 */
@@ -1839,16 +1770,16 @@ export interface AssistantMessage {
 	/** Provider-reported input rewrites such as dropped bound-thinking blocks. */
 	inputTransformations?: ProviderInputTransformation[];
 	/**
-	 * Controls an Anthropic request declared, recorded on its response so later
+	 * Controls an MsgWire request declared, recorded on its response so later
 	 * requests over the same transcript replay a byte-identical prefix.
 	 */
-	requestControls?: AnthropicRequestControls;
-	/** Tool declaration an OpenAI Responses request kept stable; see {@link ResponsesToolControls}. */
+	requestControls?: MsgWireRequestControls;
+	/** Tool declaration an WireApi Responses request kept stable; see {@link ResponsesToolControls}. */
 	responsesToolControls?: ResponsesToolControls;
 	/** Provider-specific opaque payload used to reconstruct transport-native history. */
 	providerPayload?: ProviderPayload;
 	/** In-memory fallback credit handle attached when a refusal response carries a fallback credit token. */
-	fallbackCreditHandle?: AnthropicFallbackCreditHandle;
+	fallbackCreditHandle?: FallbackCreditHandle;
 	/** On a refusal: how many of other models' reasoning blocks the refused request replayed as text. */
 	demotedReasoningBlocks?: number;
 	timestamp: number; // Unix timestamp in milliseconds
@@ -2073,86 +2004,7 @@ export interface CursorExecFrameContext {
 	signal?: AbortSignal;
 }
 
-export interface CursorExecHandlers {
-	read?: (args: ReadArgs, frame?: CursorExecFrameContext) => Promise<CursorExecHandlerResult<ReadResult>>;
-	ls?: (args: LsArgs) => Promise<CursorExecHandlerResult<LsResult>>;
-	grep?: (args: GrepArgs) => Promise<CursorExecHandlerResult<GrepResult>>;
-	write?: (args: WriteArgs, frame?: CursorExecFrameContext) => Promise<CursorExecHandlerResult<WriteResult>>;
-	delete?: (args: DeleteArgs, frame?: CursorExecFrameContext) => Promise<CursorExecHandlerResult<DeleteResult>>;
-	shell?: (args: ShellArgs) => Promise<CursorExecHandlerResult<ShellResult>>;
-	shellStream?: (
-		args: ShellArgs,
-		callbacks: CursorShellStreamCallbacks,
-	) => Promise<CursorExecHandlerResult<ShellResult>>;
-	diagnostics?: (args: DiagnosticsArgs) => Promise<CursorExecHandlerResult<DiagnosticsResult>>;
-	mcp?: (call: CursorMcpCall) => Promise<CursorExecHandlerResult<McpResult>>;
-	/**
-	 * Answers "would this MCP call be permitted", without running it.
-	 *
-	 * A modern `mcpArgs` frame carrying `smart_mode_approval_only` asks for the
-	 * permission decision alone, ahead of the real invocation. Executing the
-	 * tool to answer it would fire a side effect the user never approved — and
-	 * fire it twice once the real call arrives.
-	 *
-	 * `true` only when the host's policy resolves to a definite allow. A pending
-	 * prompt is `false`: it can only be answered interactively at execution
-	 * time, and there is no "ask me later" reply in this frame's result. When no
-	 * handler is registered the provider refuses, since it cannot decide.
-	 */
-	mcpApprovalPreflight?: (call: CursorMcpCall) => Promise<boolean>;
-	/**
-	 * What a locally executed MCP call does, ordering it against the run's
-	 * other exec frames by {@link effectWaitsFor}. Resolve it from the tool the
-	 * call will actually run — the frame's name may be an alias the host
-	 * rewrites onto another tool. `undefined` means the call runs nothing.
-	 * Without it every MCP call is `"exec"`; a throwing handler is `"write"`.
-	 * Approval probes execute nothing, so they are never classified.
-	 */
-	mcpEffect?: (call: CursorMcpCall) => ToolEffect | undefined;
-	/**
-	 * Modern Cursor CLI Pi tool frames (`ExecServerMessage` 45-51). They are a
-	 * distinct frame family from the legacy `readArgs`/`shellArgs`/... set, not
-	 * an alias: different args, different result oneofs, and no `tool_call_id`.
-	 */
-	piRead?: (call: CursorPiCall<PiReadExecArgs>) => Promise<CursorExecHandlerResult<PiReadExecResult>>;
-	piBash?: (call: CursorPiCall<PiBashExecArgs>) => Promise<CursorExecHandlerResult<PiBashExecResult>>;
-	piEdit?: (call: CursorPiCall<PiEditExecArgs>) => Promise<CursorExecHandlerResult<PiEditExecResult>>;
-	piWrite?: (call: CursorPiCall<PiWriteExecArgs>) => Promise<CursorExecHandlerResult<PiWriteExecResult>>;
-	piGrep?: (call: CursorPiCall<PiGrepExecArgs>) => Promise<CursorExecHandlerResult<PiGrepExecResult>>;
-	piFind?: (call: CursorPiCall<PiFindExecArgs>) => Promise<CursorExecHandlerResult<PiFindExecResult>>;
-	piLs?: (call: CursorPiCall<PiLsExecArgs>) => Promise<CursorExecHandlerResult<PiLsExecResult>>;
-	/**
-	 * The resources the host's MCP servers advertise, optionally filtered to one
-	 * server. Without a handler the provider answers an empty catalog, which
-	 * hides resources a host is in fact holding live connections to.
-	 */
-	listMcpResources?: (args: { server?: string }) => Promise<CursorMcpResource[]>;
-	/**
-	 * Read one resource. `null` means the server or uri is genuinely unknown,
-	 * which the provider answers as `not_found`; throwing surfaces as `error`.
-	 */
-	readMcpResource?: (
-		args: {
-			server: string;
-			uri: string;
-			/**
-			 * When set, write the resource here (workspace-relative) and return
-			 * `downloadPath` instead of content.
-			 */
-			downloadPath?: string;
-		},
-		frame?: CursorExecFrameContext,
-	) => Promise<CursorMcpResourceContent | null>;
-	/** Mirror Cursor's server-owned todo list into local session state. */
-	todoSync?: CursorTodoSyncHandler;
-	/**
-	 * Settle a native StrReplace or Write the server completed without a
-	 * materializing write (a failed match, a refusal). Its read surfaced no
-	 * call, so nothing else ends the live card.
-	 */
-	editSettled?: (result: ToolResultMessage) => void;
-	onToolResult?: CursorToolResultHandler;
-}
+export type CursorExecHandlers = Record<string, unknown>;
 
 /**
  * Plain JSON Schema document used by extension-authored tools (legacy TypeBox
@@ -2201,19 +2053,19 @@ export interface Tool<TParameters extends TSchema = TSchema> {
 	parameters: TParameters;
 	/** If true, tool is strictly typed and validated against the parameters schema before execution */
 	strict?: boolean;
-	/** Withhold this Anthropic tool until a `tool_addition` message references it. */
+	/** Withhold this MsgWire tool until a `tool_addition` message references it. */
 	deferLoading?: boolean;
 	/**
-	 * Optional grammar constraint for OpenAI custom-tool emission.
+	 * Optional grammar constraint for WireApi custom-tool emission.
 	 * When set, providers that support grammar-constrained tools (currently only
-	 * `openai-responses` against models with the right capability flag) may emit
+	 * `wireapi-responses` against models with the right capability flag) may emit
 	 * this tool as `{type: "custom", format: {type: "grammar", …}}` instead of a
 	 * JSON function tool. Other providers ignore the field.
 	 */
 	customFormat?: CustomToolFormat;
 	/**
 	 * Optional wire-level name used when this tool is emitted as a custom tool
-	 * (e.g. OpenAI's `{type: "custom"}` shape). Models trained on specific tool
+	 * (e.g. WireApi's `{type: "custom"}` shape). Models trained on specific tool
 	 * names — like GPT-5 on `apply_patch` — need to see that exact name on the
 	 * wire, but it may differ from the harness-internal `name`. The agent-loop
 	 * dispatcher matches both `name` and `customWireName` so returned tool
@@ -2238,8 +2090,8 @@ export interface Context {
 	messages: Message[];
 	tools?: Tool[];
 	/**
-	 * Definitions of declared tools that are not in `tools`: those the transcript's latest Anthropic request declared,
-	 * or, before any request declared tools, those that may become active later. Only the Anthropic provider reads it.
+	 * Definitions of declared tools that are not in `tools`: those the transcript's latest MsgWire request declared,
+	 * or, before any request declared tools, those that may become active later. Only the MsgWire provider reads it.
 	 */
 	inactiveTools?: Tool[];
 }
@@ -2269,16 +2121,11 @@ export type AssistantMessageEvent =
 			error: AssistantMessage;
 	  };
 
-export interface AnthropicFallbackCreditHandle {
+export interface FallbackCreditHandle {
 	token: string;
 	prefillClaim?: boolean | null;
-	/** The refused request's body, replayed with the credit token on the fallback model. */
-	params: MessageCreateParamsStreaming;
-	betas?: readonly string[];
-	betaHeader?: string;
+	params: Record<string, unknown>;
 	expiresAt: number;
-	/** The refused response's content, in `AssistantMessage` block form. */
 	refusedContent?: AssistantMessage["content"];
-	/** How many of other models' reasoning blocks the refused request replayed as text. */
 	demotedReasoningBlocks?: number;
 }

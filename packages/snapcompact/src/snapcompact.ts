@@ -15,20 +15,20 @@
  * which exposed that the prose-tuned dense cells erase the line numbers and
  * indentation that code/search output depends on:
  *
- * - **Anthropic** (`11on16-bw`): 11px advance (extra
+ * - **MsgWire** (`11on16-bw`): 11px advance (extra
  *   letter-spacing), black ink. On the tool-result bench, tracking the
  *   readable cell beat plain `8on16-bw` (opus-4.8 f1 .806 vs .755) and far
  *   beat the prior dense `6x12-dim` (.351, which fell below the OCR ~16px/char
  *   floor and abstained). Opus 4.7+/Fable/Mythos ingest high-res natively
  *   (2576px edge, 4,784 visual-token cap), so those lines get 1932px frames:
- *   same bill, fewer frames. Older Claude lines downscale past 1568px.
+ *   same bill, fewer frames. Older AltCli lines downscale past 1568px.
  * - **Google** (`8on22-bw` @2048): 22px pitch (extra line
- *   spacing), black ink. Leading lifted gemini-3.5-flash to f1 .934 vs .807
- *   for `8on16-bw` and .287 for the prior `doc-8on16-sent-dim`. Gemini 3.x
+ *   spacing), black ink. Leading lifted auxwire-3.5-flash to f1 .934 vs .807
+ *   for `8on16-bw` and .287 for the prior `doc-8on16-sent-dim`. AuxWire 3.x
  *   bills a fixed `media_resolution` budget per image (default 1,120 tokens)
  *   regardless of pixels, so the 2048px frame carries more chars at the same
  *   bill.
- * - **OpenAI** (`8on22-bw`): same leading win (gpt-5.5/gpt-5.4-mini). Patch
+ * - **WireApi** (`8on22-bw`): same leading win (gpt-5.5/gpt-5.4-mini). Patch
  *   billing (32px × 1.2, 10k-patch budget at `detail: "original"`) is
  *   area-proportional, so resolution cannot improve chars/$ — 1568 stays.
  *   `detail: "high"` would downgrade (2,500-patch cap); `original` is sent.
@@ -37,8 +37,8 @@
  *   inline imaging cannot flood a request with attachments.
  *
  * The per-frame token estimate follows the reading model's catalog
- * `image-tokenization` rule (its lineage, not the gateway), so Claude behind
- * OpenRouter is billed as Claude and Opus 4.6 under its 1,568-token cap.
+ * `image-tokenization` rule (its lineage, not the gateway), so AltCli behind
+ * OpenRouter is billed as AltCli and Opus 4.6 under its 1,568-token cap.
  * Models without a lineage rule fall back to the catalog rule for their wire
  * API; a reader with neither costs {@link FRAME_TOKEN_ESTIMATE} per frame.
  *
@@ -56,7 +56,6 @@
 import { type } from "@oh-my-pi/omptype";
 import type { Api, ImageContent, Message, Model, TextContent, UserContentBlock } from "@oh-my-pi/pi-ai";
 import { getProviderHooks } from "@oh-my-pi/pi-ai/provider-hooks";
-import { reachesBudgetedHost } from "@oh-my-pi/pi-ai/providers/anthropic-state";
 import { isCatalogEndpointUrl } from "@oh-my-pi/pi-catalog/compat/catalog-endpoint";
 import { resolveCatalogPolicy } from "@oh-my-pi/pi-catalog/compat/catalog-policy";
 import {
@@ -105,7 +104,7 @@ export interface Shape {
 	frameTokenEstimate: number;
 	/** `frameTokenEstimate` comes from a catalog rule measured against provider billing. */
 	frameTokensVerified?: boolean;
-	/** Resolution hint attached to frame images (OpenAI-only). */
+	/** Resolution hint attached to frame images (WireApi-only). */
 	imageDetail?: ImageContent["detail"];
 }
 
@@ -217,18 +216,18 @@ export function isConfigurableFrameSize(value: unknown): value is number {
 }
 
 /** Wire API families with distinct default shapes and request hints. */
-type ApiFamily = "anthropic" | "google" | "openai" | "unknown";
+type ApiFamily = "msgwire" | "google" | "wireapi" | "unknown";
 
 function apiFamily(api?: Api): ApiFamily {
 	switch (api) {
-		case "anthropic-messages":
+		case "msgwire-messages":
 		case "bedrock-converse-stream":
-			return "anthropic";
-		case "openai-completions":
-		case "openai-responses":
-		case "openai-codex-responses":
-		case "azure-openai-responses":
-			return "openai";
+			return "msgwire";
+		case "wireapi-completions":
+		case "wireapi-responses":
+		case "wireapi-codex-responses":
+		case "azure-wireapi-responses":
+			return "wireapi";
 		case "google-generative-ai":
 		case "google-vertex":
 			return "google";
@@ -240,7 +239,7 @@ function apiFamily(api?: Api): ApiFamily {
 /**
  * How a reader is billed per frame: its catalog `image-tokenization` rule
  * (the model's lineage, else its wire API's fallback) and the `detail` hint
- * snapcompact sends. OpenAI-family wires send `detail: "original"` (`high`
+ * snapcompact sends. WireApi-family wires send `detail: "original"` (`high`
  * caps the frame at 2,500 patches). Without a rule, every frame costs
  * {@link FRAME_TOKEN_ESTIMATE}.
  */
@@ -252,7 +251,7 @@ export interface FrameBilling {
 /** Resolve the frame billing of `target`. */
 export function frameBilling(target: ShapeTarget | undefined): FrameBilling {
 	const rule = target ? resolveImageTokenization(target) : undefined;
-	const imageDetail = apiFamily(target?.api) === "openai" ? "original" : undefined;
+	const imageDetail = apiFamily(target?.api) === "wireapi" ? "original" : undefined;
 	return { ...(rule && { rule }), ...(imageDetail && { imageDetail }) };
 }
 
@@ -260,6 +259,8 @@ export function frameBilling(target: ShapeTarget | undefined): FrameBilling {
 export function frameBillingKey(billing: FrameBilling): string {
 	return `${billing.imageDetail ?? "auto"}:${billing.rule ? JSON.stringify(billing.rule) : "ceiling"}`;
 }
+
+export const FRAME_TOKEN_ESTIMATE = 5024;
 
 /** Billed-token estimate for one rendered frame of `size` under `billing`. */
 export function frameTokens(billing: FrameBilling, size: ImageSize): number {
@@ -298,18 +299,18 @@ export const SHAPES = {
 	 *  on opus-4.8: f1 .806 vs .755 for plain `8on16-bw` and .351 for the prior
 	 *  `6x12-dim` default — letter-spacing the readable cell wins; the dense
 	 *  6x12 was below the OCR ~16px/char floor and abstained. */
-	anthropic: priceShape(SHAPE_VARIANTS["11on16-bw"], { api: "anthropic-messages" }),
+	msgwire: priceShape(SHAPE_VARIANTS["11on16-bw"], { api: "msgwire-messages" }),
 	/** `8on22-bw`: 8x13 glyphs on a 22px pitch (extra leading), black ink.
-	 *  Tool-result legibility bench on gemini-3.5-flash: f1 .934 vs .807 for
+	 *  Tool-result legibility bench on auxwire-3.5-flash: f1 .934 vs .807 for
 	 *  plain `8on16-bw` and .287 for the prior `doc-8on16-sent-dim`; the
 	 *  line-spacing reduces row crowding so line numbers stay legible. */
 	google: priceShape(SHAPE_VARIANTS["8on22-bw"], { api: "google-generative-ai" }),
 	/** `8on22-bw`: 8x13 glyphs on a 22px pitch (extra leading), black ink.
-	 *  Same line-spacing win for OpenAI; bench on gpt-5.5/gpt-5.4-mini showed
+	 *  Same line-spacing win for WireApi; bench on gpt-5.5/gpt-5.4-mini showed
 	 *  leading lifts recall on the readable cell over plain `8on16-bw`. */
-	openai: priceShape(SHAPE_VARIANTS["8on22-bw"], { api: "openai-responses" }),
+	wireapi: priceShape(SHAPE_VARIANTS["8on22-bw"], { api: "wireapi-responses" }),
 	/** Original 5x8 X.org shape (pre-shape-table sessions rendered this). */
-	legacy: priceShape(SHAPE_VARIANTS["5x8-sent"], { api: "anthropic-messages" }),
+	legacy: priceShape(SHAPE_VARIANTS["5x8-sent"], { api: "msgwire-messages" }),
 } satisfies Record<string, Shape>;
 
 /** In-memory shapes may carry optional keys as `undefined`. */
@@ -335,9 +336,9 @@ export function isShape(value: unknown): value is Shape {
 /** Eval-winning variant per wire family (fallback when the catalog has no
  *  `snapcompact-variant` rule for the reader). */
 const FAMILY_VARIANT: Record<ApiFamily, ShapeVariantName> = {
-	anthropic: "11on16-bw",
+	msgwire: "11on16-bw",
 	google: "8on22-bw",
-	openai: "8on22-bw",
+	wireapi: "8on22-bw",
 	unknown: "8on22-bw",
 };
 
@@ -346,9 +347,9 @@ const FAMILY_VARIANT: Record<ApiFamily, ShapeVariantName> = {
  *  legibility for ~40% more chars per frame so the least-important middle of a
  *  long archive compresses into fewer frames. */
 const FAMILY_VARIANT_LOW: Record<ApiFamily, ShapeVariantName> = {
-	anthropic: "8on16-bw",
+	msgwire: "8on16-bw",
 	google: "8on16-bw",
-	openai: "8on16-bw",
+	wireapi: "8on16-bw",
 	unknown: "8on16-bw",
 };
 
@@ -361,7 +362,7 @@ export interface IdealShape {
 
 /** Eval-ideal format for a model, from its catalog `snapcompact-variant` and
  *  `snapcompact-frame-size` rules, keyed by the reader's lineage: the wire API
- *  only identifies the gateway, so a Claude served through Vertex or
+ *  only identifies the gateway, so a AltCli served through Vertex or
  *  OpenRouter still reads best with its own shape. A frame size without a grid
  *  rule sizes the wire family's grid, and one outside
  *  {@link isConfigurableFrameSize} leaves the grid's own. Undefined when
@@ -473,7 +474,7 @@ export async function resolveShapeAndScan(
 export const FRAME_SIZE = 2576;
 
 /** Default upper bound on archive frames carried per compaction. Sized to hold
- *  ~400k tokens of the high-res Anthropic frame Opus reads (1932px ≈ 5,000
+ *  ~400k tokens of the high-res MsgWire frame Opus reads (1932px ≈ 5,000
  *  billed tokens each → 80 frames) while staying under the ~100-image
  *  per-request wire cap. Oldest frames are dropped first once the budget is
  *  exceeded (mirrors how iterative text summaries fade the oldest detail); a
@@ -488,13 +489,12 @@ export const HQ_EDGE_FRAMES = 3;
 
 /** Conservative per-frame token estimate for sizing archives whose frame price
  *  is not billing-verified, and for frames of unknown size — the upper bound
- *  across shapes: high-res Claude frames hit the 4,784 visual-token cap, billed
+ *  across shapes: high-res AltCli frames hit the 4,784 visual-token cap, billed
  *  at +5% margin (ceil(4784 * 1.05)). Keeps the overflow guard from
  *  undercounting a high-res archive at the raised {@link MAX_FRAMES_DEFAULT}. */
-export const FRAME_TOKEN_ESTIMATE = 5024;
 
 /** Conservative upper bound for one persisted frame's base64 payload. The
- *  measured high-res Anthropic `8x13`/`11on16` PNG frames sit around 159 KB;
+ *  measured high-res MsgWire `8x13`/`11on16` PNG frames sit around 159 KB;
  *  170 KB leaves margin for denser glyph pages without permitting multi-MB
  *  standing request bodies at large context windows. */
 export const FRAME_DATA_BYTES_ESTIMATE = 170_000;
@@ -515,7 +515,7 @@ export const DEFAULT_FRAME_DATA_BYTES_BUDGET = 3_000_000;
  *  request, so the send-time byte clamp evicts them first; the other half stays
  *  free for live screenshots. */
 export function frameDataBytesBudget(model: Model | undefined): number {
-	const inlineBudget = model ? resolveInlineImageByteBudget(model, reachesBudgetedHost(model)) : undefined;
+	const inlineBudget = model ? resolveInlineImageByteBudget(model, false) : undefined;
 	return inlineBudget === undefined ? DEFAULT_FRAME_DATA_BYTES_BUDGET : Math.floor(inlineBudget / 2);
 }
 
@@ -565,9 +565,7 @@ export function setFallbackProviderImageBudget(budget: number | "off" | undefine
 /** Most images one request to `model`'s deployment may carry, archive,
  *  system-prompt and tool-result imaging combined. */
 export function providerImageBudget(model: Model | undefined): number {
-	return (
-		(model ? resolveImageCountBudget(model, reachesBudgetedHost(model)) : undefined) ?? fallbackProviderImageBudget
-	);
+	return (model ? resolveImageCountBudget(model, false) : undefined) ?? fallbackProviderImageBudget;
 }
 
 /** Archive frame cap for `model`: its image budget, never above {@link MAX_FRAMES_DEFAULT}. */
@@ -844,7 +842,7 @@ export interface SerializeOptions {
 	 *  Callers archiving for a reader whose classifier refuses quoted reasoning
 	 *  ({@link readerIncludesThinking} `false`) set this `false`:
 	 *  the archive frames are replayed as text into every later request, and
-	 *  reasoning rendered back to Claude trips its `reasoning_extraction`
+	 *  reasoning rendered back to AltCli trips its `reasoning_extraction`
 	 *  classifier (issue #6093). */
 	includeThinking?: boolean;
 }
@@ -922,7 +920,7 @@ function adjacentMarkdownOpenerStart(text: string, dataIndex: number, cursor: nu
 
 /** Replace every inline base64 data URL atomically with a deterministic
  *  placeholder. A character cap that slices inside a base64 payload leaves a
- *  recognizable image reference that can never decode; OpenAI-dialect
+ *  recognizable image reference that can never decode; WireApi-dialect
  *  providers reject such requests as invalid image input, and because the
  *  corrupted text persists in the archive the session re-fails on every later
  *  request. The payload is worthless to a model as text, so the whole atom —
@@ -1143,7 +1141,7 @@ export function serializeConversation(messages: Message[], options?: SerializeOp
 // ============================================================================
 
 /** Provider-native compaction payloads a snapcompact pass supersedes. */
-const PROVIDER_COMPACTION_PRESERVE_KEYS = ["openaiRemoteCompaction", "anthropicCompaction"] as const;
+const PROVIDER_COMPACTION_PRESERVE_KEYS = ["wireapiRemoteCompaction", "msgwireCompaction"] as const;
 
 function stripProviderCompactionPreserveData(
 	preserveData: Record<string, unknown> | undefined,
@@ -1151,7 +1149,7 @@ function stripProviderCompactionPreserveData(
 	if (!preserveData || !PROVIDER_COMPACTION_PRESERVE_KEYS.some(key => key in preserveData)) {
 		return preserveData;
 	}
-	const { openaiRemoteCompaction: _openai, anthropicCompaction: _anthropic, ...rest } = preserveData;
+	const { wireapiRemoteCompaction: _wireapi, msgwireCompaction: _msgwire, ...rest } = preserveData;
 	return Object.keys(rest).length > 0 ? rest : undefined;
 }
 
@@ -2345,7 +2343,7 @@ const TRAILING_LINE_BREAKS = new RegExp(`[\\n${NEWLINE_GLYPH}]+$`);
  * every following line up to the next scope label.
  *
  * Archives rendered with {@link SerializeOptions.includeThinking} (or before it
- * existed) bake reasoning into their kept source; replaying it to Claude trips
+ * existed) bake reasoning into their kept source; replaying it to AltCli trips
  * the `reasoning_extraction` classifier (issue #6093). Re-rendering for a reader
  * that excludes thinking scrubs the prior text with this. Paragraph breaks
  * inside a thought are line breaks like any other, so a section ends only at
@@ -2372,7 +2370,7 @@ function stripThinkingSections(text: string): string {
  * Whether an archive read by `model` may carry assistant reasoning. The archive
  * replays as text into every later request, and a reader whose classifier
  * refuses reasoning quoted back into its input (the `classifier-cot-extraction`
- * catalog axis, set for Claude: `reasoning_extraction`, issue #6093) gets
+ * catalog axis, set for AltCli: `reasoning_extraction`, issue #6093) gets
  * `¶think:` sections and their legend left out.
  */
 export function readerIncludesThinking(model: Model): boolean {
@@ -2731,7 +2729,7 @@ export async function compact<TMessage = Message>(
 	const frames = await Promise.all(newFrames);
 	const totalChars = frames.reduce((sum, frame) => sum + frame.chars, 0) + textChars;
 	// Every grid the frames are drawn in, in reading order: when a long
-	// archive's middle uses the dense companion, its rows (and, from a Claude
+	// archive's middle uses the dense companion, its rows (and, from a AltCli
 	// shape, columns) differ from the edge frames'.
 	const grids: { cols: number; rows: number }[] = [];
 	for (const { cols, rows } of frames) {
@@ -2760,7 +2758,7 @@ export async function compact<TMessage = Message>(
 	}
 
 	// A snapcompact pass replaces any provider-side compaction payload; strip the
-	// OpenAI replacement history and the Anthropic compaction block like the
+	// WireApi replacement history and the MsgWire compaction block like the
 	// default summarizer path does.
 	const basePreserve = stripProviderCompactionPreserveData(previousPreserveData) ?? {};
 	const persistedText =

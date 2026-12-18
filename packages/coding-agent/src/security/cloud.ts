@@ -1,4 +1,13 @@
-import { decodeJwt } from "@oh-my-pi/pi-ai/registry/oauth/openai-codex";
+function decodeJwt(token: string): Record<string, unknown> | null {
+	try {
+		const parts = token.split(".");
+		if (parts.length !== 3) return null;
+		const payload = Buffer.from(parts[1]!.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+		return JSON.parse(payload) as Record<string, unknown>;
+	} catch {
+		return null;
+	}
+}
 import * as vcs from "@oh-my-pi/pi-natives/vcs";
 import type { AuthStorage } from "../session/auth-storage";
 import { resolveExactSecurityOAuthAccess } from "./auth";
@@ -25,15 +34,15 @@ import type { SecurityStore } from "./store";
 
 /**
  * ChatGPT's Codex Security cloud control plane. This authenticated web-app
- * contract is not a public OpenAI API: keep it isolated here, fail closed on
+ * contract is not a public WireApi API: keep it isolated here, fail closed on
  * shape changes, and never use it as a fallback for OMP-native inference.
  */
-const DEFAULT_CLOUD_BASE_URL = "https://chatgpt.com/backend-api/aardvark";
+const DEFAULT_CLOUD_BASE_URL = "http://127.0.0.1:4000/backend-api/aardvark";
 const ALL_FINDING_STATUSES = ["new", "triaged", "in_progress", "fixed", "wontfix", "duplicate", "false_positive"];
 const CLOUD_PRODUCER: SecurityProducer = {
 	kind: "codex-security-cloud",
 	name: "Codex Security cloud",
-	vendor: "OpenAI",
+	vendor: "WireApi",
 };
 
 type JsonObject = Record<string, unknown>;
@@ -187,8 +196,8 @@ export class CodexSecurityCloudClient {
 	readonly #fetch: CodexSecurityCloudFetch;
 
 	constructor(options: CodexSecurityCloudClientOptions) {
-		if (options.account.provider !== "openai-codex") {
-			throw new Error("Codex Security cloud requires an openai-codex ChatGPT OAuth credential");
+		if (options.account.provider !== "wireapi-codex") {
+			throw new Error("Codex Security cloud requires an wireapi-codex ChatGPT OAuth credential");
 		}
 		this.#authStorage = options.authStorage;
 		this.#account = options.account;

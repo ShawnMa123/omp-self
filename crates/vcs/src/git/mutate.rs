@@ -983,26 +983,35 @@ impl GitRepo {
 		};
 
 		// Without a work tree there is no checkout to clone from.
-		let preferred = match options.clone {
-			_ if !self.has_worktree() => None,
-			WorktreeClone::Off => None,
-			WorktreeClone::Auto => Some(None),
-			WorktreeClone::Prefer(kind) => Some(Some(kind)),
-		};
-		let mut clone_error = None;
-		if let Some(preferred) = preferred {
-			for kind in omp_iso::clone_candidates(preferred) {
-				match self.worktree_add_cloned(path, id, &head, kind, options.keep_changes) {
-					Ok(()) => {
-						return Ok(WorktreeAddResult { cloned_with: Some(kind), clone_error });
-					},
-					Err(err) => {
-						clone_error = Some(err.to_string());
-						cleanup_worktree_add(path, &self.info().common_dir);
-					},
+		#[cfg(feature = "iso")]
+		let clone_error = {
+			let preferred = match options.clone {
+				_ if !self.has_worktree() => None,
+				WorktreeClone::Off => None,
+				WorktreeClone::Auto => Some(None),
+				WorktreeClone::Prefer(kind) => Some(Some(kind)),
+			};
+			let mut clone_error = None;
+			if let Some(preferred) = preferred {
+				for kind in omp_iso::clone_candidates(preferred) {
+					match self.worktree_add_cloned(path, id, &head, kind, options.keep_changes) {
+						Ok(()) => {
+							return Ok(WorktreeAddResult { cloned_with: Some(kind), clone_error });
+						},
+						Err(err) => {
+							clone_error = Some(err.to_string());
+							cleanup_worktree_add(path, &self.info().common_dir);
+						},
+					}
 				}
 			}
-		}
+			clone_error
+		};
+		#[cfg(not(feature = "iso"))]
+		let clone_error = {
+			let _ = options.clone;
+			None
+		};
 
 		fs::create_dir_all(path)?;
 		let admin = register_worktree(path, &self.info().common_dir, &head)?;
@@ -1012,11 +1021,15 @@ impl GitRepo {
 		if options.keep_changes {
 			self.seed_worktree_changes(path, &admin, id)?;
 		}
-		Ok(WorktreeAddResult { cloned_with: None, clone_error })
+		#[cfg(feature = "iso")]
+		return Ok(WorktreeAddResult { cloned_with: None, clone_error });
+		#[cfg(not(feature = "iso"))]
+		Ok(WorktreeAddResult { clone_error })
 	}
 
 	/// Paths under the source root, relative to it, that a clone into `path`
 	/// must leave out: `path` itself and every other worktree of the repository.
+	#[cfg(feature = "iso")]
 	fn clone_holes(&self, path: &Path) -> Result<Vec<PathBuf>> {
 		let root = fs::canonicalize(self.root())?;
 		let mut holes = Vec::new();
@@ -1086,6 +1099,7 @@ impl GitRepo {
 			.map_err(|err| Error::backend("git worktree add", err))
 	}
 
+	#[cfg(feature = "iso")]
 	fn worktree_add_cloned(
 		&self,
 		path: &Path,
@@ -2472,6 +2486,7 @@ fn collect_clone_reconciliation_paths(
 
 /// `path` with symlinks resolved, for a path that may not exist yet: the
 /// nearest existing ancestor is canonicalized and the rest appended.
+#[cfg(feature = "iso")]
 fn canonical_target(path: &Path) -> Result<PathBuf> {
 	let absolute = std::path::absolute(path)?;
 	let mut existing = absolute.as_path();
@@ -2499,6 +2514,7 @@ fn canonical_target(path: &Path) -> Result<PathBuf> {
 /// Clone `source` into `target`, leaving out each path in `holes` (relative
 /// to `source`) and, at the top level, `.git`. A hole's ancestors are cloned
 /// level by level so their other entries still come along.
+#[cfg(feature = "iso")]
 fn clone_tree_with_holes(
 	backend: &dyn omp_iso::IsolationBackend,
 	source: &Path,
@@ -2539,6 +2555,7 @@ fn clone_tree_with_holes(
 }
 
 /// Whether `name` is a dotenv file (`.env`, `.env.local`, …).
+#[cfg(feature = "iso")]
 fn is_dotenv(name: &OsStr) -> bool {
 	name
 		.to_str()
@@ -2550,6 +2567,7 @@ fn is_dotenv(name: &OsStr) -> bool {
 /// source index the clone carries; a dotenv file it tracks stays. Return the
 /// removed directory paths so target-tracked entries can be checked out even
 /// when both indexes agree.
+#[cfg(feature = "iso")]
 fn prune_nonrelocatable_clone_dirs(
 	root: &Path,
 	index: &gix::index::File,

@@ -292,7 +292,9 @@ export function __renderLegacyPiVirtualModule(entries: readonly BundledPiEntry[]
 export async function createLegacyPiVirtualModulePlugin(
 	layout: LegacyPiLayout = DEFAULT_LAYOUT,
 ): Promise<Bun.BunPlugin> {
-	const source = __renderLegacyPiVirtualModule(await collectBundledPiEntries(layout));
+	// Lite offline build: keep the legacy virtual module registry empty so
+	// pruned modules/tools/subcommands are never dragged back into the bundle.
+	const source = __renderLegacyPiVirtualModule([]);
 	const virtualPath = path.join(layout.packageDir, LEGACY_PI_MODULES_SPECIFIER);
 	return {
 		name: "omp:legacy-pi-modules",

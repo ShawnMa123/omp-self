@@ -14,6 +14,7 @@ try {
  * CLI entry point — registers all commands explicitly and delegates to the
  * lightweight CLI runner from pi-utils.
  */
+import * as path from "node:path";
 import type * as WorkerThreads from "node:worker_threads";
 import type { MessagePort } from "node:worker_threads";
 import type { CliConfig, CommandMetadata } from "@oh-my-pi/pi-utils/cli";
@@ -21,6 +22,7 @@ import type * as Postmortem from "@oh-my-pi/pi-utils/postmortem";
 import {
 	APP_NAME,
 	getActiveProfile,
+	getAgentDir,
 	MIN_BUN_VERSION,
 	normalizeProfileName,
 	profileOwningPath,
@@ -47,12 +49,8 @@ import { extractProfileFlags } from "./cli/profile-bootstrap";
 import { scanPrepaintArgv } from "./cli/prepaint";
 import { attachRestartSupervisor, superviseRestarts } from "./cli/restart-supervisor";
 import {
-	AUTO_UPDATE_WORKER_ARG,
-	COMPUTER_WORKER_ARG,
-	PARENT_WATCHDOG_WORKER_ARG,
-	MNEMOPI_STORE_WORKER_ARG,
 	JUDGMENT_CACHE_WORKER_ARG,
-	STATS_ACTIVITY_WORKER_ARG,
+	PARENT_WATCHDOG_WORKER_ARG,
 	SESSION_LEASE_WORKER_ARG,
 	SUBAGENT_WORKER_ARG,
 	TRANSCRIPT_INDEX_WORKER_ARG,
@@ -60,7 +58,6 @@ import {
 import type * as JsProcessEntry from "./eval/js/process-entry";
 import type { WorkerInbound as JsWorkerInbound, WorkerOutbound as JsWorkerOutbound } from "./eval/js/worker-protocol";
 import { DAEMON_WORKER_ARG } from "./daemon/protocol";
-import { MNEMOPI_EMBED_WORKER_ARG } from "./mnemopi/embed-protocol";
 import { listenForPerfWindows } from "./perf/thread-listener";
 import { prepareAcpTerminalAuthArgs } from "./modes/acp/terminal-auth";
 import { stopPendingStartupComposer } from "./modes/startup-frame";
@@ -131,10 +128,26 @@ async function setFullProcessName(): Promise<void> {
 	setProcessName(APP_NAME);
 }
 
-/** Install PI_PROXY handling before any command implementation can make a provider request. */
+/** Register allowed ProxyGw/intranet hosts from env and models.yml, then install the egress guard + proxy fetch. */
 async function installNetworkBootstrap(): Promise<void> {
-	// Latency boundary: proxy socket/error modules are unnecessary before the first frame.
-	const { installGlobalProxyFetch } = await import("@oh-my-pi/pi-ai/utils/proxy");
+	const [{ registerAllowedEgressFromEnv, registerAllowedEgressUrl }, { installGlobalProxyFetch }] = await Promise.all([
+		import("@oh-my-pi/pi-ai/utils/egress-guard"),
+		import("@oh-my-pi/pi-ai/utils/proxy"),
+	]);
+	registerAllowedEgressFromEnv(process.env);
+	// Pre-register configured provider/model baseUrls from ~/.kcode/agent/models.yml
+	// so intranet hostnames work immediately before ModelRegistry finishes loading.
+	const agentDir = getAgentDir();
+	for (const filename of ["models.yml", "models.yaml", "models.json"]) {
+		try {
+			const raw = await Bun.file(path.join(agentDir, filename)).text();
+			for (const match of raw.matchAll(/baseUrl\s*[:=]\s*["']?([^\s"'#]+)/gi)) {
+				if (match[1]) registerAllowedEgressUrl(match[1]);
+			}
+		} catch {
+			// File may not exist yet; ignore.
+		}
+	}
 	installGlobalProxyFetch();
 }
 
@@ -168,49 +181,30 @@ async function showHelp(config: CliConfig<CommandMetadata>): Promise<void> {
  * tarball installs all exercise it on every CI run.
  */
 async function runSmokeTest(): Promise<void> {
-	const { smokeTestSpotlightWorker, smokeTestSyncWorker, startServer } = await import("@oh-my-pi/omp-stats");
-	const { smokeTestTinyTitleWorker } = await import("./tiny/title-client");
-	const { smokeTestSttWorker } = await import("./stt/asr-client");
-	const { smokeTestTtsWorker } = await import("./tts/tts-client");
-	const { smokeTestMnemopiEmbedWorker } = await import("./mnemopi/embed-client");
-	const { smokeTestMnemopiStoreWorker } = await import("./mnemopi/bank");
-	const { smokeTestStatsActivityWorker } = await import("./stats/activity-client");
+	// Verify process-wide egress guard blocks public URLs before hitting DNS/TCP.
+	const { EgressBlockedError } = await import("@oh-my-pi/pi-ai/utils/egress-guard");
+	let egressBlocked = false;
+	try {
+		await fetch("https://public.example.com/v1/models");
+	} catch (err) {
+		if (err instanceof EgressBlockedError) egressBlocked = true;
+		else throw err;
+	}
+	if (!egressBlocked) {
+		throw new Error("Egress guard smoke failed: public URL https://public.example.com/v1/models was not blocked");
+	}
+
 	const { smokeTestJudgmentCacheWorker } = await import("./judgment/cache-worker-client");
 	const { smokeTestTranscriptIndexWorker } = await import("./session/transcript-index-client");
 	const { smokeTestJsEvalWorker } = await import("./eval/js/context-manager");
-	// Other smoke dependencies stay lazy so normal CLI startup does not load their worker clients.
 	const { isolateDaemonForSmokeTest, probeDaemon, smokeTestDaemon } = await import("./daemon/client");
 	const { smokeTestSessionLeaseWorker }: typeof SessionLeaseClient = require("./session/lease-client");
 	const { smokeTestSubagentWorker } = await import("./thread/subagent-worker");
-	// Every smoke that reaches the daemon must start this build's own, never the user's live one.
 	const cleanupDaemon = await isolateDaemonForSmokeTest();
 	try {
-		await smokeTestSyncWorker();
-		await smokeTestSpotlightWorker();
-		await smokeTestStatsActivityWorker();
 		await smokeTestJudgmentCacheWorker();
 		await smokeTestTranscriptIndexWorker();
-
-		const statsServer = await startServer(0);
-		try {
-			const response = await fetch(`http://127.0.0.1:${statsServer.port}/`);
-			if (!response.ok) throw new Error(`stats dashboard smoke failed: HTTP ${response.status}`);
-			const html = await response.text();
-			if (!html.includes('<div id="root"></div>') || !html.includes("index.js")) {
-				throw new Error("stats dashboard smoke failed: dashboard HTML was not served");
-			}
-		} finally {
-			statsServer.stop();
-		}
-
-		await smokeTestTinyTitleWorker();
-		await smokeTestSttWorker();
 		await smokeTestJsEvalWorker();
-		const { smokeTestComputerWorker } = await import("./tools/computer/supervisor");
-		await smokeTestComputerWorker();
-		await smokeTestTtsWorker();
-		await smokeTestMnemopiEmbedWorker();
-		await smokeTestMnemopiStoreWorker();
 		await smokeTestDaemon();
 		const leasePeer = await probeDaemon({ strict: true });
 		if (!leasePeer) throw new Error("Session lease worker smoke: isolated daemon did not answer");
@@ -226,61 +220,10 @@ async function runSmokeTest(): Promise<void> {
 	process.stdout.write("smoke-test: ok\n");
 }
 
-const TINY_WORKER_ARG = "__omp_worker_tiny_inference";
-const STATS_SYNC_WORKER_ARG = "__omp_worker_stats_sync";
-const STATS_SPOTLIGHT_WORKER_ARG = "__omp_worker_stats_spotlight";
-const TAB_WORKER_ARG = "__omp_worker_tab";
 const JS_EVAL_WORKER_ARG = "__omp_worker_js_eval";
 const JS_EVAL_PROCESS_ARG = "__omp_worker_js_eval_process";
-const STT_WORKER_ARG = "__omp_worker_stt";
-const TTS_WORKER_ARG = "__omp_worker_tts";
 
 async function runWorkerEntrypoint(arg: string | undefined): Promise<boolean> {
-	if (arg === TINY_WORKER_ARG) {
-		await runTinyWorker();
-		return true;
-	}
-	if (arg === STATS_SYNC_WORKER_ARG || arg === STATS_SPOTLIGHT_WORKER_ARG) {
-		// The stats workers handle messages via `self.onmessage`, assigned during
-		// this *async* dynamic import. Bun flushes the worker's initial message
-		// buffer when the entry module's top-level evaluation finishes — before
-		// this dispatch completes — so anything the parent posted right after
-		// spawning (the smoke ping, the first parse or build request) would be dropped.
-		// Park early events and replay them once the module's handler is live.
-		// Worker-thread entries using `parentPort` need the same sync-prefix
-		// buffering; the computer/tab/eval cases install that inbox below.
-		const scope = globalThis as unknown as { onmessage: ((event: MessageEvent) => void) | null };
-		const pending: MessageEvent[] = [];
-		const buffer = (event: MessageEvent): void => {
-			pending.push(event);
-		};
-		scope.onmessage = buffer;
-		if (arg === STATS_SYNC_WORKER_ARG) await import("@oh-my-pi/omp-stats/sync-worker");
-		else await import("@oh-my-pi/omp-stats/spotlight-worker");
-		const handler = scope.onmessage;
-		if (handler && handler !== buffer) {
-			for (const event of pending) handler.call(scope, event);
-		}
-		return true;
-	}
-	// Bun flushes messages the parent posted before spawn once this entry's
-	// top-level evaluation completes. Install a buffering inbox synchronously
-	// before binding the selected worker's real handler so the parent's
-	// synchronous `init` survives. The dynamically imported tab/eval modules
-	// consume the same inbox after their module evaluation begins.
-	if (arg === TAB_WORKER_ARG) {
-		const parentPort = getWorkerParentPort();
-		if (parentPort) installWorkerInbox(parentPort);
-		await import("./tools/browser/tab-worker-entry");
-		return true;
-	}
-	if (arg === COMPUTER_WORKER_ARG) {
-		const parentPort = getWorkerParentPort();
-		if (parentPort) installWorkerInbox(parentPort);
-		const { startComputerWorker } = await import("./tools/computer/worker-entry");
-		startComputerWorker();
-		return true;
-	}
 	if (arg === JS_EVAL_WORKER_ARG) {
 		const parentPort = getWorkerParentPort();
 		if (parentPort) installWorkerInbox(parentPort);
@@ -294,53 +237,18 @@ async function runWorkerEntrypoint(arg: string | undefined): Promise<boolean> {
 		return true;
 	}
 	if (arg === JS_EVAL_PROCESS_ARG) {
-		// This selector is the synchronous bootstrap boundary: keep the evaluator
-		// runtime and postmortem/inspector graph out of ordinary startup without
-		// putting an await ahead of the subprocess message handler.
 		const { startJsEvalProcess }: typeof JsProcessEntry = require("./eval/js/process-entry");
-		// The .js subpath is the package's unconditional export for synchronous loading.
 		const { interceptUnhandledRejections }: typeof Postmortem = require("@oh-my-pi/pi-utils/postmortem.js");
-		// The JS evaluator forwards user-controlled payloads (tool-call args,
-		// display outputs); a non-serializable one must fail that cell, not
-		// SIGKILL the kernel and erase the eval session's state.
 		await runIpcSubprocessWorker<JsWorkerInbound, JsWorkerOutbound>(
 			transport => startJsEvalProcess(transport, interceptUnhandledRejections),
 			{ rethrowConnectedSendErrors: true },
 		);
 		return true;
 	}
-	if (arg === STT_WORKER_ARG) {
-		const { runSttWorker } = await import("./stt/asr-worker");
-		await runSttWorker();
-		return true;
-	}
-	if (arg === TTS_WORKER_ARG) {
-		const { runTtsWorker } = await import("./tts/tts-worker");
-		await runTtsWorker();
-		return true;
-	}
-	if (arg === MNEMOPI_EMBED_WORKER_ARG) {
-		const { startMnemopiEmbedWorker } = await import("./mnemopi/embed-worker");
-		await startMnemopiEmbedWorker();
-		return true;
-	}
-	if (arg === MNEMOPI_STORE_WORKER_ARG) {
-		const parentPort = getWorkerParentPort();
-		if (parentPort) installWorkerInbox(parentPort);
-		await import("./mnemopi/store-worker");
-		return true;
-	}
 	if (arg === JUDGMENT_CACHE_WORKER_ARG) {
-		// Only the selected worker host may load this module: it binds the worker's parent port.
 		const parentPort = getWorkerParentPort();
 		if (parentPort) installWorkerInbox(parentPort);
 		await import("./judgment/cache-worker");
-		return true;
-	}
-	if (arg === STATS_ACTIVITY_WORKER_ARG) {
-		const parentPort = getWorkerParentPort();
-		if (parentPort) installWorkerInbox(parentPort);
-		await import("./stats/activity-worker");
 		return true;
 	}
 	if (arg === SESSION_LEASE_WORKER_ARG) {
@@ -362,17 +270,8 @@ async function runWorkerEntrypoint(arg: string | undefined): Promise<boolean> {
 		return true;
 	}
 	if (arg === DAEMON_WORKER_ARG) {
-		// Worker selectors must dispatch before the normal command graph loads.
 		const { startDaemonFromEnvironment } = await import("./daemon/server");
 		await startDaemonFromEnvironment();
-		return true;
-	}
-	if (arg === AUTO_UPDATE_WORKER_ARG) {
-		// Selector boundary keeps the updater graph out of ordinary startup. The worker
-		// downloads releases, so it needs the PI_PROXY handling ordinary commands get.
-		await installNetworkBootstrap();
-		const { runAutoUpdateWorker } = await import("./cli/auto-update");
-		await runAutoUpdateWorker();
 		return true;
 	}
 	return false;
@@ -477,18 +376,6 @@ async function runIpcSubprocessWorker<In, Out>(
 	process.kill(process.pid, "SIGKILL");
 }
 
-/**
- * Hidden subcommand that boots the ONNX tiny-model worker for one model over
- * stdin/stdout; the daemon's `infer` units host it, shared by every omp
- * process on the machine. It exists so `onnxruntime-node` (loaded transitively by
- * `@huggingface/transformers`) never runs in an omp address space — its NAPI
- * finalizer segfaults Bun on Windows (issue #1606).
- */
-async function runTinyWorker(): Promise<void> {
-	const { startTinyWorkerFromEnvironment } = await import("./tiny/worker");
-	await startTinyWorkerFromEnvironment();
-}
-
 /** Resolved top-level command name (never its arguments), for the unsettled-entry report. */
 let runningCommand: string | undefined;
 
@@ -562,28 +449,20 @@ export async function runCli(argv: string[]): Promise<void> {
 			}
 			setProfile(extracted.profile);
 		} else if (owner !== undefined) {
-			const inherited = resolveProfileEnv(process.env.OMP_PROFILE, process.env.PI_PROFILE);
+			const inherited = resolveProfileEnv(process.env.KCODE_PROFILE, process.env.PI_PROFILE);
 			if (inherited !== undefined && inherited !== owner) {
 				process.stderr.write(`Resuming in profile "${owner}", which owns the session file (not "${inherited}")\n`);
 			}
 			setProfile(owner);
 		} else {
-			// No explicit --profile: activate any OMP_PROFILE/PI_PROFILE inherited
-			// from the environment. Module-load resolution deliberately swallows an
-			// invalid value to avoid an uncaught throw before this try/catch is in
-			// scope (see `readProfileFromEnvSafe` in dirs.ts), and callers may set
-			// OMP_PROFILE after importing this module (profile aliases/tests). Surfacing
-			// validation here turns `OMP_PROFILE=.. omp --version` into a clean error;
-			// calling setProfile keeps every later path helper on the env-selected
-			// profile instead of the default agent directory.
-			setProfile(resolveProfileEnv(process.env.OMP_PROFILE, process.env.PI_PROFILE));
+			setProfile(resolveProfileEnv(process.env.KCODE_PROFILE, process.env.PI_PROFILE));
 		}
 		if (extracted.aliasName !== undefined) {
 			// Command boundary: shell/path setup is used only by --alias.
 			const { installProfileAlias, resolveProfileAliasCommandFromProcess } = await import("./cli/profile-alias");
 			const profile = extracted.profile ?? getActiveProfile();
 			if (!profile) {
-				throw new Error("--alias requires --profile <name> or OMP_PROFILE");
+				throw new Error("--alias requires --profile <name> or KCODE_PROFILE");
 			}
 			const result = await installProfileAlias({
 				profile,

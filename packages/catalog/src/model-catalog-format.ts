@@ -168,7 +168,7 @@ export function encodeModelCatalog(models: Record<string, Record<string, Model<A
 			}
 			const row: ModelRow = [id, encode(rest)];
 			if (useBase) {
-				const value = model.compat as Record<string, unknown>;
+				const value = model.compat as unknown as Record<string, unknown>;
 				const removed = Object.keys(base)
 					.filter(key => !Object.hasOwn(value, key))
 					.sort()

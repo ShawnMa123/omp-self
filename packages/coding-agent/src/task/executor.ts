@@ -1396,7 +1396,7 @@ export function followMCPTools(
 /**
  * Per-family tiers a subagent inherits: the parent's live tiers when a live session supplied
  * them, else its configured `tier.*`. Live entries a family can't realize (a resumed session
- * file may carry `{anthropic: "flex"}`) are dropped — the subagent overlay rejects them.
+ * file may carry `{msgwire: "flex"}`) are dropped — the subagent overlay rejects them.
  */
 function inheritedSubagentServiceTiers(
 	baseSettings: Settings,
@@ -1518,8 +1518,8 @@ export function createSubagentSettings(
 			// A subagent's thinking level is chosen at spawn (agent definition, `effort`, or this
 			// snapshot of the parent default); a later parent default edit must not re-steer it.
 			defaultThinkingLevel: cfgDefaultThinkingLevel.get(baseSettings),
-			"tier.openai": subagentTiers.openai ?? "none",
-			"tier.anthropic": subagentTiers.anthropic ?? "none",
+			"tier.wireapi": subagentTiers.wireapi ?? "none",
+			"tier.msgwire": subagentTiers.msgwire ?? "none",
 			"tier.google": subagentTiers.google ?? "none",
 			"tier.devin": subagentTiers.devin ?? "none",
 			// Async jobs and bash/eval auto-backgrounding are inherited from the parent:
@@ -1961,8 +1961,8 @@ function createSubagentRunMonitor(args: RunMonitorArgs): SubagentRunMonitor {
 	}
 
 	// Wall-clock hard limit. Defense-in-depth for the case where a provider stream
-	// hang escapes the inference-layer watchdog (see openai-completions
-	// `isOpenAICompletionsProgressChunk`). Disabled by default; set
+	// hang escapes the inference-layer watchdog (see wireapi-completions
+	// `isWireApiCompletionsProgressChunk`). Disabled by default; set
 	// `task.maxRuntimeMs > 0` to cap each subagent's lifetime.
 	let runtimeTimeoutId: NodeJS.Timeout | undefined;
 	if (maxRuntimeMs > 0) {

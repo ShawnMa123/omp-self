@@ -45,9 +45,9 @@ export interface CacheInvalidation {
  * never read a warm prefix, tiny contexts, turns that read back at least half
  * of the predecessor's warm prefix, and — crucially — turns on providers with
  * *implicit* best-effort caching. Only an
- * explicit, prefix-controlled cache (Anthropic / Bedrock `cache_control`)
+ * explicit, prefix-controlled cache (MsgWire / Bedrock `cache_control`)
  * re-creates the prefix on a cold turn (`cacheWrite > 0`); implicit caches
- * (Google / OpenAI / Fireworks) report `cacheWrite: 0` and drop `cacheRead` to
+ * (Google / WireApi / Fireworks) report `cacheWrite: 0` and drop `cacheRead` to
  * zero intermittently as routine propagation noise that self-heals the next
  * turn, so flagging it would be a false positive.
  */
@@ -62,8 +62,8 @@ export function detectCacheInvalidation(prev: Usage | undefined, current: Usage)
 	// previous one did; normal turns read all of it plus the previous write.
 	if (current.cacheRead * 2 >= prev.cacheRead) return undefined;
 	// Only an explicit, prefix-controlled cache re-creates the prefix on a cold
-	// turn — Anthropic/Bedrock report that as `cacheWrite`. Implicit best-effort
-	// caches (Google/OpenAI/Fireworks) report `cacheWrite: 0` and drop `cacheRead`
+	// turn — MsgWire/Bedrock report that as `cacheWrite`. Implicit best-effort
+	// caches (Google/WireApi/Fireworks) report `cacheWrite: 0` and drop `cacheRead`
 	// to zero intermittently as propagation noise, not a real invalidation.
 	if (current.cacheWrite <= 0) return undefined;
 	const reprocessedTokens = current.cacheWrite + current.input;

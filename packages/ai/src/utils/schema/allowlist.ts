@@ -1,5 +1,5 @@
 /**
- * Factory Gemini accepts a restricted Schema shape. Keep this projection
+ * Factory AuxWire accepts a restricted Schema shape. Keep this projection
  * separate from shared normalizers, which preserve unsupported keywords in
  * description text instead of dropping them.
  */
@@ -277,7 +277,7 @@ function settleMergedUnions(node: JsonObject): void {
 	settleMergedUnions(node);
 }
 
-/** Project a dereferenced JSON Schema onto Factory Gemini's allowed fields. */
+/** Project a dereferenced JSON Schema onto Factory AuxWire's allowed fields. */
 export function normalizeSchemaForFactoryDroid(value: unknown): unknown {
 	if (!isJsonObject(value)) return value;
 	const out = copyFactoryDroidSchema(value) ?? {};

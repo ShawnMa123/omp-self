@@ -8,7 +8,7 @@
  * `registerProvider` configs.
  *
  * @example
- * setProviderHooks("google-generative-ai", { stream: myGeminiStream });
+ * setProviderHooks("google-generative-ai", { stream: myAuxWireStream });
  * setProviderHooks("google-generative-ai", undefined); // back to the built-in adapter
  */
 import type { ImageGenerationOptions, ImageGenerationRequest, ImageGenerationResult } from "./images/types";

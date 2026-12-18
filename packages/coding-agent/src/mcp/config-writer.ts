@@ -91,7 +91,7 @@ export function validateServerName(name: string): string | undefined {
 		return "Server name is too long (max 100 characters)";
 	}
 	// Check for invalid characters. Colons and spaces are allowed so namespaced
-	// plugin servers (e.g. "cloudflare:cloudflare-api" from a Claude Code
+	// plugin servers (e.g. "cloudflare:cloudflare-api" from a AltCli Code
 	// marketplace plugin) and human display labels (e.g. "MaaS Slack") can be
 	// persisted: the runtime already accepts them in server names (tool names
 	// sanitize them via createMCPToolName, ownership matches on the raw name) and
@@ -278,7 +278,7 @@ export interface SetMcpServerEnabledOptions {
 	/**
 	 * Absolute path to the loaded row's source mcp.json. Provide ONLY for
 	 * formats this codebase owns (native `.omp/mcp.json` and `mcp-json`
-	 * `mcp.json`/`.mcp.json`). Tool-owned configs (opencode.json, claude.json,
+	 * `mcp.json`/`.mcp.json`). Tool-owned configs (opencode.json, altcli.json,
 	 * settings.json …) MUST be omitted; we never mutate another tool's file.
 	 */
 	sourcePath?: string;

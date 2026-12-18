@@ -5,14 +5,14 @@ This document is the operational contract for schema normalization/strictness in
 ## Scope
 
 - Applies to provider-facing tool schemas produced by:
-   - `normalize.ts` — Google, MCP, OpenAI Responses, and OpenAI strict-mode (sanitize + enforce) sanitization. All schema walkers live here.
+   - `normalize.ts` — Google, MCP, WireApi Responses, and WireApi strict-mode (sanitize + enforce) sanitization. All schema walkers live here.
    - `adapt.ts` — thin composer wrapping `tryEnforceStrictSchema` for provider call sites, plus the `PI_NO_STRICT` env flag callers consult to opt out of strict mode.
    - `fields.ts` — keyword classification sets used by the walkers.
-- Covers OpenAI-style strict mode, OpenAI Responses `oneOf` rejection, and Google schema constraints.
+- Covers WireApi-style strict mode, WireApi Responses `oneOf` rejection, and Google schema constraints.
 
 ---
 
-## 1) OpenAI-style strict mode (`adaptSchemaForStrict` / `tryEnforceStrictSchema`)
+## 1) WireApi-style strict mode (`adaptSchemaForStrict` / `tryEnforceStrictSchema`)
 
 When strict mode is requested (`strict=true` at call site), the schema MUST satisfy all of the following after adaptation:
 
@@ -54,11 +54,11 @@ When strict mode is requested (`strict=true` at call site), the schema MUST sati
 
 6. **Provider payload strict flag must match effective strictness**
    - Callers MUST send `strict: true` only if enforcement succeeded (`effectiveStrict === true`).
-   - Callers MUST preserve an author's explicit `tool.strict === false` on the wire so that `strict: false` and omitted `strict` remain distinguishable — some OpenAI-compat backends over-fill optional fields when the flag is absent but respect it when set to `false` (#4336). Exceptions: `openai-responses` emits explicit `false` only while its `strictMode` gate and `PI_NO_STRICT` permit sending the strict field; `openai-codex-responses` gates explicit `false` on `!PI_NO_STRICT` so the documented global bypass keeps the `strict` key off the wire for Codex proxies that reject it; `openai-completions` emits explicit `false` only in `toolStrictMode === "mixed"` with `compat.supportsStrictMode !== false`, because the `all_strict → none` collapse and providers that reject the `strict` key rely on uniform absence.
+   - Callers MUST preserve an author's explicit `tool.strict === false` on the wire so that `strict: false` and omitted `strict` remain distinguishable — some WireApi-compat backends over-fill optional fields when the flag is absent but respect it when set to `false` (#4336). Exceptions: `wireapi-responses` emits explicit `false` only while its `strictMode` gate and `PI_NO_STRICT` permit sending the strict field; `wireapi-codex-responses` gates explicit `false` on `!PI_NO_STRICT` so the documented global bypass keeps the `strict` key off the wire for Codex proxies that reject it; `wireapi-completions` emits explicit `false` only in `toolStrictMode === "mixed"` with `compat.supportsStrictMode !== false`, because the `all_strict → none` collapse and providers that reject the `strict` key rely on uniform absence.
 
 ---
 
-## 2) Google Gemini / Vertex (`normalizeSchemaForGoogle`)
+## 2) Google AuxWire / Vertex (`normalizeSchemaForGoogle`)
 
 Schemas sent on the Google JSON Schema path MUST follow:
 
@@ -73,12 +73,12 @@ Schemas sent on the Google JSON Schema path MUST follow:
       - `dependencies`, `dependentSchemas`, `dependentRequired`
       - `x-mcp-header`, `deprecated`, `readOnly`, `writeOnly`, `$comment`
    - Important: keys inside a `properties` object are treated as property names and MUST NOT be stripped by keyword match.
-   - Human-meaningful stripped keys (`pattern`, `format`, min/max constraints, `default`, `examples`, etc.) are appended to the sibling `description` as an Anthropic-style spill block: `{pattern: "^foo$", minimum: 0}`. Structural/meta keys such as `$ref`, `$defs`, and `additionalProperties` are not spilled.
+   - Human-meaningful stripped keys (`pattern`, `format`, min/max constraints, `default`, `examples`, etc.) are appended to the sibling `description` as an MsgWire-style spill block: `{pattern: "^foo$", minimum: 0}`. Structural/meta keys such as `$ref`, `$defs`, and `additionalProperties` are not spilled.
 
 2. **`type` arrays are normalized to scalar type + nullable marker**
    - `type: ["T", "null"]` becomes `type: "T"` and `nullable: true`.
    - `type: ["A", "B", …]` becomes `anyOf: [{ type: "A", …A keywords }, { type: "B", …B keywords }]`; type-specific keywords (`items`, `properties`, `minimum`, …) move into the branches whose type they constrain, and a `null` member becomes `nullable: true`.
-   - A node left with a scalar `type` MUST NOT keep another type's keywords: Gemini rejects `items` beside `type: "string"` with HTTP 400.
+   - A node left with a scalar `type` MUST NOT keep another type's keywords: AuxWire rejects `items` beside `type: "string"` with HTTP 400.
    - Google expects scalar type, not `type[]`.
 
 3. **`const` is converted to `enum`**
@@ -87,9 +87,9 @@ Schemas sent on the Google JSON Schema path MUST follow:
 4. **Object schemas get an explicit properties map**
    - `{ "type": "object" }` becomes `{ "type": "object", "properties": {} }`.
 
-### 2.1 Factory droid Gemini (`normalizeSchemaForFactoryDroid`)
+### 2.1 Factory droid AuxWire (`normalizeSchemaForFactoryDroid`)
 
-The droid CLI's gemini wire (`factory-droid/google-generate`) uses an
+The droid CLI's auxwire wire (`factory-droid/google-generate`) uses an
 ALLOWLIST copier instead of the shared denylist normalizer — it preserves
 `type`/`title`/`description`/`required`/`format`/`minimum`/`maximum`/
 `minLength`/`maxLength`/`pattern`/`minItems`/`maxItems`/`default`/`example`,
@@ -107,18 +107,18 @@ the node's own type merge (none when no branch has it), or those of the first
 branch's type when the node declares none. It silently drops
 everything else. It never adds `propertyOrdering`, never edits descriptions,
 and does not spill stripped keywords. Use `normalizeSchemaForFactoryDroid`
-only in `packages/ai/src/providers/factory-droid/gemini.ts`; the shared
+only in `packages/ai/src/providers/factory-droid/auxwire.ts`; the shared
 Google/Vertex path must stay on `normalizeSchemaForGoogle`.
 
 ---
 
 ## 3) Practical provider mapping
 
-- **OpenAI-compatible strict paths** (`openai-completions`, `openai-responses`, `openai-codex-responses`):
+- **WireApi-compatible strict paths** (`wireapi-completions`, `wireapi-responses`, `wireapi-codex-responses`):
    - Use `adaptSchemaForStrict`.
    - Emit `strict: true` only when effective strict enforcement succeeded.
 
-- **Google Gemini/Vertex**:
+- **Google AuxWire/Vertex**:
    - Use `normalizeSchemaForGoogle` and send schema on `parametersJsonSchema` path.
 
 ---

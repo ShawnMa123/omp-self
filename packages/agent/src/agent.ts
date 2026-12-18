@@ -26,7 +26,7 @@ import {
 } from "@oh-my-pi/pi-ai";
 import type { Dialect } from "@oh-my-pi/pi-ai/dialect";
 import * as AIError from "@oh-my-pi/pi-ai/error";
-import { openAIResponsesReplaysNativeHistory } from "@oh-my-pi/pi-ai/providers/openai-responses-state";
+import { responsesWireReplaysNativeHistory as wireApiResponsesReplaysNativeHistory } from "@oh-my-pi/pi-ai/providers/wire-responses-state";
 import type { HarmonyAuditEvent } from "@oh-my-pi/pi-ai/utils/harmony-leak";
 import { getBundledModel } from "@oh-my-pi/pi-catalog/models";
 import { Laps, logger, prompt } from "@oh-my-pi/pi-utils";
@@ -180,9 +180,9 @@ export interface AgentOptions extends AgentToolCallingOptions {
 	interruptMode?: "immediate" | "wait";
 
 	/**
-	 * API format for Kimi Code provider: "openai" or "anthropic" (default: "anthropic")
+	 * API format for Kimi Code provider: "wireapi" or "msgwire" (default: "msgwire")
 	 */
-	kimiApiFormat?: "openai" | "anthropic";
+	kimiApiFormat?: "wireapi" | "msgwire";
 
 	/** Hint that websocket transport should be preferred when supported by the provider implementation. */
 	preferWebsockets?: boolean;
@@ -196,7 +196,7 @@ export interface AgentOptions extends AgentToolCallingOptions {
 
 	/**
 	 * Optional session identifier forwarded to LLM providers.
-	 * Used by providers that support session-based caching (e.g., OpenAI Codex).
+	 * Used by providers that support session-based caching (e.g., WireApi Codex).
 	 */
 	sessionId?: string;
 	/**
@@ -410,7 +410,7 @@ interface QueuedMessageClaim {
 export class Agent {
 	#state: AgentState = {
 		systemPrompt: [],
-		model: getBundledModel("google", "gemini-2.5-flash-lite-preview-06-17"),
+		model: getBundledModel("google", "auxwire-2.5-flash-lite-preview-06-17"),
 		thinkingLevel: undefined,
 		disableReasoning: false,
 		tools: [],
@@ -494,7 +494,7 @@ export class Agent {
 		return this.#isPaused && agentPauseGate.paused && !this.#abortController?.signal.aborted;
 	}
 	#resolveRunningPrompt?: () => void;
-	#kimiApiFormat?: "openai" | "anthropic";
+	#kimiApiFormat?: "wireapi" | "msgwire";
 	#preferWebsockets?: boolean;
 	#transformToolCallArguments?: AgentToolCallingOptions["transformToolCallArguments"];
 	#prepareToolExecutionArguments?: AgentToolCallingOptions["prepareToolExecutionArguments"];
@@ -836,10 +836,10 @@ export class Agent {
 
 	/**
 	 * Static metadata forwarded to every API request when no resolver is installed
-	 * (e.g. `metadata.user_id` for Anthropic session attribution). Setting this
+	 * (e.g. `metadata.user_id` for MsgWire session attribution). Setting this
 	 * clears any installed resolver.
 	 *
-	 * For live/provider-aware metadata (e.g. Anthropic OAuth `account_uuid` that
+	 * For live/provider-aware metadata (e.g. MsgWire OAuth `account_uuid` that
 	 * must reflect the credential selected per-request), use
 	 * {@link setMetadataResolver} and read via {@link metadataForProvider}.
 	 */
@@ -856,7 +856,7 @@ export class Agent {
 	 * Resolve request metadata for the given provider at call time. When a
 	 * resolver is installed via {@link setMetadataResolver}, it is invoked with
 	 * the provider string so the result can be scoped (e.g. `account_uuid` is
-	 * only included for `"anthropic"` requests). Falls back to the static
+	 * only included for `"msgwire"` requests). Falls back to the static
 	 * {@link metadata} value when no resolver is set.
 	 */
 	metadataForProvider(provider: string): Record<string, unknown> | undefined {
@@ -867,7 +867,7 @@ export class Agent {
 	/**
 	 * Install a function that resolves request metadata at call time. The
 	 * resolver receives the target provider string and can gate provider-specific
-	 * fields (e.g. `account_uuid` only for `"anthropic"`). Invoked per LLM
+	 * fields (e.g. `account_uuid` only for `"msgwire"`). Invoked per LLM
 	 * request by `agent-loop` after `getApiKey` selects the session-sticky
 	 * credential. Pass `undefined` to clear and revert to the static
 	 * {@link metadata} value.
@@ -1083,7 +1083,7 @@ export class Agent {
 		// state is read here rather than only on model switches.
 		const model = this.#state.model;
 		if (
-			openAIResponsesReplaysNativeHistory(model, this.#providerSessionState) !== this.#tokenizer.nativeHistoryReplay
+			wireApiResponsesReplaysNativeHistory(model, this.#providerSessionState) !== this.#tokenizer.nativeHistoryReplay
 		) {
 			this.#syncTokenizer(model);
 		}
@@ -1097,7 +1097,7 @@ export class Agent {
 	 * per-message memo survives same-pricing model switches.
 	 */
 	#syncTokenizer(model: Model | null | undefined): void {
-		const options = { nativeHistoryReplay: openAIResponsesReplaysNativeHistory(model, this.#providerSessionState) };
+		const options = { nativeHistoryReplay: wireApiResponsesReplaysNativeHistory(model, this.#providerSessionState) };
 		if (!this.#tokenizer.countsAlike(model, options)) this.#tokenizer = new Tokenizer(model, options);
 	}
 

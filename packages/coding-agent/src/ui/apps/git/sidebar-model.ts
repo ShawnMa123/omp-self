@@ -401,7 +401,7 @@ export class SidebarModel {
 				this.#emit({ type: "unstage" });
 				return;
 			case "stage-ai":
-				this.#openAiPrompt();
+				this.#wireApiPrompt();
 				return;
 			case "amend":
 				this.#toggleAmend();
@@ -412,7 +412,7 @@ export class SidebarModel {
 		}
 	}
 
-	#openAiPrompt(): void {
+	#wireApiPrompt(): void {
 		this.aiOpen.set(true);
 		this.#select(control("stage-ai-input"));
 	}

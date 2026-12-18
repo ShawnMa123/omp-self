@@ -107,7 +107,7 @@ export interface CompiledEffortFamily {
 export type VariantTier = Effort | "off";
 
 /**
- * Revision placeholder in a templated `variant-family` (`gemini-{rev}-flash`).
+ * Revision placeholder in a templated `variant-family` (`auxwire-{rev}-flash`).
  * A family whose id carries it is instantiated once per live revision that
  * discovery advertises, so new generations of a lineage collapse without a
  * new reviewed entry.
@@ -248,7 +248,7 @@ export interface CompiledMatchList {
 	token?: string[];
 }
 
-/** Conservative include/exclude prefix heuristic for discovered OpenAI ids. */
+/** Conservative include/exclude prefix heuristic for discovered WireApi ids. */
 export interface CompiledResponsesHeuristic {
 	includePrefixes: string[];
 	excludePrefixes: string[];
@@ -347,7 +347,7 @@ export interface CompiledRetryResetTimezone {
 export interface CompiledBehavior {
 	/** Upstream raw-text tokenizer assignments by exact, lowercased bare wire ID. */
 	modelTokenizers: Record<string, ModelTokenizer>;
-	openaiResponsesHeuristic?: CompiledResponsesHeuristic;
+	wireapiResponsesHeuristic?: CompiledResponsesHeuristic;
 	modelOperations: CompiledModelOperations[];
 	cursorEffort?: CompiledCursorEffort;
 	cursorParameters: CompiledCursorParameter[];
@@ -395,7 +395,7 @@ export type CompiledAuthValidation =
 			trustForbidden?: boolean;
 	  }
 	| {
-			kind: "anthropic-messages";
+			kind: "msgwire-messages";
 			label?: string;
 			baseUrl: string;
 			model: string;
@@ -921,11 +921,11 @@ export interface RequestPolicy {
 	completionsReasoningHistory?: "omit" | "preserved" | "interleaved";
 	/** Send `allow_missing_thinking` with the effort so tool-call turns may arrive without reasoning. */
 	completionsAllowMissingThinking?: boolean;
-	anthropicThinking?: "adaptive" | "adaptive-summarized" | "budget-interleaved" | "budget-effort";
+	msgwireThinking?: "adaptive" | "adaptive-summarized" | "budget-interleaved" | "budget-effort";
 	/** Advertise `fine-grained-tool-streaming-2025-05-14` on requests that carry tools. */
-	anthropicToolStreamingBeta?: boolean;
-	/** `OpenAI-Platform` header value the route sends on OpenAI-family wires. */
-	openaiPlatformHeader?: string;
+	msgwireToolStreamingBeta?: boolean;
+	/** `WireApi-Platform` header value the route sends on WireApi-family wires. */
+	wireapiPlatformHeader?: string;
 	responsesCacheRetention?: boolean;
 	responsesVerbosity?: "low";
 	responsesServiceTier?: "priority" | "ultrafast";
@@ -938,7 +938,7 @@ export interface RequestPolicy {
 	googleOmitSampling?: boolean;
 	/** Send `generationConfig.maxOutputTokens` as the model's output maximum. */
 	googlePinMaxOutputTokens?: boolean;
-	/** Replay the model's own turns as the native Gemini content it streamed. */
+	/** Replay the model's own turns as the native AuxWire content it streamed. */
 	googleNativeReplay?: boolean;
 	/** The route locks its upstream for the session (`x-provider-routing-source: session_lock`). */
 	routingSessionLock?: boolean;

@@ -176,15 +176,14 @@ export function escapeSummaryBoundaryTags(text: string): string {
  */
 export function serializeConversationForSummary(messages: Message[], dialect?: Dialect, dropThinking = false): string {
 	const conversation = serializeConversation(messages, dialect, dropThinking);
-	const escaped = dialect === "harmony" ? escapeHarmonyControlTokens(conversation) : conversation;
-	return escapeSummaryBoundaryTags(escaped);
+	return escapeSummaryBoundaryTags(conversation);
 }
 
 /**
  * Serialize LLM messages to transcript text.
  * Call convertToLlm() first to handle custom message types.
  * `dropThinking` omits assistant reasoning from dialect transcripts: set it from
- * the reader's resolved `classifier-cot-extraction` catalog policy (Claude's
+ * the reader's resolved `classifier-cot-extraction` catalog policy (AltCli's
  * classifier refuses inputs that reproduce the model's own reasoning as text,
  * "reasoning_extraction"). Reasoning is ephemeral and low-signal for a summary.
  */

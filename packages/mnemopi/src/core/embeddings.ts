@@ -1,7 +1,10 @@
 import { mkdirSync } from "node:fs";
 import * as fsp from "node:fs/promises";
 import * as nodePath from "node:path";
-import { type ApiKey, getOpenRouterHeaders, withAuth } from "@oh-my-pi/pi-ai";
+import { type ApiKey, withAuth } from "@oh-my-pi/pi-ai";
+function getOpenRouterHeaders(): Record<string, string> {
+	return {};
+}
 import { ProviderHttpError } from "@oh-my-pi/pi-ai/error";
 import { hostMatchesUrl } from "@oh-my-pi/pi-catalog/hosts";
 import {
@@ -276,7 +279,7 @@ function embeddingApiKey(): ApiKey {
 	if (active?.apiKey !== undefined) {
 		return active.apiKey;
 	}
-	return $env.MNEMOPI_EMBEDDING_API_KEY || $env.OPENROUTER_API_KEY || $env.OPENAI_API_KEY || "";
+	return $env.MNEMOPI_EMBEDDING_API_KEY || $env.OPENROUTER_API_KEY || $env.WIREAPI_API_KEY || "";
 }
 
 /** A resolver always counts as configured; a static key only when non-empty. */
@@ -289,7 +292,7 @@ function embeddingBaseUrl(): string {
 	if (active?.apiUrl !== undefined) {
 		return active.apiUrl;
 	}
-	return $env.MNEMOPI_EMBEDDING_API_URL || $env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1";
+	return $env.MNEMOPI_EMBEDDING_API_URL || $env.OPENROUTER_BASE_URL || "http://127.0.0.1:4000/v1";
 }
 
 function defaultModel(): string {
@@ -322,7 +325,7 @@ export function currentEmbeddingModel(): string {
 
 export function isApiModel(modelName: string): boolean {
 	if (
-		modelName.startsWith("openai/") ||
+		modelName.startsWith("wireapi/") ||
 		modelName.includes("text-embedding") ||
 		modelName.startsWith("text-embedding")
 	) {
@@ -330,7 +333,7 @@ export function isApiModel(modelName: string): boolean {
 	}
 	const active = activeEmbeddingOptions();
 	const baseUrl = active?.apiUrl ?? ($env.MNEMOPI_EMBEDDING_API_URL || $env.OPENROUTER_BASE_URL);
-	if (baseUrl !== undefined && baseUrl !== "" && !hostMatchesUrl(baseUrl, "openrouter")) {
+	if (baseUrl !== undefined && baseUrl !== "") {
 		return true;
 	}
 	return $flag("MNEMOPI_EMBEDDINGS_VIA_API");
@@ -348,8 +351,8 @@ const MODEL_DIMS: Record<string, number> = {
 	"intfloat/multilingual-e5-large": 1024,
 	"BAAI/bge-m3": 1024,
 	"BAAI/bge-multilingual-gemma2": 3584,
-	"openai/text-embedding-3-small": 1536,
-	"openai/text-embedding-3-large": 3072,
+	"wireapi/text-embedding-3-small": 1536,
+	"wireapi/text-embedding-3-large": 3072,
 	"text-embedding-3-small": 1536,
 	"text-embedding-3-large": 3072,
 	"jina-embeddings-v5-omni-nano": 768,
@@ -475,7 +478,7 @@ function reportRequestFailure(baseUrl: string, status: number | undefined, messa
 
 /**
  * Server answers meaning an input is over the model's per-input limit: llama.cpp (`input (N tokens)
- * is too large to process`, `exceeds the available context size`), OpenAI (`maximum context
+ * is too large to process`, `exceeds the available context size`), WireApi (`maximum context
  * length`), TEI (`must have less than N tokens`), Ollama (`input length exceeds the context
  * length`). Resending the same request cannot succeed, whatever its status code.
  */
@@ -587,7 +590,7 @@ async function embedApiBatch(
 	const baseUrl = embeddingBaseUrl();
 	const allowRemote = activeEmbeddingOptions()?.allowRemote;
 	if (allowRemote?.(baseUrl) === false) return null;
-	const isCustom = !hostMatchesUrl(baseUrl, "openrouter");
+	const isCustom = true;
 	const apiKey = embeddingApiKey();
 	if (!isCustom && !embeddingKeyConfigured(apiKey)) {
 		return null;
@@ -735,7 +738,7 @@ export async function available(): Promise<boolean> {
 	if (isApiModel(defaultModel())) {
 		if (active?.allowRemote?.(embeddingBaseUrl()) === false) return false;
 		const baseUrl = active?.apiUrl ?? ($env.MNEMOPI_EMBEDDING_API_URL || $env.OPENROUTER_BASE_URL);
-		if (baseUrl !== undefined && baseUrl !== "" && !hostMatchesUrl(baseUrl, "openrouter")) {
+		if (baseUrl !== undefined && baseUrl !== "") {
 			return true;
 		}
 		return embeddingKeyConfigured();

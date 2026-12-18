@@ -238,7 +238,7 @@ function parseCloudOptions(rest: string, subcommand: string): CloudCliOptions {
 
 function cloudClientFor(runtime: SlashCommandRuntime, credentialId?: number): CodexSecurityCloudClient {
 	const authStorage = runtime.session.modelRegistry.authStorage;
-	const account = selectSecurityOAuthAccount(authStorage, "openai-codex", credentialId, runtime.session.sessionId);
+	const account = selectSecurityOAuthAccount(authStorage, "wireapi-codex", credentialId, runtime.session.sessionId);
 	return new CodexSecurityCloudClient({ authStorage, account });
 }
 

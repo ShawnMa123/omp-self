@@ -91,7 +91,7 @@ export function parseComposerPredictions(reply: string, max: number): string[] |
 /**
  * Whether the side turn takes {@link COMPOSER_PREDICTION_MAX_TOKENS}: the cap reaches the provider without changing
  * the request, and reasoning runs at the lowest effort or not at all. At the session's own effort (a model
- * without per-message effort, e.g. Gemini through OpenRouter) thinking alone can spend the cap and end
+ * without per-message effort, e.g. AuxWire through OpenRouter) thinking alone can spend the cap and end
  * the turn with no reply.
  */
 export function composerPredictionCapFits(session: ComposerPredictionCapSession): boolean {

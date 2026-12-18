@@ -92,7 +92,7 @@ function checkModelThresholdKey(key: string): string | undefined {
 
 /**
  * Validate `compaction.modelThresholds`: keys are an exact `provider/model-id`
- * or a `*`-terminated prefix of one (`deepseek/*`, `openrouter/anthropic/*`).
+ * or a `*`-terminated prefix of one (`deepseek/*`, `openrouter/msgwire/*`).
  */
 export function validateModelCompactionThresholds(value: unknown): Record<string, CompactionThresholdPair> {
 	return validateThresholdMap("compaction.modelThresholds", "model selector", value, {

@@ -23,7 +23,7 @@ import { Database } from "bun:sqlite";
  * Usage:
  *   bun scripts/bench-title-fork.ts --limit 10
  *   bun scripts/bench-title-fork.ts --limit 100 --concurrency 6
- *   bun scripts/bench-title-fork.ts --model anthropic/claude-opus-5-5 --thinking high --fork-thinking off
+ *   bun scripts/bench-title-fork.ts --model msgwire/altcli-opus-5-5 --thinking high --fork-thinking off
  *   bun scripts/bench-title-fork.ts --count 500 --resample
  *   bun scripts/bench-title-fork.ts --prompt scripts/bench-title-card.md --no-baseline
  *   bun scripts/bench-title-fork.ts --tiny --prompt scripts/bench-title-card-nf.md
@@ -131,7 +131,7 @@ interface MainSnapshot {
 	thinkingBlocks: number;
 	thinkingChars: number;
 	redactedThinkingBlocks: number;
-	/** Usage reported so far (prefix input/cache buckets on Anthropic). */
+	/** Usage reported so far (prefix input/cache buckets on MsgWire). */
 	usage: Usage;
 }
 

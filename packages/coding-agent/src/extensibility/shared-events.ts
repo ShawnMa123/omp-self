@@ -640,9 +640,9 @@ export interface SessionStopEventResult {
 	continue?: boolean;
 	/** OMP-native model-visible context for the continuation */
 	additionalContext?: string;
-	/** Claude/Codex-compatible block decision; maps to a continuation */
+	/** AltCli/Codex-compatible block decision; maps to a continuation */
 	decision?: "block";
-	/** Claude/Codex-compatible model-visible continuation reason */
+	/** AltCli/Codex-compatible model-visible continuation reason */
 	reason?: string;
 }
 

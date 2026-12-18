@@ -2,7 +2,7 @@
  * Core types for the capability-based config discovery system.
  *
  * This architecture inverts control: instead of callers knowing about paths like
- * `.claude`, `.codex`, they simply ask for `load("mcps")` and get back
+ * `.altcli`, `.codex`, they simply ask for `load("mcps")` and get back
  * a unified array of MCP servers.
  */
 
@@ -64,20 +64,20 @@ export interface LoadResult<T> {
  * A provider that can load items for a capability.
  */
 export interface Provider<T> {
-	/** Unique provider ID (e.g., "claude", "omp", "mcp-json", "agents-md") */
+	/** Unique provider ID (e.g., "altcli", "omp", "mcp-json", "agents-md") */
 	id: string;
 
-	/** Human-readable name for UI display (e.g., "Claude Code", "OpenAI Codex") */
+	/** Human-readable name for UI display (e.g., "AltCli Code", "WireApi Codex") */
 	displayName: string;
 
-	/** Short description for settings UI (e.g., "Load config from .claude/") */
+	/** Short description for settings UI (e.g., "Load config from .altcli/") */
 	description: string;
 
 	/**
 	 * Priority (higher = checked first, wins on conflicts).
 	 * Suggested ranges:
 	 *   100+ : Primary providers (omp, pi)
-	 *   50-99: Tool-specific providers (claude, codex)
+	 *   50-99: Tool-specific providers (altcli, codex)
 	 *   1-49 : Shared standards (mcp-json, agents-md)
 	 */
 	priority: number;
@@ -150,13 +150,13 @@ export interface SourceMeta {
 	level: "user" | "project" | "native";
 	/**
 	 * Registry or CLI source that supplied a plugin root, when the provider
-	 * tracks it (currently `claude-plugins`: `"omp"` for omp's own registry,
+	 * tracks it (currently `altcli-plugins`: `"omp"` for omp's own registry,
 	 * `"plugin-dir"` for `--plugin-dir`).
 	 */
 	origin?: string;
 	/**
 	 * Plugin or package name supplying this item, for registry-backed providers
-	 * (`claude-plugins` and `agent-plugins` use the plugin name, `omp-plugins`
+	 * (`altcli-plugins` and `agent-plugins` use the plugin name, `omp-plugins`
 	 * the extension package directory name, `skillshare` the package name).
 	 * Preferred by `skillNamespace` in `extensibility/skills.ts` over parsing
 	 * the item's path, since installed plugin caches
@@ -166,8 +166,8 @@ export interface SourceMeta {
 	pluginName?: string;
 	/**
 	 * Filesystem-resolved plugin root supplying this item. Body read paths
-	 * substitute `${CLAUDE_PLUGIN_ROOT}` / `${OMP_PLUGIN_ROOT}` in Markdown
-	 * bodies with it, matching Claude Code's in-body resolution (#20165).
+	 * substitute `${ALTCLI_PLUGIN_ROOT}` / `${OMP_PLUGIN_ROOT}` in Markdown
+	 * bodies with it, matching AltCli Code's in-body resolution (#20165).
 	 */
 	pluginRoot?: string;
 }

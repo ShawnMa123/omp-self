@@ -23,7 +23,7 @@ const manageSkillSchema = type({
 	(p, ctx) =>
 		p.action === "delete" ||
 		(p.description !== undefined && p.body !== undefined) ||
-		// A narrow, not a discriminated union: strict mode and Anthropic tool schemas need a single root object.
+		// A narrow, not a discriminated union: strict mode and MsgWire tool schemas need a single root object.
 		ctx.mustBe('used with both "description" and "body" for "create" and "update"'),
 );
 

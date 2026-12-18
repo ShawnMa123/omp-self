@@ -43,7 +43,7 @@ export async function reloadTuiPluginState(ctx: InteractiveModeContext): Promise
 	}
 }
 
-const QUICK_START = "/marketplace add anthropics/claude-plugins-official";
+const QUICK_START = "/marketplace add msgwires/altcli-plugins-official";
 
 function marketplaceHelp(tui: boolean): string {
 	return [

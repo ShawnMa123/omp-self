@@ -1,5 +1,5 @@
 /**
- * Pool-wide planner for spending saved OpenAI Codex rate-limit resets, plus
+ * Pool-wide planner for spending saved WireApi Codex rate-limit resets, plus
  * the process-wide coordinator that serializes attempts.
  *
  * A saved reset is a scarce, ~monthly credit — but it is also perishable:
@@ -28,9 +28,9 @@
  *   the turn and no sibling credential could take over, so the pool is dry.
  *   Candidates are accounts with at least one genuinely exhausted normalized
  *   chat window — 5h or weekly. A banked reset clears the account's
- *   chat rate limits generally, not just the weekly window: OpenAI's own
+ *   chat rate limits generally, not just the weekly window: WireApi's own
  *   client consumes one for a 5h-only block while the weekly window still has
- *   ~80% headroom (openai/codex#28525). The natural unblock is the LATEST
+ *   ~80% headroom (wireapi/codex#28525). The natural unblock is the LATEST
  *   reset among the exhausted windows (the account stays blocked until every
  *   one rolls over) and must be far enough away to justify the spend, with
  *   credits above the reserve, on an account the session may use (its account
@@ -45,7 +45,7 @@
  * open — so expiring credits are caught even when nothing is blocked.
  *
  * THE DECISION-2 TRAP (status MUST NOT be used to find the blocker):
- * `openai-codex.ts` applies the top-level `rate_limit.limit_reached` flag to
+ * `wireapi-codex.ts` applies the top-level `rate_limit.limit_reached` flag to
  * BOTH the primary (5h) and secondary (weekly) `buildUsageLimit` calls, so when
  * an account is blocked, *both* limit entries carry `status: "exhausted"`
  * regardless of which window is actually at 100%. Only `amount.usedFraction`
@@ -113,7 +113,7 @@ export function resetWindowMode(modes: ResetWindowModes, window: ResetWindow | u
 	return MODE_RANK[fiveHour] < MODE_RANK[weekly] ? fiveHour : weekly;
 }
 
-/** Planner settings from a provider's `codexResets.*` or `claudeResets.*` group. */
+/** Planner settings from a provider's `codexResets.*` or `altcliResets.*` group. */
 export function resetPlanSettings(
 	modes: ResetWindowModes,
 	cfg: { minBlockedMinutes: number; keepCredits: number; salvageHorizonHours: number; expirySalvage?: boolean },
@@ -299,8 +299,8 @@ function snapshotChatWindow(limit: UsageLimit, fallback: CodexChatWindow): Codex
 
 /** The 5h and weekly chat windows, selected by their stable limit ids. */
 function codexChatWindows(report: UsageReport): CodexChatWindowSnapshot[] {
-	const primary = report.limits.find(l => l.id === "openai-codex:primary");
-	const weekly = report.limits.find(l => l.id === "openai-codex:secondary");
+	const primary = report.limits.find(l => l.id === "wireapi-codex:primary");
+	const weekly = report.limits.find(l => l.id === "wireapi-codex:secondary");
 	const windows: CodexChatWindowSnapshot[] = [];
 	if (primary) windows.push(snapshotChatWindow(primary, "5h"));
 	if (weekly) windows.push(snapshotChatWindow(weekly, "weekly"));
@@ -353,7 +353,7 @@ export function planCodexResetRedemptions(input: CodexResetPlanInput): CodexRese
 	// when the turn is actually on Codex, and it is unknown whether a credit
 	// resets the separate Spark meter.
 	let blockedRuleActive = input.trigger === "blocked";
-	if (blockedRuleActive && input.provider !== "openai-codex") {
+	if (blockedRuleActive && input.provider !== "wireapi-codex") {
 		blockedRuleActive = false;
 		skipped.push({ accountKey: "*", rule: "blocked-account", reason: "wrong-provider" });
 	}
@@ -364,7 +364,7 @@ export function planCodexResetRedemptions(input: CodexResetPlanInput): CodexRese
 
 	const snapshots: AccountSnapshot[] = [];
 	for (const report of input.reports ?? []) {
-		if (report.provider !== "openai-codex") continue;
+		if (report.provider !== "wireapi-codex") continue;
 		const accountIdValue = report.metadata?.accountId;
 		const emailValue = report.metadata?.email;
 		const orgIdValue = report.metadata?.orgId;
@@ -378,7 +378,7 @@ export function planCodexResetRedemptions(input: CodexResetPlanInput): CodexRese
 			skipped.push({ accountKey: "*", rule: "account", reason: "credits-unknown" });
 			continue;
 		}
-		const accountKey = `openai-codex|${orgId?.trim().toLowerCase() ?? "-"}|${credentialId}`;
+		const accountKey = `wireapi-codex|${orgId?.trim().toLowerCase() ?? "-"}|${credentialId}`;
 		const isActive =
 			report.metadata?.resetCreditActive === true || reportMatchesActiveAccount(report, input.identity);
 		if (nowMs - report.fetchedAt > REPORT_FRESHNESS_MS) {
@@ -402,7 +402,7 @@ export function planCodexResetRedemptions(input: CodexResetPlanInput): CodexRese
 		snapshots.push({
 			accountKey,
 			target: {
-				provider: "openai-codex",
+				provider: "wireapi-codex",
 				credentialId,
 				accountId,
 				email,
@@ -457,7 +457,7 @@ export function planCodexResetRedemptions(input: CodexResetPlanInput): CodexRese
 			// Identify the exact exhausted window(s) via usedFraction — never
 			// `status` (see the Decision-2 trap in the module docs). Either
 			// window qualifies: a banked reset also clears a 5h-only block
-			// (openai/codex#28525).
+			// (wireapi/codex#28525).
 			const exhausted: CodexChatWindowSnapshot[] = [];
 			for (const window of snapshot.windows) {
 				if (window.usedFraction !== undefined && window.usedFraction >= WINDOW_EXHAUSTED_MIN_FRACTION) {
@@ -693,7 +693,7 @@ export function overlayLiveResetCredits(
 	options?: { synthesizeActive?: boolean; nowMs?: number },
 ): UsageReport[] | null {
 	const merged = (reports ?? []).map(report => {
-		if (report.provider !== "openai-codex") return report;
+		if (report.provider !== "wireapi-codex") return report;
 		// Several matching rows means the report can't be pinned to one
 		// credential; attributing it to any of them would spend the wrong reset.
 		const matches = statuses.filter(status => matchesUsageAccount(report, status));
@@ -718,19 +718,19 @@ export function overlayLiveResetCredits(
 	if (options?.synthesizeActive) {
 		const nowMs = options.nowMs ?? Date.now();
 		const active = statuses.find(
-			status => status.provider === "openai-codex" && status.active && !status.error && status.availableCount > 0,
+			status => status.provider === "wireapi-codex" && status.active && !status.error && status.availableCount > 0,
 		);
 		const hasFreshActive =
 			active !== undefined &&
 			merged.some(
 				report =>
-					report.provider === "openai-codex" &&
+					report.provider === "wireapi-codex" &&
 					report.metadata?.resetCreditCredentialId === active.credentialId &&
 					nowMs - report.fetchedAt <= REPORT_FRESHNESS_MS,
 			);
 		if (active && !hasFreshActive) {
 			merged.push({
-				provider: "openai-codex",
+				provider: "wireapi-codex",
 				fetchedAt: nowMs,
 				limits: [],
 				metadata: {
@@ -785,7 +785,7 @@ export interface ResetRecoveryResult {
 
 /**
  * Process-wide (NOT per-session) coordinator state. Parallel sessions share
- * provider accounts and must not race a double-spend; Claude reuses the same
+ * provider accounts and must not race a double-spend; AltCli reuses the same
  * attempt/defer/in-flight machinery rather than maintaining a second pipeline.
  *
  * - `attemptedKeys`: one attempt per episode key — recorded before calling the

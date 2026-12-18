@@ -1,6 +1,6 @@
 /**
  * Detects tool-parameter schemas that pass structural JSON-Schema validation
- * (so {@link isValidJsonSchema} accepts them) yet make OpenAI-style providers
+ * (so {@link isValidJsonSchema} accepts them) yet make WireApi-style providers
  * reject the whole request with HTTP 400 — namely an `enum`/`const` whose
  * value(s) cannot satisfy the node's declared `type`. MCP servers emit these
  * when a nullable/array branch is built incorrectly (e.g. a non-null `enum`
@@ -11,7 +11,7 @@
  * xAI additionally rejects a leftover *root* `anyOf`/`oneOf` whose branches
  * are not objects ("tool parameter root must be an object type"). That class
  * is opt-in via {@link FindStrictToolSchemaViolationOptions.rejectRootObjectUnion}
- * so OpenAI/Azure/Codex keep valid object-root unions.
+ * so WireApi/Azure/Codex keep valid object-root unions.
  */
 
 export interface FindStrictToolSchemaViolationOptions {
@@ -76,7 +76,7 @@ const CHILD_SCHEMA_KEYS = [
 const CHILD_ARRAY_KEYS = ["anyOf", "oneOf", "allOf", "prefixItems"] as const;
 
 /**
- * Walk a tool parameter schema for OpenAI-strict `enum`/`const`-vs-`type`
+ * Walk a tool parameter schema for WireApi-strict `enum`/`const`-vs-`type`
  * contradictions. Returns a JSON-pointer-ish path to the first offending node,
  * or `null` when the schema is safe to emit.
  */

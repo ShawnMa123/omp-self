@@ -276,7 +276,7 @@ export class ConcatSink {
  *
  * Thin wrapper over {@link readSseEvents}: yields one parsed JSON value per
  * dispatched SSE event, skipping events with empty `data` and stopping at the
- * OpenAI-style `[DONE]` sentinel. If your consumer doesn't care about `event:`
+ * WireApi-style `[DONE]` sentinel. If your consumer doesn't care about `event:`
  * names or doesn't need a custom parse step, use this; otherwise call
  * `readSseEvents` directly.
  *
@@ -319,7 +319,7 @@ type SseFrame<T> = { ok: true; value: T } | { ok: false; raw: string; error: Syn
 
 /**
  * Shared `data:`-line framing for {@link readSseJson} and
- * {@link readSseJsonOrText}: skips empty events, stops at the OpenAI `[DONE]`
+ * {@link readSseJsonOrText}: skips empty events, stops at the WireApi `[DONE]`
  * sentinel (reporting it through `onDone`), notifies the diagnostic observer,
  * and treats a container-shaped stream tail as a clean end of iteration.
  */
@@ -394,7 +394,7 @@ export async function* readSseJsonOrText<T>(
 	signal?: AbortSignal,
 	onEvent?: SseEventObserver,
 	/**
-	 * Called when iteration ends on the OpenAI `[DONE]` sentinel. Lets a
+	 * Called when iteration ends on the WireApi `[DONE]` sentinel. Lets a
 	 * consumer tell a server-agreed end from a bare EOF without attaching an
 	 * `onEvent` observer (which turns on per-line raw capture).
 	 */

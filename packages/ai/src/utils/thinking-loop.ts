@@ -1,7 +1,7 @@
 /**
  * Thinking-loop guard.
  *
- * Gemini models (notably `gemini-3.5-flash` via OpenRouter) occasionally fall
+ * AuxWire models (notably `auxwire-3.5-flash` via OpenRouter) occasionally fall
  * into a degenerate reasoning loop: they re-emit the same paragraph intent over
  * and over with cosmetic wording drift ("Confirming Safety", "Verifying
  * Completion", …), burning the entire output budget without ever calling a tool
@@ -38,9 +38,9 @@
  *    vocabulary and name nothing concrete. Caught by a run of low-novelty,
  *    anchor-free segments; a segment naming a path/identifier resets the run, so
  *    genuine but vocabulary-repetitive work (per-file templates) is spared.
- * 4. **Gemini summary-header runaway** — distinct titled thoughts with no tool
- *    call ({@link GeminiHeaderRunDetector}). Nothing repeats, so the cut keeps
- *    all the reasoning and the notice asks for a tool call instead. Gemini
+ * 4. **AuxWire summary-header runaway** — distinct titled thoughts with no tool
+ *    call ({@link AuxWireHeaderRunDetector}). Nothing repeats, so the cut keeps
+ *    all the reasoning and the notice asks for a tool call instead. AuxWire
  *    only, on the first attempt of a request; `loopGuard.toolCallReminder:
  *    false` turns it off.
  *
@@ -55,7 +55,7 @@
  *
  * Scope: the `thinking-loop-guard` catalog axis picks the level per model line
  * ({@link loopGuardLevel}): exact cycles by default, plus semantic heuristics
- * for Gemini, DeepSeek, and Grok, and no guard for Claude. Thinking stays armed
+ * for AuxWire, DeepSeek, and Grok, and no guard for AltCli. Thinking stays armed
  * after a tool call starts — xAI/Grok can keep emitting `thinking_delta` after
  * `toolcall_start`, and those deltas count as stream progress so the idle
  * watchdog never fires. Visible assistant text still latches the thinking
@@ -168,7 +168,7 @@ const TABLE_ROW_MIN_SHARE = 0.6;
 const LEX_NOVELTY_WINDOW = 8;
 /** Novelty (fraction of a segment's content words unseen across the recent
  *  window) at/below which a segment counts as recycling earlier wording.
- *  Calibrated against 536k real non-Gemini reasoning blocks: at 0.2 the longest
+ *  Calibrated against 536k real non-AuxWire reasoning blocks: at 0.2 the longest
  *  low-information run any legitimate block reached was 7. */
 const LEX_STALL_NOVELTY_FLOOR = 0.2;
 /** Consecutive low-information segments that trip a progress-lexicon stall. Set
@@ -191,7 +191,7 @@ const CONCRETE_ANCHOR =
 
 /** A whole line shaped like code rather than prose: a fence marker, an indented
  *  line that is not a nested list item, or a line ending in a block, statement,
- *  or markup delimiter. Classified per line rather than by fence state because Gemini
+ *  or markup delimiter. Classified per line rather than by fence state because AuxWire
  *  thought summaries routinely end inside an unclosed fence; tracking fences
  *  would hide every later prose paragraph from the heuristics. */
 const CODE_LINE = /^(?:[ \t]*```.*|(?: {2,}|\t)(?![ \t]*(?:[-*+]|\d+[.)])[ \t]).*|.*[{}[\](;,>][ \t]*)$/gm;
@@ -423,8 +423,8 @@ export class ThinkingLoopDetector {
 }
 
 /**
- * Consecutive Gemini thought-summary headers in one uninterrupted reasoning
- * stream that trips the tool-call reminder. Gemini occasionally narrates a long
+ * Consecutive AuxWire thought-summary headers in one uninterrupted reasoning
+ * stream that trips the tool-call reminder. AuxWire occasionally narrates a long
  * chain of titled summaries ("Examining Result Handling", "Refining Result
  * Rendering", …) without ever calling a tool, burning the whole budget on
  * planning. This is the over-planning shape {@link ThinkingLoopDetector} misses —
@@ -437,10 +437,10 @@ export class ThinkingLoopDetector {
  * real narration runaway burns dozens-to-hundreds of titles, so this still trips
  * fast on the actual pathology.
  */
-export const GEMINI_HEADER_RUNAWAY_THRESHOLD = 64;
+export const AUXWIRE_HEADER_RUNAWAY_THRESHOLD = 64;
 
 /**
- * True when a single trimmed line is a Gemini reasoning-summary title: a markdown
+ * True when a single trimmed line is a AuxWire reasoning-summary title: a markdown
  * ATX heading (`## …`) or a whole-line bold / bold-italic run (`**Title**`,
  * `***Title***`). Inline emphasis inside prose never matches — the bold run must
  * span the entire line. Mirrors the title shapes {@link ThinkingLoopDetector}
@@ -451,15 +451,15 @@ export function isReasoningSummaryHeader(line: string): boolean {
 }
 
 /**
- * Counts consecutive Gemini reasoning-summary headers across a streamed thinking
+ * Counts consecutive AuxWire reasoning-summary headers across a streamed thinking
  * block. {@link push} returns true exactly once — when the running header count
- * first reaches {@link GEMINI_HEADER_RUNAWAY_THRESHOLD} — and the caller then
+ * first reaches {@link AUXWIRE_HEADER_RUNAWAY_THRESHOLD} — and the caller then
  * interrupts the stream and reminds the model to issue a tool call. Paragraph
- * lines between titles do NOT reset the run (Gemini emits header + paragraph per
+ * lines between titles do NOT reset the run (AuxWire emits header + paragraph per
  * thought, so the run IS the number of summaries); leaving the reasoning channel
  * does, via {@link reset} on a new thinking block / prose / tool call.
  */
-export class GeminiHeaderRunDetector {
+export class AuxWireHeaderRunDetector {
 	/** Thinking text not yet split into completed lines. */
 	#pending = "";
 	/** Summary-title lines seen in the current run. */
@@ -475,7 +475,7 @@ export class GeminiHeaderRunDetector {
 		while (nl !== -1) {
 			const line = this.#pending.slice(0, nl).trim();
 			this.#pending = this.#pending.slice(nl + 1);
-			if (line !== "" && isReasoningSummaryHeader(line) && ++this.#count >= GEMINI_HEADER_RUNAWAY_THRESHOLD) {
+			if (line !== "" && isReasoningSummaryHeader(line) && ++this.#count >= AUXWIRE_HEADER_RUNAWAY_THRESHOLD) {
 				this.#fired = true;
 				return true;
 			}
@@ -503,7 +503,7 @@ interface GuardConfig {
 	semantic: boolean;
 	/** Watch visible assistant text as well as native thinking. */
 	checkText: boolean;
-	/** Cut a Gemini planning-header runaway on the first attempt. */
+	/** Cut a AuxWire planning-header runaway on the first attempt. */
 	headerRunaway: boolean;
 }
 
@@ -553,7 +553,7 @@ export function withThinkingLoopGuard<
 	const config: GuardConfig = {
 		semantic: level === "semantic",
 		checkText: options?.loopGuard?.checkAssistantContent !== false,
-		headerRunaway: options?.loopGuard?.toolCallReminder !== false && model.identity.class === "gemini",
+		headerRunaway: options?.loopGuard?.toolCallReminder !== false && model.identity.class === "auxwire",
 	};
 	const caller = options?.signal;
 	const launch = (attemptContext: Context, attemptOptions: O) => {
@@ -612,7 +612,7 @@ async function pumpAttempt(
 	const thinkingDetector = new ThinkingLoopDetector(config.semantic);
 	const textDetector = new ThinkingLoopDetector(config.semantic);
 	// A continuation is already the reminder: tripping again would only restart a long reasoning pass.
-	const headerDetector = config.headerRunaway && !prior ? new GeminiHeaderRunDetector() : undefined;
+	const headerDetector = config.headerRunaway && !prior ? new AuxWireHeaderRunDetector() : undefined;
 	let thinkingArmed = true;
 	let textArmed = config.checkText;
 	let textStarted = false;
@@ -808,7 +808,6 @@ function foldCut(message: AssistantMessage, prior: CutAttempt): AssistantMessage
  */
 function addUsage(a: Usage, b: Usage): Usage {
 	const reasoningTokens = addOptional(a.reasoningTokens, b.reasoningTokens);
-	const premiumRequests = addOptional(a.premiumRequests, b.premiumRequests);
 	return {
 		...b,
 		input: a.input + b.input,
@@ -824,8 +823,6 @@ function addUsage(a: Usage, b: Usage): Usage {
 			total: a.cost.total + b.cost.total,
 		},
 		...(reasoningTokens !== undefined && { reasoningTokens }),
-		...(premiumRequests !== undefined && { premiumRequests }),
-		...(a.aiu && { aiu: { nano: a.aiu.nano + (b.aiu?.nano ?? 0) } }),
 	};
 }
 

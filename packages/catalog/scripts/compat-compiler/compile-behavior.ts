@@ -1,7 +1,7 @@
 /**
  * Compiles `rules/runtime/behavior.kdl` into {@link CompiledBehavior}.
  *
- * Ports the o2 runtime-behavior grammar (openai-responses-heuristic,
+ * Ports the o2 runtime-behavior grammar (wireapi-responses-heuristic,
  * model-operations, cursor-effort, cursor-model-parameter, quota-tiers,
  * hosted-default) and adds the pi-only nodes: api-routes, model-limits,
  * exclude-discovery-modes, exclude-models, plan-requirement, pricing-peer,
@@ -123,7 +123,7 @@ function parseResponsesHeuristic(node: KdlNodeView): CompiledResponsesHeuristic 
 				excludeSubstring = values;
 				break;
 			default:
-				unexpected(child, "openai-responses-heuristic");
+				unexpected(child, "wireapi-responses-heuristic");
 		}
 	}
 	if (!include || !excludePrefix || !excludeSubstring) malformed(node);
@@ -353,9 +353,9 @@ export function compileBehavior(source: { file: string; text: string } | undefin
 				}
 				break;
 			}
-			case "openai-responses-heuristic":
-				if (behavior.openaiResponsesHeuristic) malformed(node);
-				behavior.openaiResponsesHeuristic = parseResponsesHeuristic(node);
+			case "wireapi-responses-heuristic":
+				if (behavior.wireapiResponsesHeuristic) malformed(node);
+				behavior.wireapiResponsesHeuristic = parseResponsesHeuristic(node);
 				break;
 			case "model-operations":
 				behavior.modelOperations.push(parseModelOperations(node));

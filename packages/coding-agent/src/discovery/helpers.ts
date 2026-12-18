@@ -43,7 +43,7 @@ import { buildPluginDirRoot } from "./plugin-dir-roots";
  */
 export const SOURCE_PATHS = {
 	native: { projectDir: CONFIG_DIR_NAME },
-	claude: { projectDir: ".claude" },
+	altcli: { projectDir: ".altcli" },
 	codex: { projectDir: ".codex" },
 	opencode: { projectDir: ".opencode" },
 } as const;
@@ -410,11 +410,11 @@ export interface ScanSkillsFromDirOptions {
 	requireDescription?: boolean;
 	/**
 	 * When true, treat a `SKILL.md` sitting directly under `dir` as a single skill in addition to
-	 * scanning `<dir>/<name>/SKILL.md` children. Matches the Claude plugin manifest convention
+	 * scanning `<dir>/<name>/SKILL.md` children. Matches the AltCli plugin manifest convention
 	 * that lets a skill path point at a directory containing `SKILL.md` directly (e.g.
 	 * `"skills": ["./"]`), where the frontmatter `name` determines the invocation name and the
 	 * directory basename is the fallback. Default `false` preserves the strict child-scan
-	 * semantic every non-Claude provider relies on.
+	 * semantic every non-AltCli provider relies on.
 	 */
 	includeSelf?: boolean;
 	/**
@@ -426,7 +426,7 @@ export interface ScanSkillsFromDirOptions {
 	 * Plugin name supplying these skills, forwarded to {@link SourceMeta.pluginName}
 	 * so `skillNamespace` in `extensibility/skills.ts` can namespace by plugin
 	 * identity instead of parsing a path segment that may only hold a version
-	 * (Claude Code's own plugin cache layout).
+	 * (AltCli Code's own plugin cache layout).
 	 */
 	pluginName?: string;
 }
@@ -706,7 +706,7 @@ export function calculateDepth(cwd: string, targetDir: string, separator: string
 	return cwd.split(separator).length - targetDir.split(separator).length;
 }
 // =============================================================================
-// Standalone context-file walker (AGENTS.md, CLAUDE.md, …)
+// Standalone context-file walker (AGENTS.md, ALTCLI.md, …)
 // =============================================================================
 
 /**
@@ -735,7 +735,7 @@ function isWithin(parent: string, child: string): boolean {
 }
 
 /**
- * Load standalone context files (e.g. AGENTS.md, CLAUDE.md) by walking up from
+ * Load standalone context files (e.g. AGENTS.md, ALTCLI.md) by walking up from
  * cwd. Shared across providers whose files live in project root rather than
  * config directories (which their own providers handle).
  *
@@ -781,7 +781,7 @@ export async function loadStandaloneContextFiles(
 
 			// Empty files contribute nothing and must not claim the depth scope:
 			// at a priority tie, an empty first-registered file would shadow a
-			// non-empty sibling (e.g. an empty AGENTS.md shadowing CLAUDE.md).
+			// non-empty sibling (e.g. an empty AGENTS.md shadowing ALTCLI.md).
 			if (content !== null && content !== "") {
 				items.push({
 					path: candidate,
@@ -975,9 +975,9 @@ export function getExtensionNameFromPath(extensionPath: string): string {
 // =============================================================================
 
 /**
- * Entry for an installed plugin (Claude Code `installed_plugins.json` format).
+ * Entry for an installed plugin (AltCli Code `installed_plugins.json` format).
  */
-export interface ClaudePluginEntry {
+export interface AltCliPluginEntry {
 	scope?: "user" | "project";
 	installPath: string;
 	version: string;
@@ -988,18 +988,18 @@ export interface ClaudePluginEntry {
 }
 
 /**
- * Plugin registry format (Claude Code `installed_plugins.json` shape, used by OMP's registries).
+ * Plugin registry format (AltCli Code `installed_plugins.json` shape, used by OMP's registries).
  */
-export interface ClaudePluginsRegistry {
+export interface AltCliPluginsRegistry {
 	version: number;
-	plugins: Record<string, ClaudePluginEntry[]>;
+	plugins: Record<string, AltCliPluginEntry[]>;
 }
 
 /**
  * Resolved plugin root for loading.
  */
-export interface ClaudePluginRoot {
-	/** Plugin ID (e.g., "simpleclaude-core@simpleclaude") */
+export interface AltCliPluginRoot {
+	/** Plugin ID (e.g., "simplealtcli-core@simplealtcli") */
 	id: string;
 	/** Marketplace name */
 	marketplace: string;
@@ -1018,8 +1018,8 @@ export interface ClaudePluginRoot {
 /**
  * Parse `installed_plugins.json` registry content.
  */
-export function parseClaudePluginsRegistry(content: string): ClaudePluginsRegistry | null {
-	const data = tryParseJson<ClaudePluginsRegistry>(content);
+export function parseAltCliPluginsRegistry(content: string): AltCliPluginsRegistry | null {
+	const data = tryParseJson<AltCliPluginsRegistry>(content);
 	if (!data || typeof data !== "object") return null;
 	if (
 		typeof data.version !== "number" ||
@@ -1197,9 +1197,9 @@ export async function resolveOrDefaultProjectRegistryPath(cwd: string): Promise<
 	return projectRegistryIn(await projectConfigDir(cwd));
 }
 
-type PluginRootsResult = { roots: ClaudePluginRoot[]; warnings: string[] };
+type PluginRootsResult = { roots: AltCliPluginRoot[]; warnings: string[] };
 
-/** A cached {@link listClaudePluginRoots} result and the registry files it was read from. */
+/** A cached {@link listAltCliPluginRoots} result and the registry files it was read from. */
 interface PluginRootsCacheEntry {
 	files: readonly string[];
 	/** Each file's {@link registrySignature}, taken just before the files were read. */
@@ -1222,7 +1222,7 @@ export function registerPluginCacheInvalidator(invalidator: () => void): void {
 	pluginCacheInvalidators.add(invalidator);
 }
 
-/** The registry files {@link listClaudePluginRoots} reads for `home` and `cwd`. */
+/** The registry files {@link listAltCliPluginRoots} reads for `home` and `cwd`. */
 async function resolvePluginRegistryFiles(home: string, cwd: string | undefined) {
 	const ompRegistryPath = path.join(getPluginsDir(home), "installed_plugins.json");
 	const projectPath = cwd ? await resolveActiveProjectRegistryPath(cwd) : null;
@@ -1255,7 +1255,7 @@ async function isStaleRootsEntry(entry: PluginRootsCacheEntry): Promise<boolean>
 	return recorded.some((signature, index) => signature !== current[index]);
 }
 
-async function recordRegisteredPluginRoots(roots: readonly ClaudePluginRoot[]): Promise<void> {
+async function recordRegisteredPluginRoots(roots: readonly AltCliPluginRoot[]): Promise<void> {
 	await Promise.all(
 		roots.map(async root => {
 			registeredPluginRootIds.set(root.path, root.id);
@@ -1306,14 +1306,14 @@ export async function isSupersededPluginPath(filePath: string, home: string, cwd
  *
  * Results are cached per OMP registry and project registry.
  */
-export function listClaudePluginRoots(
+export function listAltCliPluginRoots(
 	home: string,
 	cwd?: string,
-): Promise<{ roots: ClaudePluginRoot[]; warnings: string[] }> {
+): Promise<{ roots: AltCliPluginRoot[]; warnings: string[] }> {
 	return readPluginRoots(home, cwd, false);
 }
 
-/** {@link listClaudePluginRoots}; with `revalidate`, a cached result whose registry files changed is read again. */
+/** {@link listAltCliPluginRoots}; with `revalidate`, a cached result whose registry files changed is read again. */
 async function readPluginRoots(home: string, cwd: string | undefined, revalidate: boolean): Promise<PluginRootsResult> {
 	const { ompRegistryPath, resolvedProjectPath, files } = await resolvePluginRegistryFiles(home, cwd);
 	const cacheKey = `${ompRegistryPath}:${resolvedProjectPath ?? ""}`;
@@ -1332,7 +1332,7 @@ async function readPluginRoots(home: string, cwd: string | undefined, revalidate
 	// Cache the in-flight promise so concurrent callers share one computation.
 	const result = (async () => {
 		await signatures;
-		const loaded = await loadClaudePluginRoots(ompRegistryPath, resolvedProjectPath);
+		const loaded = await loadAltCliPluginRoots(ompRegistryPath, resolvedProjectPath);
 		await recordRegisteredPluginRoots(loaded.roots);
 		return loaded;
 	})();
@@ -1352,8 +1352,8 @@ async function readPluginRoots(home: string, cwd: string | undefined, revalidate
  * `dedupeInstallPaths` skips an installPath already listed under the same ID.
  */
 function pushRegistryRoots(
-	registry: ClaudePluginsRegistry,
-	into: ClaudePluginRoot[],
+	registry: AltCliPluginsRegistry,
+	into: AltCliPluginRoot[],
 	warnings: string[],
 	options: { scope?: "project"; dedupeInstallPaths: boolean },
 ): void {
@@ -1386,13 +1386,13 @@ function pushRegistryRoots(
 	}
 }
 
-async function loadClaudePluginRoots(
+async function loadAltCliPluginRoots(
 	ompRegistryPath: string,
 	resolvedProjectPath: string | null,
 ): Promise<PluginRootsResult> {
-	const roots: ClaudePluginRoot[] = [];
+	const roots: AltCliPluginRoot[] = [];
 	const warnings: string[] = [];
-	const projectRoots: ClaudePluginRoot[] = [];
+	const projectRoots: AltCliPluginRoot[] = [];
 
 	// ── OMP installed plugins registry ───────────────────────────────────────
 	// In production `home` is `os.homedir()`, so `getPluginsDir(home)` resolves to the
@@ -1401,7 +1401,7 @@ async function loadClaudePluginRoots(
 	// Computed before the cache lookup because isolated SDK homes select distinct OMP registries.
 	const ompContent = await readFile(ompRegistryPath);
 	if (ompContent) {
-		const ompRegistry = parseClaudePluginsRegistry(ompContent);
+		const ompRegistry = parseAltCliPluginsRegistry(ompContent);
 		if (ompRegistry) {
 			pushRegistryRoots(ompRegistry, roots, warnings, { dedupeInstallPaths: true });
 		} else {
@@ -1415,7 +1415,7 @@ async function loadClaudePluginRoots(
 	if (resolvedProjectPath) {
 		const projectContent = await readFile(resolvedProjectPath);
 		if (projectContent) {
-			const projectRegistry = parseClaudePluginsRegistry(projectContent);
+			const projectRegistry = parseAltCliPluginsRegistry(projectContent);
 			if (projectRegistry) {
 				pushRegistryRoots(projectRegistry, projectRoots, warnings, {
 					scope: "project",
@@ -1451,7 +1451,7 @@ async function loadClaudePluginRoots(
 /**
  * Clear the plugin roots cache (useful for testing or when plugins change).
  */
-export function clearClaudePluginRootsCache(): void {
+export function clearAltCliPluginRootsCache(): void {
 	pluginRootsCache.clear();
 	for (const invalidate of pluginCacheInvalidators) invalidate();
 	preloadedPluginRoots = [...injectedPluginDirRoots];
@@ -1469,15 +1469,15 @@ export function clearClaudePluginRootsCache(): void {
 export function clearPluginRootsAndCaches(extraPaths?: readonly string[]): void {
 	invalidateFsCache(path.join(getPluginsDir(), "installed_plugins.json"));
 	for (const p of extraPaths ?? []) invalidateFsCache(p);
-	clearClaudePluginRootsCache();
+	clearAltCliPluginRootsCache();
 }
 
 // ── Preloaded plugin roots (for sync consumers like LSP config) ─────────────
 // Populated at startup by preloadPluginRoots(). Read synchronously by
 // getPreloadedPluginRoots(). Safe degradation: empty array if not warmed.
 
-let preloadedPluginRoots: ClaudePluginRoot[] = [];
-let injectedPluginDirRoots: ClaudePluginRoot[] = [];
+let preloadedPluginRoots: AltCliPluginRoot[] = [];
+let injectedPluginDirRoots: AltCliPluginRoot[] = [];
 let lastPreloadHome: string | undefined;
 
 /**
@@ -1487,7 +1487,7 @@ let lastPreloadHome: string | undefined;
  */
 export async function preloadPluginRoots(home: string, cwd?: string): Promise<void> {
 	lastPreloadHome = home;
-	const { roots } = await listClaudePluginRoots(home, cwd);
+	const { roots } = await listAltCliPluginRoots(home, cwd);
 	preloadedPluginRoots = roots;
 }
 
@@ -1495,7 +1495,7 @@ export async function preloadPluginRoots(home: string, cwd?: string): Promise<vo
  * Get pre-loaded plugin roots synchronously.
  * Returns empty array if preloadPluginRoots() hasn't been called.
  */
-export function getPreloadedPluginRoots(): readonly ClaudePluginRoot[] {
+export function getPreloadedPluginRoots(): readonly AltCliPluginRoot[] {
 	return preloadedPluginRoots;
 }
 
@@ -1504,13 +1504,13 @@ export function getPreloadedPluginRoots(): readonly ClaudePluginRoot[] {
 /**
  * Inject synthetic plugin roots from --plugin-dir paths.
  * These are prepended to the cache with highest precedence (before registry entries).
- * Must be called before any listClaudePluginRoots() access.
+ * Must be called before any listAltCliPluginRoots() access.
  */
 export async function injectPluginDirRoots(home: string, dirs: string[], cwd?: string): Promise<void> {
-	const injected: ClaudePluginRoot[] = [];
+	const injected: AltCliPluginRoot[] = [];
 	for (const dir of dirs) {
 		const resolved = path.resolve(dir);
-		// Read plugin name from manifest: Claude marketplace layout first, then
+		// Read plugin name from manifest: AltCli marketplace layout first, then
 		// the Agent Plugins standard root manifest (agent-plugins.org). Each
 		// manifest is resolved and proven inside the plugin directory BEFORE the
 		// read (Agent Plugins §4.1) — an escaping symlink falls back to the
@@ -1519,7 +1519,7 @@ export async function injectPluginDirRoots(home: string, dirs: string[], cwd?: s
 		const realRoot = await realpathIfExists(resolved);
 		if (realRoot !== null) {
 			for (const manifestPath of [
-				path.join(realRoot, ".claude-plugin", "plugin.json"),
+				path.join(realRoot, ".altcli-plugin", "plugin.json"),
 				path.join(realRoot, "plugin.json"),
 			]) {
 				const contained = await resolveContainedPath(realRoot, manifestPath);
@@ -1539,13 +1539,13 @@ export async function injectPluginDirRoots(home: string, dirs: string[], cwd?: s
 		injected.push(buildPluginDirRoot(resolved, pluginName));
 	}
 
-	// Set injected roots BEFORE populating cache so listClaudePluginRoots merges them.
+	// Set injected roots BEFORE populating cache so listAltCliPluginRoots merges them.
 	injectedPluginDirRoots = injected;
 	lastPreloadHome = home; // ensure cache-clear re-warm fires even when injectPluginDirRoots was the startup path
 	// Clear any stale cache entries (populated before injected roots were set).
 	pluginRootsCache.clear();
 	// Rebuild — cache miss triggers fresh load that includes both user+project registries
 	// and prepends injectedPluginDirRoots at highest precedence.
-	const { roots } = await listClaudePluginRoots(home, cwd);
+	const { roots } = await listAltCliPluginRoots(home, cwd);
 	preloadedPluginRoots = roots;
 }

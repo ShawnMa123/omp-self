@@ -15,41 +15,12 @@ type ProviderLoader = () => Promise<SearchProvider>;
 
 type ProviderRegistry<TId extends string> = { [Id in TId]: ProviderLoader };
 
-const PROVIDER_LOADERS: ProviderRegistry<SearchEngineId> = {
-	perplexity: () => import("./providers/perplexity").then(m => new m.PerplexityProvider()),
-	zai: () => import("./providers/zai").then(m => new m.ZaiProvider()),
-	exa: () => import("./providers/exa").then(m => new m.ExaProvider()),
-	tinyfish: () => import("./providers/tinyfish").then(m => new m.TinyFishProvider()),
-	keenable: () => import("./providers/keenable").then(m => new m.KeenableProvider()),
-	sofya: () => import("./providers/sofya").then(m => new m.SofyaProvider()),
-	jina: () => import("./providers/jina").then(m => new m.JinaProvider()),
-	kagi: () => import("./providers/kagi").then(m => new m.KagiProvider()),
-	tavily: () => import("./providers/tavily").then(m => new m.TavilyProvider()),
-	firecrawl: () => import("./providers/firecrawl").then(m => new m.FirecrawlProvider()),
-	brave: () => import("./providers/brave").then(m => new m.BraveProvider()),
-	deepseek: () => import("./providers/deepseek").then(m => new m.DeepSeekProvider()),
-	kimi: () => import("./providers/kimi").then(m => new m.KimiProvider()),
-	parallel: () => import("./providers/parallel").then(m => new m.ParallelProvider()),
-	synthetic: () => import("./providers/synthetic").then(m => new m.SyntheticProvider()),
-	ollama: () => import("./providers/ollama").then(m => new m.OllamaProvider()),
+const PROVIDER_LOADERS: Partial<Record<string, ProviderLoader>> = {
 	searxng: () => import("./providers/searxng").then(m => new m.SearXNGProvider()),
-	duckduckgo: () => import("./providers/duckduckgo").then(m => new m.DuckDuckGoProvider()),
-	google: () => import("./providers/google").then(m => new m.GoogleProvider()),
-	ecosia: () => import("./providers/ecosia").then(m => new m.EcosiaProvider()),
-	startpage: () => import("./providers/startpage").then(m => new m.StartpageProvider()),
-	mojeek: () => import("./providers/mojeek").then(m => new m.MojeekProvider()),
 	public: () => import("./providers/public").then(m => new m.PublicWebProvider()),
-	hackernews: () => import("./providers/hackernews").then(m => new m.HackerNewsProvider()),
 };
 
-const GROUNDED_PROVIDER_LOADERS: ProviderRegistry<WebSearchGrounding> = {
-	gemini: () => import("./providers/gemini").then(m => new m.GeminiProvider()),
-	anthropic: () => import("./providers/anthropic").then(m => new m.AnthropicProvider()),
-	codex: () => import("./providers/codex").then(m => new m.CodexProvider()),
-	xai: () => import("./providers/xai").then(m => new m.XAIProvider()),
-	openrouter: () => import("./providers/openrouter").then(m => new m.OpenRouterGroundedProvider()),
-	openai: () => import("./providers/openai").then(m => new m.OpenAIProvider()),
-};
+const GROUNDED_PROVIDER_LOADERS: Partial<Record<WebSearchGrounding, ProviderLoader>> = {};
 
 const providerInstances = new Map<string, Promise<SearchProvider>>();
 
@@ -71,8 +42,8 @@ export interface SearchProviderFailure {
 /** Format one provider failure for the user-facing fallback summary. */
 export function formatSearchProviderFailure(error: unknown, provider: { id: string; label: string }): string {
 	if (error instanceof SearchProviderError) {
-		if (error.provider === "anthropic" && error.status === 404) {
-			return "Anthropic web search returned 404 (model or endpoint not found).";
+		if (error.provider === "msgwire" && error.status === 404) {
+			return "MsgWire web search returned 404 (model or endpoint not found).";
 		}
 		if (error.status === 401 || error.status === 403) {
 			if (error.provider === "zai") {
@@ -98,11 +69,13 @@ export function isRegisteredSearchEngine(id: string): id is SearchEngineId {
 
 /** Resolve a pure search engine after validating its catalog model id. */
 export function getSearchProvider(id: string): Promise<SearchProvider> {
-	if (!isRegisteredSearchEngine(id)) return Promise.reject(new Error(`Unknown search provider: ${id}`));
-	return loadProvider(id, PROVIDER_LOADERS[id]);
+	const loader = PROVIDER_LOADERS[id];
+	if (!loader) return Promise.reject(new Error(`Unknown search provider: ${id}`));
+	return loadProvider(id, loader);
 }
 
-/** Resolve the grounding backend declared by a selected chat model. */
 export function getGroundedSearchProvider(grounding: WebSearchGrounding): Promise<SearchProvider> {
-	return loadProvider(`grounded:${grounding}`, GROUNDED_PROVIDER_LOADERS[grounding]);
+	const loader = GROUNDED_PROVIDER_LOADERS[grounding];
+	if (!loader) return Promise.reject(new Error(`Unknown grounded search provider: ${grounding}`));
+	return loadProvider(`grounded:${grounding}`, loader);
 }

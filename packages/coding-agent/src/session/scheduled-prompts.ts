@@ -11,7 +11,7 @@ import { formatDuration, sanitizeText } from "@oh-my-pi/pi-utils";
 import { resolveUsedFraction, type UsageLimit } from "@oh-my-pi/pi-ai";
 import { TRUNCATE_LENGTHS } from "../utils/render-utils";
 import { singleLine, truncateToWidth } from "../utils/text-width";
-import { formatSlowModeResetClock } from "./anthropic-slow-mode";
+import { formatSlowModeResetClock } from "./msgwire-slow-mode";
 import type { SessionEntry } from "./session-entries";
 
 export const SCHEDULED_PROMPTS_CUSTOM_TYPE = "scheduled_prompts";

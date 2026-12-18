@@ -1,6 +1,6 @@
 Build a trusted eval for one LLM flow, then hillclimb it one change per round with the global `ratchet(flow)`, keeping only changes that also win on held-out cases.
 
-Adapted from the claude-api skill's build-eval, eval-audit, and hillclimb guides (Apache-2.0, github.com/anthropics/skills).
+Adapted from the altcli-api skill's build-eval, eval-audit, and hillclimb guides (Apache-2.0, github.com/msgwires/skills).
 
 # Contract
 - Host owns truth: approvals (content-hashed), the frozen split, completeness, held-out isolation, and keep/revert.

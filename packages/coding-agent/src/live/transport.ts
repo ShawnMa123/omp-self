@@ -1,7 +1,19 @@
 import { type AuthStorage, type OAuthAccess, withOAuthAccess } from "@oh-my-pi/pi-ai";
 import { getProxyForUrl, wrapFetchForProxy } from "@oh-my-pi/pi-ai/utils/proxy";
-import { CODEX_BASE_URL, getCodexAccountId, OPENAI_HEADERS } from "@oh-my-pi/pi-catalog/wire/codex";
-import { getCodexClientVersion } from "@oh-my-pi/pi-catalog/wire/codex-version";
+const CODEX_BASE_URL = "http://127.0.0.1:4000";
+const WIREAPI_HEADERS = {
+	ACCOUNT_ID: "x-account-id",
+	ORIGINATOR: "originator",
+	VERSION: "x-client-version",
+	SESSION_ID: "x-session-id",
+	THREAD_ID: "x-thread-id",
+} as const;
+function getCodexAccountId(_token: string): string | undefined {
+	return undefined;
+}
+function getCodexClientVersion(): string {
+	return "0.1.0";
+}
 import { LiveWebRtcPeer } from "@oh-my-pi/pi-natives";
 import { $env, isRecord, logger, toError } from "@oh-my-pi/pi-utils";
 import type { ScopeLike } from "../config/registry";
@@ -29,7 +41,7 @@ const SIDEBAND_CONNECT_TIMEOUT_MS = 15_000;
 const SIDEBAND_USAGE_TIMEOUT_MS = 1_000;
 /** Realtime-compatible endpoints may not implement GPT-Live graceful close. */
 const SIDEBAND_UNADVERTISED_USAGE_TIMEOUT_MS = 250;
-const LIVE_PROVIDER = "openai-codex";
+const LIVE_PROVIDER = "wireapi-codex";
 const LIVE_ORIGINATOR = "Codex Desktop";
 const LIVE_CALL_ID_PATTERN = /^rtc_[\w-]+$/;
 /** Proxy scope of a custom live endpoint: `PI_PROXY_LIVE`, else `PI_PROXY`, else the standard variables. */
@@ -40,7 +52,7 @@ type Lifecycle = "idle" | "connecting" | "connected" | "closing" | "closed";
 
 /** A custom realtime server that replaces Codex for live calls (the `live.endpoint` setting). */
 export interface LiveEndpoint {
-	/** Base URL the OpenAI Realtime WebRTC paths hang off, e.g. `http://127.0.0.1:8080/v1`. */
+	/** Base URL the WireApi Realtime WebRTC paths hang off, e.g. `http://127.0.0.1:8080/v1`. */
 	baseUrl: string;
 	/** Resolved bearer key, sent only to this endpoint. */
 	apiKey?: string;
@@ -141,7 +153,7 @@ export function parseLiveCallId(location: string | null): string | undefined {
 
 /** Builds the Frameless Bidi sideband WebSocket URL for an accepted Codex call. */
 export function buildLiveSidebandUrl(callId: string): string {
-	const url = new URL(`https://api.openai.com/v1/live/${encodeURIComponent(callId)}`);
+	const url = new URL(`http://127.0.0.1:4000/v1/live/${encodeURIComponent(callId)}`);
 	url.protocol = "wss:";
 	return url.toString();
 }
@@ -190,7 +202,7 @@ export function liveEndpointHeaders(endpoint: LiveEndpoint): Record<string, stri
 function codexAccountHeaders(access: OAuthAccess): Record<string, string> {
 	const headers: Record<string, string> = { Authorization: `Bearer ${access.accessToken}` };
 	const accountId = access.accountId ?? getCodexAccountId(access.accessToken);
-	if (accountId) headers[OPENAI_HEADERS.ACCOUNT_ID] = accountId;
+	if (accountId) headers[WIREAPI_HEADERS.ACCOUNT_ID] = accountId;
 	return headers;
 }
 
@@ -203,14 +215,14 @@ function liveSessionHeaders(
 ): Record<string, string> {
 	const headers: Record<string, string> = {
 		...codexAccountHeaders(access),
-		"OpenAI-Alpha": "quicksilver=v2",
+		"WireApi-Alpha": "quicksilver=v2",
 		"User-Agent": `Codex Desktop/${getCodexClientVersion()}`,
-		"x-session-id": realtimeSessionId,
+		"x-realtime-session-id": realtimeSessionId,
 		"voice-session-id": voiceSessionId,
-		[OPENAI_HEADERS.ORIGINATOR]: LIVE_ORIGINATOR,
-		[OPENAI_HEADERS.VERSION]: getCodexClientVersion(),
-		[OPENAI_HEADERS.SESSION_ID]: sessionId,
-		[OPENAI_HEADERS.THREAD_ID]: sessionId,
+		[WIREAPI_HEADERS.ORIGINATOR]: LIVE_ORIGINATOR,
+		[WIREAPI_HEADERS.VERSION]: getCodexClientVersion(),
+		[WIREAPI_HEADERS.SESSION_ID]: sessionId,
+		[WIREAPI_HEADERS.THREAD_ID]: sessionId,
 	};
 	if (attestation) headers["x-oai-attestation"] = attestation;
 	return headers;
@@ -460,7 +472,7 @@ export class LiveTransport {
 	}
 
 	/**
-	 * Signals a custom endpoint the OpenAI Realtime WebRTC way: the bare SDP offer, the endpoint's
+	 * Signals a custom endpoint the WireApi Realtime WebRTC way: the bare SDP offer, the endpoint's
 	 * own key, and only same-origin 307/308 redirects followed, so the key never leaves its origin.
 	 */
 	async #signalEndpoint(offer: string, endpoint: LiveEndpoint): Promise<LiveSignalingResult> {

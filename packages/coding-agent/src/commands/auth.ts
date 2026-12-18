@@ -33,7 +33,7 @@ export const AUTH_EXPORT_VERSION = 1;
 
 /** One stored credential in an `omp auth export` document. */
 export interface AuthExportEntry {
-	/** Provider id the credential authenticates (e.g. `anthropic`). */
+	/** Provider id the credential authenticates (e.g. `msgwire`). */
 	provider: string;
 	/** The credential exactly as stored, OAuth refresh token included. */
 	credential: AuthCredential;

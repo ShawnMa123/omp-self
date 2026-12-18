@@ -32,7 +32,7 @@ Examples:
 `req 8 rps=56 p50=41ms`, goal 60 req/s:
 {"title":"load test · rps","rules":[{"from":"pipe:1","match":"^req \\d+ rps=(?P<rps>[\\d.]+) p50=(?P<p50>[\\d.]+)ms"}],"blocks":[{"kind":"spark","field":"rps","label":"req/s","unit":"req/s","better":"higher","target":60,"targetLabel":"goal 60"},{"kind":"stat","items":[{"field":"p50","agg":"last","label":"p50","unit":"ms","better":"lower"}]}],"headline":{"field":"rps","agg":"last","unit":"req/s","better":"higher"}}
 
-`finish bash openai/gpt-5 t2: reward=1 tests=27/36 turns=5`, 9 trials:
+`finish bash wireapi/gpt-5 t2: reward=1 tests=27/36 turns=5`, 9 trials:
 {"title":"eval · tests passed per model","rules":[{"from":"out","match":"^finish \\S+ (?P<model>\\S+) t\\d+: .*tests=(?P<passed>\\d+)/\\d+","key":"model","count":"trials"}],"blocks":[{"kind":"bars","field":"passed","agg":"mean","label":"tests passed","max":36,"better":"higher"},{"kind":"meter","field":"trials","agg":"count","total":9,"label":"trials"}]}
 
 `✓ lint (1m02s)` / `✗ test-linux (4m11s)` / `* build-macos`:

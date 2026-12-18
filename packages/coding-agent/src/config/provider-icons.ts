@@ -1,6 +1,6 @@
 /**
  * Provider marks set in models.yml (`providerIcons.<id>`) for Tern's pickers:
- * an icon name the terminal draws (`cpu`, `provider:openai`), or a picture,
+ * an icon name the terminal draws (`cpu`, `provider:wireapi`), or a picture,
  * normalized to a square PNG and sent as a blob.
  */
 import * as fs from "node:fs/promises";
@@ -41,11 +41,11 @@ const IMAGE_EXTENSIONS: Readonly<Record<string, true>> = {
  * no logo there and shows its initials.
  */
 export const TERN_LOGOS: readonly string[] = [
-	"openai",
-	"openai-codex",
-	"anthropic",
+	"wireapi",
+	"wireapi-codex",
+	"msgwire",
 	"google",
-	"gemini",
+	"auxwire",
 	"google-vertex",
 	"google-antigravity",
 	"xai",
@@ -129,7 +129,7 @@ export const TERN_LOGOS: readonly string[] = [
 	"zenmux",
 	"umans",
 	"wafer-serverless",
-	"litellm",
+	"proxygw",
 	"bifrost",
 	"otari",
 	"ollama",

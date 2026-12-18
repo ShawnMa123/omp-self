@@ -31,7 +31,12 @@ import {
 } from "@oh-my-pi/pi-agent-core/compaction/messages";
 import { type AuthCredential, SqliteAuthCredentialStore, type TSchema } from "@oh-my-pi/pi-ai";
 import { unlockedCredentialCipher } from "@oh-my-pi/pi-ai/auth/credential-cipher";
-import { piEscapeRegexLiteral, piJoinPath } from "@oh-my-pi/pi-ai/providers/cursor-pi-args";
+function piEscapeRegexLiteral(text: string): string {
+	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function piJoinPath(base: string, ...parts: string[]): string {
+	return [base, ...parts].filter(Boolean).join("/");
+}
 import { highlightCode as highlightWithTheme } from "@oh-my-pi/pi-tui/text/highlight";
 import { wrap } from "@oh-my-pi/pi-tui/text/width";
 import { currentTheme } from "@oh-my-pi/pi-tui/theme/runtime";
@@ -1749,7 +1754,7 @@ export function parseSkillBlock(text: string): ParsedSkillBlock | null {
  * pi-coding-agent 1.x (`src/core/skills.ts`). omp renders skills through its
  * own prompt templates and never exports the formatter, so legacy extensions
  * importing it from the package root fail Bun's static named-export check
- * (observed consumer: `pi-claude-bridge`, which forwards the block to Claude
+ * (observed consumer: `pi-altcli-bridge`, which forwards the block to AltCli
  * Code). Skills hidden from the prompt are skipped, whether hidden through
  * upstream's `disableModelInvocation` or omp's `hide`.
  */

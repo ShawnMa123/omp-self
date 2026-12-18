@@ -7,7 +7,7 @@ const ELISION_MARKER = "\n\n[...]\n\n";
  * Preserve the opening context and newest turns of an oversized chronological input.
  *
  * Cut points never split a surrogate pair: a lone surrogate serializes as `\ud83d`
- * in JSON, which strict OpenAI-compatible servers reject with HTTP 400.
+ * in JSON, which strict WireApi-compatible servers reject with HTTP 400.
  */
 export function clipToWindow(text: string, max: number): string {
 	if (text.length <= max) return text;

@@ -45,8 +45,8 @@ const LOOP_LIMIT = { kind: "iterations", initial: 10, remaining: 4 } as const;
 
 /** A model served through a gateway, for the `model` segment's provider and id options. */
 const GALLERY_ROUTED_MODEL: NonNullable<StatusFacts["model"]> = {
-	id: "anthropic/claude-sonnet-4.5",
-	name: "Claude Sonnet 4.5",
+	id: "msgwire/altcli-sonnet-4.5",
+	name: "AltCli Sonnet 4.5",
 	provider: "openrouter",
 	thinking: true,
 	contextWindow: GALLERY_CONTEXT_WINDOW,

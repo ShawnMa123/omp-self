@@ -12,7 +12,7 @@ import { isJsonObject, type JsonObject } from "./types";
  * down the contract; the runtime uses it to fail-open with diagnostic logs
  * rather than silently shipping a broken tool definition.
  */
-export type SchemaCompatibilityProvider = "openai-strict" | "google";
+export type SchemaCompatibilityProvider = "wireapi-strict" | "google";
 
 export interface SchemaCompatibilityViolation {
 	path: string;
@@ -131,7 +131,7 @@ function walkSchema(
 }
 
 /**
- * Strict-mode audit (OpenAI Responses / Codex `strict: true`):
+ * Strict-mode audit (WireApi Responses / Codex `strict: true`):
  *  1. Forbid keywords that strict mode disallows (`format`, `pattern`, `const`,
  *     `nullable`, etc. — see `STRICT_FORBIDDEN_KEYS`).
  *  2. Every node must declare *something* concrete: a `type`, a combinator,
@@ -289,7 +289,7 @@ export function validateSchemaCompatibility(
 	const violations: SchemaCompatibilityViolation[] = [];
 
 	switch (provider) {
-		case "openai-strict": {
+		case "wireapi-strict": {
 			walkSchema(schema, { path: "root" }, (node, state) => {
 				violations.push(...validateStrictNode(node, state));
 			});
@@ -315,7 +315,7 @@ export function validateStrictSchemaEnforcement(
 	result: StrictSchemaEnforcementResult,
 ): SchemaCompatibilityResult {
 	if (result.strict) {
-		return validateSchemaCompatibility(result.schema, "openai-strict");
+		return validateSchemaCompatibility(result.schema, "wireapi-strict");
 	}
 
 	const violations: SchemaCompatibilityViolation[] = [];
@@ -330,7 +330,7 @@ export function validateStrictSchemaEnforcement(
 	}
 
 	return {
-		provider: "openai-strict",
+		provider: "wireapi-strict",
 		compatible: violations.length === 0,
 		violations,
 	};

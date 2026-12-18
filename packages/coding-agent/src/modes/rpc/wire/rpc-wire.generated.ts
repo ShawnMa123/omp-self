@@ -60,15 +60,15 @@ export interface ToolCall {
 	providerMetadata?: Record<string, unknown>;
 }
 
-/** Anthropic server-side fallback boundary marker; consumers other than Anthropic ignore it. */
+/** Server-side fallback boundary marker. */
 export interface FallbackContent {
 	type: "fallback";
 	from: Record<string, unknown>;
 	to: Record<string, unknown>;
 }
 
-export interface AnthropicServerToolContent {
-	type: "anthropicServerTool";
+export interface MsgWireServerToolContent {
+	type: "msgwireServerTool";
 	block: Record<string, unknown>;
 }
 
@@ -77,7 +77,7 @@ export type UserContent = TextContent | ImageContent | AudioContent;
 /** Message content: plain text or content blocks. */
 export type MessageContent = string | UserContent[];
 
-export type AssistantContent = TextContent | ThinkingContent | RedactedThinkingContent | FallbackContent | AnthropicServerToolContent | ImageContent | ToolCall;
+export type AssistantContent = TextContent | ThinkingContent | RedactedThinkingContent | FallbackContent | MsgWireServerToolContent | ImageContent | ToolCall;
 
 export interface UsageCost {
 	input: number;

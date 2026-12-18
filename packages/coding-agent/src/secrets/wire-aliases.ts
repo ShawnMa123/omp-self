@@ -254,7 +254,7 @@ function mapPayload(payload: unknown, transform: TextTransform): unknown {
 					case "input_text":
 					case "output_text":
 						return mapField(block, "text", text(allowDeclarations));
-					case undefined: // Gemini and Bedrock parts
+					case undefined: // AuxWire and Bedrock parts
 						return mapField(mapField(block, "text", text(allowDeclarations)), "functionCall", call =>
 							isRecord(call) ? mapField(call, "args", json) : call,
 						);

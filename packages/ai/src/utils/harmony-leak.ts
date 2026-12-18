@@ -148,7 +148,7 @@ export interface HarmonyRecoveredToolCall {
 
 /**
  * Whether to run leak detection on responses from this model. The default-on policy
- * lives on the harmony-leak-mitigation axis in providers/openai-codex.kdl.
+ * lives on the harmony-leak-mitigation axis in providers/wireapi-codex.kdl.
  * It targets the provider rather than enumerating model ids so future models
  * do not silently bypass this cheap mitigation.
  */

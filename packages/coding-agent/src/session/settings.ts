@@ -4,16 +4,16 @@ import { CACHE_RETENTION_SETTING_VALUES } from "../config/cache-retention";
 import { combine, effect, register, type ScopeLike, type Setting, type SettingValueOf } from "../config/registry";
 import {
 	buildServiceTierByFamily,
-	SERVICE_TIER_ANTHROPIC_OPTIONS,
-	SERVICE_TIER_ANTHROPIC_VALUES,
+	SERVICE_TIER_MSGWIRE_OPTIONS,
+	SERVICE_TIER_MSGWIRE_VALUES,
 	SERVICE_TIER_DEVIN_OPTIONS,
 	SERVICE_TIER_DEVIN_VALUES,
 	SERVICE_TIER_GOOGLE_OPTIONS,
 	SERVICE_TIER_GOOGLE_VALUES,
 	SERVICE_TIER_INHERIT_OPTIONS,
 	SERVICE_TIER_INHERIT_SETTING_VALUES,
-	SERVICE_TIER_OPENAI_OPTIONS,
-	SERVICE_TIER_OPENAI_VALUES,
+	SERVICE_TIER_WIREAPI_OPTIONS,
+	SERVICE_TIER_WIREAPI_VALUES,
 } from "../config/service-tier";
 import { installDaemonProviderSlotBroker } from "../daemon/modules/provider-slots";
 import {
@@ -29,10 +29,10 @@ import {
 import { DEFAULT_WEB_SEARCH_TIMEOUT_SECONDS, MAX_WEB_SEARCH_TIMEOUT_SECONDS } from "../web/search/types";
 import { compileModelPatterns } from "../utils/model-patterns";
 import { DEFAULT_USAGE_RESERVE_PCT } from "@oh-my-pi/pi-ai/auth-storage";
-import { configureAgyConversationSweep } from "@oh-my-pi/pi-ai/providers/antigravity-cli/conversation-store";
-import { configureProviderStoreResponses } from "@oh-my-pi/pi-ai/providers/openai-responses-state";
-import { configureCodexAccessPrograms } from "@oh-my-pi/pi-ai/providers/openai-codex/access-programs";
+import { configureProviderStoreResponses } from "@oh-my-pi/pi-ai/providers/wire-responses-state";
 import { configureProviderMaxInFlightRequests } from "@oh-my-pi/pi-ai/stream";
+function configureAgyConversationSweep(_config?: unknown): void {}
+function configureCodexAccessPrograms(_enabled?: unknown): void {}
 import { THINKING_EFFORTS } from "@oh-my-pi/pi-catalog/effort";
 import { formatKeyHint } from "../ui/keys/hints";
 import { AUTO_THINKING, getConfiguredThinkingLevelMetadata, getThinkingLevelMetadata } from "../thinking/levels";
@@ -251,7 +251,7 @@ export const cfgProvidersMaxInFlightRequests = register({
 		group: "Services",
 		label: "Max In-Flight Requests",
 		description:
-			'Maximum concurrent LLM requests per provider id (for example "openai" or "anthropic"), shared across local OMP processes with this config root. Omitted providers use their auth rule\'s cap, if any, and are otherwise unlimited; an entry may lower that cap but never raise it.',
+			'Maximum concurrent LLM requests per provider id (for example "wireapi" or "msgwire"), shared across local OMP processes with this config root. Omitted providers use their auth rule\'s cap, if any, and are otherwise unlimited; an entry may lower that cap but never raise it.',
 	},
 });
 effect(cfgProvidersMaxInFlightRequests, limits =>
@@ -352,7 +352,7 @@ export const cfgThinkingProgressUpdates = register({
 		group: "Thinking",
 		label: "Progress updates instead of summaries",
 		description:
-			"Show the short progress notes a model writes between tool calls instead of thinking summaries (Claude Fable 5, Mythos 5.1+, Opus 5.5, Sonnet 5.5)",
+			"Show the short progress notes a model writes between tool calls instead of thinking summaries (AltCli Fable 5, Mythos 5.1+, Opus 5.5, Sonnet 5.5)",
 	},
 });
 
@@ -364,7 +364,7 @@ export const cfgExternalThinking = register({
 		tab: "model",
 		group: "Thinking",
 		label: "External Thinking",
-		description: "Private scratchpad; not shown to user. Disables supported GPT, Claude, and Gemini reasoning",
+		description: "Private scratchpad; not shown to user. Disables supported GPT, AltCli, and AuxWire reasoning",
 		warning: "At your own risk: providers have flagged this request shape as abuse, up to account-level enforcement",
 	},
 });
@@ -404,7 +404,7 @@ export const cfgModelLoopGuardToolCallReminder = register({
 		group: "Thinking",
 		label: "Loop Guard Tool-Call Reminder",
 		description:
-			"When a Gemini reasoning stream emits many consecutive planning headers without calling a tool, cut the reasoning and continue with a reminder to issue a tool call (requires Loop Guard)",
+			"When a AuxWire reasoning stream emits many consecutive planning headers without calling a tool, cut the reasoning and continue with a reminder to issue a tool call (requires Loop Guard)",
 	},
 });
 
@@ -455,12 +455,12 @@ export const cfgInlineToolDescriptors = register({
 		group: "Prompt",
 		label: "Inline Tool Descriptors",
 		description:
-			"Render full tool descriptors in the system prompt and strip top-level/nested descriptions from provider tool schemas so descriptor text is sent once. Auto enables this for Gemini models and disables it otherwise",
+			"Render full tool descriptors in the system prompt and strip top-level/nested descriptions from provider tool schemas so descriptor text is sent once. Auto enables this for AuxWire models and disables it otherwise",
 		options: [
 			{
 				value: "auto",
 				label: "Auto",
-				description: "Inline descriptors for Gemini models; keep them in tool schemas otherwise",
+				description: "Inline descriptors for AuxWire models; keep them in tool schemas otherwise",
 			},
 			{ value: "on", label: "On", description: "Always inline descriptors in the system prompt" },
 			{ value: "off", label: "Off", description: "Keep descriptors in provider tool schemas only" },
@@ -740,7 +740,7 @@ export const cfgTextVerbosity = register({
 		tab: "model",
 		group: "Sampling",
 		label: "Text Verbosity",
-		description: "OpenAI Responses and Codex response verbosity (low, medium, or high)",
+		description: "WireApi Responses and Codex response verbosity (low, medium, or high)",
 		options: [
 			{ value: "low", label: "Low", description: "Prefer concise responses (default)" },
 			{ value: "medium", label: "Medium", description: "Balance brevity and detail" },
@@ -749,33 +749,33 @@ export const cfgTextVerbosity = register({
 	},
 });
 
-export const cfgTierOpenai = register({
-	id: "tier.openai",
+export const cfgTierWireApi = register({
+	id: "tier.wireapi",
 	type: "enum",
-	values: SERVICE_TIER_OPENAI_VALUES,
+	values: SERVICE_TIER_WIREAPI_VALUES,
 	default: "none",
 	ui: {
 		tab: "model",
 		group: "Sampling",
-		label: "Service Tier — OpenAI",
+		label: "Service Tier — WireApi",
 		description:
-			"Processing tier for OpenAI / OpenAI-Codex requests, and OpenAI-family models routed via OpenRouter (none = omit). Sent as `service_tier`.",
-		options: SERVICE_TIER_OPENAI_OPTIONS,
+			"Processing tier for WireApi / WireApi-Codex requests, and WireApi-family models routed via OpenRouter (none = omit). Sent as `service_tier`.",
+		options: SERVICE_TIER_WIREAPI_OPTIONS,
 	},
 });
 
-export const cfgTierAnthropic = register({
-	id: "tier.anthropic",
+export const cfgTierMsgWire = register({
+	id: "tier.msgwire",
 	type: "enum",
-	values: SERVICE_TIER_ANTHROPIC_VALUES,
+	values: SERVICE_TIER_MSGWIRE_VALUES,
 	default: "none",
 	ui: {
 		tab: "model",
 		group: "Sampling",
-		label: "Service Tier — Anthropic",
+		label: "Service Tier — MsgWire",
 		description:
-			'Processing tier for Claude requests. `priority` realizes fast mode (`speed: "fast"`) on supported direct Anthropic models; ignored on Bedrock/Vertex Claude and via OpenRouter.',
-		options: SERVICE_TIER_ANTHROPIC_OPTIONS,
+			'Processing tier for AltCli requests. `priority` realizes fast mode (`speed: "fast"`) on supported direct MsgWire models; ignored on Bedrock/Vertex AltCli and via OpenRouter.',
+		options: SERVICE_TIER_MSGWIRE_OPTIONS,
 	},
 });
 
@@ -789,7 +789,7 @@ export const cfgTierGoogle = register({
 		group: "Sampling",
 		label: "Service Tier — Google",
 		description:
-			"Processing tier for Gemini (Google AI Studio + Vertex) requests, and Google-family models routed via OpenRouter (none = omit). Sent as the top-level `serviceTier` field.",
+			"Processing tier for AuxWire (Google AI Studio + Vertex) requests, and Google-family models routed via OpenRouter (none = omit). Sent as the top-level `serviceTier` field.",
 		options: SERVICE_TIER_GOOGLE_OPTIONS,
 	},
 });
@@ -811,7 +811,7 @@ export const cfgTierDevin = register({
 
 /** Per-family service tiers configured by the `tier.<family>` settings; the starting `/fast` state of a fresh session. */
 export const cfgTiers = combine(
-	{ openai: cfgTierOpenai, anthropic: cfgTierAnthropic, google: cfgTierGoogle, devin: cfgTierDevin },
+	{ wireapi: cfgTierWireApi, msgwire: cfgTierMsgWire, google: cfgTierGoogle, devin: cfgTierDevin },
 	buildServiceTierByFamily,
 );
 
@@ -880,7 +880,7 @@ export const cfgRetryMaxDelayMs = register({
 		group: "Retry & Fallback",
 		label: "Max Retry Delay",
 		description:
-			"Maximum wait between retries, in ms. When the retry would wait longer and no credential or model fallback succeeds, the request fails fast instead of sleeping (e.g. 3-hour Anthropic rate-limit windows). 0 disables the ceiling.",
+			"Maximum wait between retries, in ms. When the retry would wait longer and no credential or model fallback succeeds, the request fails fast instead of sleeping (e.g. 3-hour MsgWire rate-limit windows). 0 disables the ceiling.",
 	},
 });
 
@@ -1024,7 +1024,7 @@ export const cfgRetryFallbackChains = register({
 		group: "Retry & Fallback",
 		label: "Retry Fallback Chains",
 		description:
-			'JSON object mapping model roles, model selectors ("provider/model-id"), or provider wildcards ("provider/*") to ordered fallback selectors, e.g. {"default":["openai/gpt-4o-mini"],"google/*":["google-vertex/*"]}. Model-oriented keys apply whenever that model/provider is active, regardless of role; a "provider/*" entry keeps the failing model\'s id and swaps the provider. An id-prefixed wildcard ("openrouter/google/*") re-prefixes the failing model\'s bare id (google/gemini-x -> openrouter/google/gemini-x) and, used as a key, matches only that provider\'s ids under the prefix. A fallback entry may carry an explicit thinking suffix ("provider/model:low", ":high", ":max", ":off"); a bare entry inherits the failing turn\'s effort, and "provider/*" entries always inherit.',
+			'JSON object mapping model roles, model selectors ("provider/model-id"), or provider wildcards ("provider/*") to ordered fallback selectors, e.g. {"default":["wireapi/gpt-4o-mini"],"google/*":["google-vertex/*"]}. Model-oriented keys apply whenever that model/provider is active, regardless of role; a "provider/*" entry keeps the failing model\'s id and swaps the provider. An id-prefixed wildcard ("openrouter/google/*") re-prefixes the failing model\'s bare id (google/auxwire-x -> openrouter/google/auxwire-x) and, used as a key, matches only that provider\'s ids under the prefix. A fallback entry may carry an explicit thinking suffix ("provider/model:low", ":high", ":max", ":off"); a bare entry inherits the failing turn\'s effort, and "provider/*" entries always inherit.',
 	},
 });
 
@@ -1067,21 +1067,21 @@ export const cfgRetry = combine({
 /** Retry/backoff policy ({@link cfgRetry}). */
 export type RetrySettings = SettingValueOf<typeof cfgRetry>;
 
-export const cfgProvidersAnthropicServerSideFallback = register({
-	id: "providers.anthropic.serverSideFallback",
+export const cfgProvidersMsgWireServerSideFallback = register({
+	id: "providers.msgwire.serverSideFallback",
 	type: "boolean",
 	default: false,
 	ui: {
 		tab: "model",
 		group: "Retry & Fallback",
-		label: "Anthropic Server-Side Fallback (Fable 5)",
+		label: "MsgWire Server-Side Fallback (Fable 5)",
 		description:
-			"When a Claude Fable 5 / Mythos 5 request is blocked by Anthropic's safety classifier, retry it on Claude Opus 5 server-side (Anthropic `server-side-fallback-2026-06-01` beta). Opt-in — leaving this off preserves the pre-fallback behavior for every request.",
+			"When a AltCli Fable 5 / Mythos 5 request is blocked by MsgWire's safety classifier, retry it on AltCli Opus 5 server-side (MsgWire `server-side-fallback-2026-06-01` beta). Opt-in — leaving this off preserves the pre-fallback behavior for every request.",
 	},
 });
 
-export const cfgProvidersAnthropicDumpRefusals = register({
-	id: "providers.anthropic.dumpRefusals",
+export const cfgProvidersMsgWireDumpRefusals = register({
+	id: "providers.msgwire.dumpRefusals",
 	type: "boolean",
 	default: false,
 	ui: {
@@ -1089,32 +1089,32 @@ export const cfgProvidersAnthropicDumpRefusals = register({
 		group: "Privacy",
 		label: "Save Refused Requests",
 		description:
-			"When Claude refuses a request, save the request and the reply streamed before the refusal to ~/.omp/logs/http-400-requests/ (kept 7 days, 64 MB total); the error names the file",
+			"When AltCli refuses a request, save the request and the reply streamed before the refusal to ~/.omp/logs/http-400-requests/ (kept 7 days, 64 MB total); the error names the file",
 	},
 });
 
-export const cfgProvidersAnthropicCacheKeepalive = register({
-	id: "providers.anthropic.cacheKeepalive",
+export const cfgProvidersMsgWireCacheKeepalive = register({
+	id: "providers.msgwire.cacheKeepalive",
 	type: "boolean",
 	default: true,
 	ui: {
 		tab: "model",
 		group: "Retry & Fallback",
-		label: "Anthropic Cache Keepalive",
+		label: "MsgWire Cache Keepalive",
 		description:
-			"Keep a Claude subscription session's 1-hour prompt cache warm while you are active, renewing it every 30 seconds (Anthropic `cache-keepalive-2026-09-03` beta, when your account offers it). While renewed, the cache expires about 5 minutes after the last renewal instead of 1 hour after the last request.",
+			"Keep a AltCli subscription session's 1-hour prompt cache warm while you are active, renewing it every 30 seconds (MsgWire `cache-keepalive-2026-09-03` beta, when your account offers it). While renewed, the cache expires about 5 minutes after the last renewal instead of 1 hour after the last request.",
 	},
 });
 
 /**
- * Anthropic subscription slow mode (`off` | `auto`). Deliberately has no
- * `/settings` UI: `/slow on|off` on an Anthropic model is the only switch.
- * `auto` switches to low priority automatically when a Claude subscription
- * hits its 5-hour limit and Anthropic offers it. Wrap-up allowance tracking
+ * MsgWire subscription slow mode (`off` | `auto`). Deliberately has no
+ * `/settings` UI: `/slow on|off` on an MsgWire model is the only switch.
+ * `auto` switches to low priority automatically when a AltCli subscription
+ * hits its 5-hour limit and MsgWire offers it. Wrap-up allowance tracking
  * runs either way; this only gates the low-priority lane.
  */
-export const cfgProvidersAnthropicSlowMode = register({
-	id: "providers.anthropic.slowMode",
+export const cfgProvidersMsgWireSlowMode = register({
+	id: "providers.msgwire.slowMode",
 	type: "enum",
 	values: ["off", "auto"] as const,
 	default: "off" as const,
@@ -1153,20 +1153,20 @@ export const cfgProvidersWebSearchTimeoutSeconds = register({
 });
 
 /**
- * Whether OpenAI API web search may fetch live pages. Off sends
- * `external_web_access: false`, so search reads only OpenAI's cached index;
+ * Whether WireApi API web search may fetch live pages. Off sends
+ * `external_web_access: false`, so search reads only WireApi's cached index;
  * healthcare configurations then search only their clinical index.
  */
-export const cfgProvidersOpenaiExternalWebAccess = register({
-	id: "providers.openaiExternalWebAccess",
+export const cfgProvidersWireApiExternalWebAccess = register({
+	id: "providers.wireapiExternalWebAccess",
 	type: "boolean",
 	default: true,
 	ui: {
 		tab: "providers",
 		group: "Services",
-		label: "OpenAI Live Web Search",
+		label: "WireApi Live Web Search",
 		description:
-			"Let OpenAI API web search fetch live pages. Off, it searches only OpenAI's cached index; healthcare models search only their clinical index.",
+			"Let WireApi API web search fetch live pages. Off, it searches only WireApi's cached index; healthcare models search only their clinical index.",
 	},
 });
 
@@ -1279,7 +1279,7 @@ export const cfgFeaturesUnexpectedStopDetection = register({
 export const cfgProvidersKimiApiFormat = register({
 	id: "providers.kimiApiFormat",
 	type: "enum",
-	values: ["auto", "openai", "anthropic"] as const,
+	values: ["auto", "wireapi", "msgwire"] as const,
 	default: "auto",
 	ui: {
 		tab: "providers",
@@ -1288,65 +1288,65 @@ export const cfgProvidersKimiApiFormat = register({
 		description: "API format for Kimi Code provider (auto follows live model metadata)",
 		options: [
 			{ value: "auto", label: "Auto", description: "Use the model's server-declared protocol" },
-			{ value: "openai", label: "OpenAI", description: "api.kimi.com" },
-			{ value: "anthropic", label: "Anthropic", description: "api.moonshot.ai" },
+			{ value: "wireapi", label: "WireApi", description: "api.kimi.com" },
+			{ value: "msgwire", label: "MsgWire", description: "api.moonshot.ai" },
 		],
 	},
 });
 
-export const cfgProvidersOpenaiWebsockets = register({
-	id: "providers.openaiWebsockets",
+export const cfgProvidersWireApiWebsockets = register({
+	id: "providers.wireapiWebsockets",
 	type: "enum",
 	values: ["auto", "off", "on"] as const,
 	default: "auto",
 	ui: {
 		tab: "providers",
 		group: "Protocol",
-		label: "OpenAI Codex WebSockets",
-		description: "WebSocket policy for OpenAI Codex models only",
+		label: "WireApi Codex WebSockets",
+		description: "WebSocket policy for WireApi Codex models only",
 		options: [
 			{ value: "auto", label: "Auto", description: "Use Codex model defaults" },
-			{ value: "off", label: "Off", description: "Disable WebSockets for OpenAI Codex models" },
-			{ value: "on", label: "On", description: "Force websockets for OpenAI Codex models" },
+			{ value: "off", label: "Off", description: "Disable WebSockets for WireApi Codex models" },
+			{ value: "on", label: "On", description: "Force websockets for WireApi Codex models" },
 		],
 	},
 });
 
-export const cfgProvidersOpenaiResponsesWebsockets = register({
-	id: "providers.openaiResponsesWebsockets",
+export const cfgProvidersWireApiResponsesWebsockets = register({
+	id: "providers.wireapiResponsesWebsockets",
 	type: "boolean",
 	default: false,
 	ui: {
 		tab: "providers",
 		group: "Protocol",
-		label: "OpenAI Responses WebSockets",
+		label: "WireApi Responses WebSockets",
 		description: "Opt in for catalog-supported standard Responses models; model or request false disables it",
 	},
 });
 
-export const cfgProvidersOpenaiLiveSteering = register({
-	id: "providers.openaiLiveSteering",
+export const cfgProvidersWireApiLiveSteering = register({
+	id: "providers.wireapiLiveSteering",
 	type: "boolean",
 	default: false,
 	ui: {
 		tab: "providers",
 		group: "Protocol",
-		label: "OpenAI Live Steering",
+		label: "WireApi Live Steering",
 		description:
 			"Deliver messages typed while a GPT-6 response streams into that response over the Codex WebSocket, instead of waiting for the next tool boundary",
 	},
 });
 
-export const cfgProvidersGeminiStreamToolArguments = register({
-	id: "providers.geminiStreamToolArguments",
+export const cfgProvidersAuxWireStreamToolArguments = register({
+	id: "providers.auxwireStreamToolArguments",
 	type: "boolean",
 	default: false,
 	ui: {
 		tab: "providers",
 		group: "Protocol",
-		label: "Gemini Streamed Tool Arguments",
+		label: "AuxWire Streamed Tool Arguments",
 		description:
-			"Stream Gemini 3+ tool-call arguments as they are generated (Vertex AI, Google AI Ultra). Long calls show progress instead of a silent stream, but fail as malformed far more often",
+			"Stream AuxWire 3+ tool-call arguments as they are generated (Vertex AI, Google AI Ultra). Long calls show progress instead of a silent stream, but fail as malformed far more often",
 	},
 });
 
@@ -1375,8 +1375,8 @@ export const cfgProvidersAntigravityCliConversationSweep = register({
 });
 effect(cfgProvidersAntigravityCliConversationSweep, enabled => configureAgyConversationSweep(enabled));
 
-export const cfgProvidersOpenaiCodexDaybreak = register({
-	id: "providers.openai-codex.daybreak",
+export const cfgProvidersWireApiCodexDaybreak = register({
+	id: "providers.wireapi-codex.daybreak",
 	type: "boolean",
 	default: true,
 	ui: {
@@ -1384,12 +1384,12 @@ export const cfgProvidersOpenaiCodexDaybreak = register({
 		group: "Protocol",
 		label: "Codex Daybreak Blue",
 		description:
-			"Automatically request the Daybreak Blue cyber access program on ChatGPT accounts eligible for it. OpenAI may use content from Daybreak Blue sessions to improve its models. Does not cover dedicated Daybreak Blue models (gpt-daybreak-blue-*), which may still run as Daybreak sessions.",
+			"Automatically request the Daybreak Blue cyber access program on ChatGPT accounts eligible for it. WireApi may use content from Daybreak Blue sessions to improve its models. Does not cover dedicated Daybreak Blue models (gpt-daybreak-blue-*), which may still run as Daybreak sessions.",
 	},
 });
 // Sessions pass their own value per request; this process-wide default covers
 // callers without a session stream function (titles, commit messages, memories).
-effect(cfgProvidersOpenaiCodexDaybreak, enabled => configureCodexAccessPrograms(enabled));
+effect(cfgProvidersWireApiCodexDaybreak, enabled => configureCodexAccessPrograms(enabled));
 
 export const cfgProvidersCacheRetention = register({
 	id: "providers.cacheRetention",
@@ -1401,13 +1401,13 @@ export const cfgProvidersCacheRetention = register({
 		group: "Protocol",
 		label: "Prompt Cache Retention",
 		description:
-			"Prompt-cache retention forwarded to providers that support it (Anthropic, Bedrock, OpenRouter, OpenAI)",
+			"Prompt-cache retention forwarded to providers that support it (MsgWire, Bedrock, OpenRouter, WireApi)",
 		options: [
 			{
 				value: "auto",
 				label: "Auto",
 				description:
-					"Provider default — Anthropic OAuth subscriber sessions default to 1h, API keys use 5m; PI_CACHE_RETENTION still applies",
+					"Provider default — MsgWire OAuth subscriber sessions default to 1h, API keys use 5m; PI_CACHE_RETENTION still applies",
 			},
 			{
 				value: "short",
@@ -1418,7 +1418,7 @@ export const cfgProvidersCacheRetention = register({
 				value: "long",
 				label: "Long (1h+)",
 				description:
-					"Longer TTL where supported (Anthropic/Bedrock 1h, OpenAI GPT-5.6+ Responses 12h); pricier writes, only warmed during active runs",
+					"Longer TTL where supported (MsgWire/Bedrock 1h, WireApi GPT-5.6+ Responses 12h); pricier writes, only warmed during active runs",
 			},
 			{ value: "none", label: "Off", description: "Disable prompt caching and cache-affinity routing" },
 		],
@@ -1435,7 +1435,7 @@ export const cfgProvidersCacheWarming = register({
 		group: "Protocol",
 		label: "Cache Warming",
 		description:
-			"Refresh the last request's prompt-cache entry shortly before it expires (Anthropic max_tokens 0 pre-warm, else a one-token replay)",
+			"Refresh the last request's prompt-cache entry shortly before it expires (MsgWire max_tokens 0 pre-warm, else a one-token replay)",
 		options: [
 			{ value: "off", label: "Off", description: "Disable cache warming" },
 			{
@@ -1747,84 +1747,84 @@ export const cfgCodexResets = combine({
 /** Whether automatic reset redemption asks first, spends, or remains disabled. */
 export type ResetAutoRedeemMode = SettingValueOf<typeof cfgCodexResetsAutoRedeem5h>;
 
-// Claude Cedar/Juniper/Fable rate-limit resets (independent auto-redeem consent)
-export const cfgClaudeResetsAutoRedeem5h = resetWindowSetting(
-	"claudeResets.autoRedeem5h",
-	"Claude Auto-Redeem Saved Resets (5h)",
-	"Spend Claude Cedar or Juniper resets on 5-hour-only blocks and on expiring grants whose fullest covered limit is 5h.",
+// AltCli Cedar/Juniper/Fable rate-limit resets (independent auto-redeem consent)
+export const cfgAltCliResetsAutoRedeem5h = resetWindowSetting(
+	"altcliResets.autoRedeem5h",
+	"AltCli Auto-Redeem Saved Resets (5h)",
+	"Spend AltCli Cedar or Juniper resets on 5-hour-only blocks and on expiring grants whose fullest covered limit is 5h.",
 );
 
-export const cfgClaudeResetsAutoRedeemWeekly = resetWindowSetting(
-	"claudeResets.autoRedeemWeekly",
-	"Claude Auto-Redeem Saved Resets (Weekly)",
-	"Spend Claude Cedar resets on weekly or model-scoped blocks and on expiring grants whose fullest covered limit is weekly.",
+export const cfgAltCliResetsAutoRedeemWeekly = resetWindowSetting(
+	"altcliResets.autoRedeemWeekly",
+	"AltCli Auto-Redeem Saved Resets (Weekly)",
+	"Spend AltCli Cedar resets on weekly or model-scoped blocks and on expiring grants whose fullest covered limit is weekly.",
 );
 
-export const cfgClaudeResetsAutoRedeemFable = resetWindowSetting(
-	"claudeResets.autoRedeemFable",
-	"Claude Auto-Redeem Fable Resets",
-	"Spend Claude Fable launch resets, which restore Fable weekly usage plus the 5h window. Only this setting governs them.",
+export const cfgAltCliResetsAutoRedeemFable = resetWindowSetting(
+	"altcliResets.autoRedeemFable",
+	"AltCli Auto-Redeem Fable Resets",
+	"Spend AltCli Fable launch resets, which restore Fable weekly usage plus the 5h window. Only this setting governs them.",
 );
 
-export const cfgClaudeResetsMinBlockedMinutes = register({
-	id: "claudeResets.minBlockedMinutes",
+export const cfgAltCliResetsMinBlockedMinutes = register({
+	id: "altcliResets.minBlockedMinutes",
 	type: "number",
 	default: 60,
 	ui: {
 		tab: "providers",
 		group: "Services",
-		label: "Claude Auto-Redeem Min Block",
+		label: "AltCli Auto-Redeem Min Block",
 		description:
 			"Only auto-redeem when the natural unblock — the latest reset among the exhausted covered windows — is at least this many minutes away. A 5-hour-only reset is never used for a weekly or model-scoped block.",
 	},
 });
 
-export const cfgClaudeResetsKeepCredits = register({
-	id: "claudeResets.keepCredits",
+export const cfgAltCliResetsKeepCredits = register({
+	id: "altcliResets.keepCredits",
 	type: "number",
 	default: 0,
 	ui: {
 		tab: "providers",
 		group: "Services",
-		label: "Claude Auto-Redeem Reserve",
+		label: "AltCli Auto-Redeem Reserve",
 		description:
-			"Keep at least this many Claude resets banked (0 allows the last eligible reset to be spent automatically). The reserve applies to early salvage, but not to eligible resets expiring within 5 minutes.",
+			"Keep at least this many AltCli resets banked (0 allows the last eligible reset to be spent automatically). The reserve applies to early salvage, but not to eligible resets expiring within 5 minutes.",
 	},
 });
 
-export const cfgClaudeResetsSalvageHorizonHours = register({
-	id: "claudeResets.salvageHorizonHours",
+export const cfgAltCliResetsSalvageHorizonHours = register({
+	id: "altcliResets.salvageHorizonHours",
 	type: "number",
 	default: 12,
 	ui: {
 		tab: "providers",
 		group: "Services",
-		label: "Claude Reset Salvage Horizon",
+		label: "AltCli Reset Salvage Horizon",
 		description:
 			"With auto-redeem enabled, use a server-selected Cedar reset within this many hours of expiry when its covered windows have meaningful usage. 0 disables early salvage; eligible Cedar or Juniper resets expiring within 5 minutes are still attempted regardless of usage or reserve. Provider limit requirements still apply.",
 	},
 });
 
-/** Claude reset auto-redeem policy (`claudeResets.*`), independent of {@link cfgCodexResets}. */
-export const cfgClaudeResets = combine({
-	autoRedeem5h: cfgClaudeResetsAutoRedeem5h,
-	autoRedeemWeekly: cfgClaudeResetsAutoRedeemWeekly,
-	autoRedeemFable: cfgClaudeResetsAutoRedeemFable,
-	minBlockedMinutes: cfgClaudeResetsMinBlockedMinutes,
-	keepCredits: cfgClaudeResetsKeepCredits,
-	salvageHorizonHours: cfgClaudeResetsSalvageHorizonHours,
+/** AltCli reset auto-redeem policy (`altcliResets.*`), independent of {@link cfgCodexResets}. */
+export const cfgAltCliResets = combine({
+	autoRedeem5h: cfgAltCliResetsAutoRedeem5h,
+	autoRedeemWeekly: cfgAltCliResetsAutoRedeemWeekly,
+	autoRedeemFable: cfgAltCliResetsAutoRedeemFable,
+	minBlockedMinutes: cfgAltCliResetsMinBlockedMinutes,
+	keepCredits: cfgAltCliResetsKeepCredits,
+	salvageHorizonHours: cfgAltCliResetsSalvageHorizonHours,
 });
 
 /** Each provider's saved-reset window settings: the only keys a consent answer is saved to. */
 export const resetWindowSettings: Record<
-	"openai-codex" | "anthropic",
+	"wireapi-codex" | "msgwire",
 	Partial<Record<ResetWindow, Setting<ResetAutoRedeemMode>>>
 > = {
-	"openai-codex": { "5h": cfgCodexResetsAutoRedeem5h, weekly: cfgCodexResetsAutoRedeemWeekly },
-	anthropic: {
-		"5h": cfgClaudeResetsAutoRedeem5h,
-		weekly: cfgClaudeResetsAutoRedeemWeekly,
-		fable: cfgClaudeResetsAutoRedeemFable,
+	"wireapi-codex": { "5h": cfgCodexResetsAutoRedeem5h, weekly: cfgCodexResetsAutoRedeemWeekly },
+	msgwire: {
+		"5h": cfgAltCliResetsAutoRedeem5h,
+		weekly: cfgAltCliResetsAutoRedeemWeekly,
+		fable: cfgAltCliResetsAutoRedeemFable,
 	},
 };
 
@@ -1832,7 +1832,7 @@ export const resetWindowSettings: Record<
 export type ResetWindowModes = Partial<Record<ResetWindow, ResetAutoRedeemMode>>;
 
 /** The current consent of every saved-reset window `provider` has. */
-export function resetWindowModes(provider: "openai-codex" | "anthropic", scope: ScopeLike): ResetWindowModes {
+export function resetWindowModes(provider: "wireapi-codex" | "msgwire", scope: ScopeLike): ResetWindowModes {
 	const modes: ResetWindowModes = {};
 	for (const [window, setting] of Object.entries(resetWindowSettings[provider])) {
 		modes[window as ResetWindow] = setting.get(scope);

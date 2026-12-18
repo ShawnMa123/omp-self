@@ -16,11 +16,11 @@ export type FastServiceTier = "priority" | "ultrafast";
 /**
  * Per-family service-tier setting values. `"none"` is the omit-the-parameter
  * sentinel; the rest mirror the wire {@link ServiceTier} values each provider
- * family actually realizes. OpenAI accepts the full set; Anthropic realizes
- * only `priority` (fast mode); Google (Gemini API + Vertex) realizes
+ * family actually realizes. WireApi accepts the full set; MsgWire realizes
+ * only `priority` (fast mode); Google (AuxWire API + Vertex) realizes
  * `flex`/`priority`; Devin realizes only `priority` (its models' fast lanes).
  */
-export const SERVICE_TIER_OPENAI_VALUES = [
+export const SERVICE_TIER_WIREAPI_VALUES = [
 	"none",
 	"auto",
 	"default",
@@ -29,18 +29,18 @@ export const SERVICE_TIER_OPENAI_VALUES = [
 	"priority",
 	"ultrafast",
 ] as const;
-export const SERVICE_TIER_ANTHROPIC_VALUES = ["none", "priority"] as const;
+export const SERVICE_TIER_MSGWIRE_VALUES = ["none", "priority"] as const;
 export const SERVICE_TIER_GOOGLE_VALUES = ["none", "flex", "priority"] as const;
 export const SERVICE_TIER_DEVIN_VALUES = ["none", "priority"] as const;
 
-export type ServiceTierOpenAISettingValue = (typeof SERVICE_TIER_OPENAI_VALUES)[number];
-export type ServiceTierAnthropicSettingValue = (typeof SERVICE_TIER_ANTHROPIC_VALUES)[number];
+export type ServiceTierWireApiSettingValue = (typeof SERVICE_TIER_WIREAPI_VALUES)[number];
+export type ServiceTierMsgWireSettingValue = (typeof SERVICE_TIER_MSGWIRE_VALUES)[number];
 export type ServiceTierGoogleSettingValue = (typeof SERVICE_TIER_GOOGLE_VALUES)[number];
 export type ServiceTierDevinSettingValue = (typeof SERVICE_TIER_DEVIN_VALUES)[number];
 
-/** Whether a runtime value is a supported OpenAI service-tier setting. */
-export function isServiceTierOpenAISettingValue(value: string): value is ServiceTierOpenAISettingValue {
-	return SERVICE_TIER_OPENAI_VALUES.some(tier => tier === value);
+/** Whether a runtime value is a supported WireApi service-tier setting. */
+export function isServiceTierWireApiSettingValue(value: string): value is ServiceTierWireApiSettingValue {
+	return SERVICE_TIER_WIREAPI_VALUES.some(tier => tier === value);
 }
 
 /** Whether a runtime value names a provider family with an independent service-tier knob. */
@@ -53,11 +53,11 @@ export function isServiceTierForFamily(family: string, tier: unknown): tier is S
 	if (typeof tier !== "string" || tier === "none") return false;
 	let values: readonly string[];
 	switch (family) {
-		case "openai":
-			values = SERVICE_TIER_OPENAI_VALUES;
+		case "wireapi":
+			values = SERVICE_TIER_WIREAPI_VALUES;
 			break;
-		case "anthropic":
-			values = SERVICE_TIER_ANTHROPIC_VALUES;
+		case "msgwire":
+			values = SERVICE_TIER_MSGWIRE_VALUES;
 			break;
 		case "google":
 			values = SERVICE_TIER_GOOGLE_VALUES;
@@ -119,7 +119,7 @@ export function validateAgentServiceTierOverrides(value: unknown): Record<string
 	return overrides;
 }
 
-export const SERVICE_TIER_OPENAI_OPTIONS: ReadonlyArray<SubmenuOption<ServiceTierOpenAISettingValue>> = [
+export const SERVICE_TIER_WIREAPI_OPTIONS: ReadonlyArray<SubmenuOption<ServiceTierWireApiSettingValue>> = [
 	{ value: "none", label: "None", description: "Omit service_tier (standard processing)" },
 	{ value: "auto", label: "Auto", description: "Provider default tier selection" },
 	{ value: "default", label: "Default", description: "Standard priority processing" },
@@ -129,23 +129,23 @@ export const SERVICE_TIER_OPENAI_OPTIONS: ReadonlyArray<SubmenuOption<ServiceTie
 	{
 		value: "ultrafast",
 		label: "Ultrafast",
-		description: "Lowest-latency serving; OpenAI API preview access, or Codex and relay models that advertise it",
+		description: "Lowest-latency serving; WireApi API preview access, or Codex and relay models that advertise it",
 	},
 ];
 
-export const SERVICE_TIER_ANTHROPIC_OPTIONS: ReadonlyArray<SubmenuOption<ServiceTierAnthropicSettingValue>> = [
+export const SERVICE_TIER_MSGWIRE_OPTIONS: ReadonlyArray<SubmenuOption<ServiceTierMsgWireSettingValue>> = [
 	{ value: "none", label: "None", description: "Standard processing" },
 	{
 		value: "priority",
 		label: "Priority",
-		description: 'Fast mode (`speed: "fast"`) on supported direct Claude models; ignored on Bedrock/Vertex',
+		description: 'Fast mode (`speed: "fast"`) on supported direct AltCli models; ignored on Bedrock/Vertex',
 	},
 ];
 
 export const SERVICE_TIER_GOOGLE_OPTIONS: ReadonlyArray<SubmenuOption<ServiceTierGoogleSettingValue>> = [
 	{ value: "none", label: "None", description: "Standard processing" },
-	{ value: "flex", label: "Flex", description: "Lower cost, higher latency (Gemini API + Vertex)" },
-	{ value: "priority", label: "Priority", description: "Faster, higher reliability (Gemini API + Vertex)" },
+	{ value: "flex", label: "Flex", description: "Lower cost, higher latency (AuxWire API + Vertex)" },
+	{ value: "priority", label: "Priority", description: "Faster, higher reliability (AuxWire API + Vertex)" },
 ];
 
 export const SERVICE_TIER_DEVIN_OPTIONS: ReadonlyArray<SubmenuOption<ServiceTierDevinSettingValue>> = [
@@ -160,12 +160,12 @@ export const SERVICE_TIER_DEVIN_OPTIONS: ReadonlyArray<SubmenuOption<ServiceTier
 export const SERVICE_TIER_INHERIT_OPTIONS: ReadonlyArray<SubmenuOption<ServiceTierInheritSettingValue>> = [
 	{ value: "inherit", label: "Inherit", description: "Match the main agent's live per-family tiers" },
 	{ value: "none", label: "None", description: "Standard processing" },
-	{ value: "auto", label: "Auto", description: "Provider default tier selection (OpenAI family)" },
-	{ value: "default", label: "Default", description: "Standard priority processing (OpenAI family)" },
-	{ value: "flex", label: "Flex", description: "Flexible capacity tier (OpenAI/Google families)" },
-	{ value: "scale", label: "Scale", description: "Scale Tier credits (OpenAI family)" },
+	{ value: "auto", label: "Auto", description: "Provider default tier selection (WireApi family)" },
+	{ value: "default", label: "Default", description: "Standard priority processing (WireApi family)" },
+	{ value: "flex", label: "Flex", description: "Flexible capacity tier (WireApi/Google families)" },
+	{ value: "scale", label: "Scale", description: "Scale Tier credits (WireApi family)" },
 	{ value: "priority", label: "Priority", description: "Priority on every supported family of the spawned model" },
-	{ value: "ultrafast", label: "Ultrafast", description: "Ultrafast serving (OpenAI family, where available)" },
+	{ value: "ultrafast", label: "Ultrafast", description: "Ultrafast serving (WireApi family, where available)" },
 ];
 
 /** Map a per-family setting value to a wire {@link ServiceTier}, or `undefined` to omit. */
@@ -186,16 +186,16 @@ export function buildServiceTierByFamily(values: Readonly<Record<ServiceTierFami
 
 /**
  * Broadcast a single chosen tier across families, clamped to what each family
- * realizes: OpenAI takes any tier, Anthropic and Devin only `priority`, Google only
+ * realizes: WireApi takes any tier, MsgWire and Devin only `priority`, Google only
  * `flex`/`priority`. Used by the subagent/advisor single-value settings and the
  * `omp bench --service-tier` flag, which apply one tier to whatever family the
  * target model belongs to.
  */
 export function serviceTierForAllFamilies(tier: ServiceTier | undefined): ServiceTierByFamily {
 	if (!tier) return {};
-	const out: ServiceTierByFamily = { openai: tier };
+	const out: ServiceTierByFamily = { wireapi: tier };
 	if (tier === "priority") {
-		out.anthropic = "priority";
+		out.msgwire = "priority";
 		out.devin = "priority";
 	}
 	if (tier === "flex" || tier === "priority") out.google = tier;

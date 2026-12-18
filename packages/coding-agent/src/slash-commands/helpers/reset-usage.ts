@@ -10,21 +10,21 @@ import type { ResetCreditAccountStatus, ResetCreditRedeemOutcome, ResetCreditTar
 import type { ResetUsageAccount } from "../../modes/view-model/overlays/reset-usage-selector";
 import { summarizeUsageResetCredits } from "../../session/usage-display";
 
-const CODEX_PROVIDER_ID = "openai-codex";
-const CLAUDE_PROVIDER_ID = "anthropic";
+const CODEX_PROVIDER_ID = "wireapi-codex";
+const ALTCLI_PROVIDER_ID = "msgwire";
 
 /** Strip control characters and fold line breaks so stored or provider text stays on one line. */
 export function oneLine(value: string): string {
 	return sanitizeText(value.replace(/[\r\n\t]+/g, " "));
 }
 
-/** Provider id a saved-reset target names; `claude` and `codex` are aliases. */
+/** Provider id a saved-reset target names; `altcli` and `codex` are aliases. */
 export function normalizeResetProvider(value: string): string | undefined {
 	switch (value.trim().toLowerCase()) {
-		case "anthropic":
-		case "claude":
-			return CLAUDE_PROVIDER_ID;
-		case "openai-codex":
+		case "msgwire":
+		case "altcli":
+			return ALTCLI_PROVIDER_ID;
+		case "wireapi-codex":
 		case "codex":
 			return CODEX_PROVIDER_ID;
 		default:
@@ -46,7 +46,7 @@ export function parseResetUsageTarget(arg: string, command: string): ResetUsageT
 	if (slash <= 0) return { error: `Choose an account with \`${command} <provider>/<credential id>\`.` };
 	const provider = normalizeResetProvider(text.slice(0, slash));
 	if (!provider) {
-		return { error: `Unknown reset provider "${oneLine(text.slice(0, slash))}". Use anthropic or openai-codex.` };
+		return { error: `Unknown reset provider "${oneLine(text.slice(0, slash))}". Use msgwire or wireapi-codex.` };
 	}
 	return {
 		provider,
@@ -115,15 +115,15 @@ export function toResetUsageAccount(status: ResetCreditAccountStatus): ResetUsag
 		: (status.credits.find(candidate => candidate.usable !== false) ?? status.credits[0]);
 	const advertisedRedeemable = status.redeemableCount ?? status.availableCount;
 	const summary = summarizeUsageResetCredits(status);
-	// Claude's listing endpoint chooses the one grant that may be spent.
+	// AltCli's listing endpoint chooses the one grant that may be spent.
 	// Never degrade a missing pin into "spend whichever grant is current".
-	const redeemableCount = provider === CLAUDE_PROVIDER_ID && !status.nextCreditId ? 0 : advertisedRedeemable;
+	const redeemableCount = provider === ALTCLI_PROVIDER_ID && !status.nextCreditId ? 0 : advertisedRedeemable;
 	const identity = status.email ?? status.accountId ?? "account";
 	const organization = status.orgName ?? status.orgId;
 	const label = organization ? `${identity} · ${organization}` : identity;
 	const unavailableReason =
 		summary?.unavailableReason ??
-		(provider === CLAUDE_PROVIDER_ID && advertisedRedeemable > 0 && !status.nextCreditId
+		(provider === ALTCLI_PROVIDER_ID && advertisedRedeemable > 0 && !status.nextCreditId
 			? "the provider did not identify a grant that can be safely spent"
 			: undefined) ??
 		(status.availableCount > 0 && redeemableCount === 0 ? "not usable right now" : undefined);
@@ -171,8 +171,8 @@ export function describeRedeemOutcome(outcome: ResetCreditRedeemOutcome, label: 
 		case "reset": {
 			const cleared = outcome.cleared ?? [];
 			const scope =
-				cleared.length === 1 && cleared[0] === "anthropic:5h"
-					? "Claude's 5h session limit has been refreshed; weekly limits are unchanged"
+				cleared.length === 1 && cleared[0] === "msgwire:5h"
+					? "AltCli's 5h session limit has been refreshed; weekly limits are unchanged"
 					: cleared.length > 0
 						? `the covered rate-limit window${cleared.length === 1 ? " has" : "s have"} been refreshed`
 						: "your rate-limit window has been refreshed";

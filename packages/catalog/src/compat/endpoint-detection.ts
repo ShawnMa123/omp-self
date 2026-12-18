@@ -33,7 +33,7 @@ export interface EndpointRootProbe {
 
 /** The GETs that feed {@link detectEndpointType}. */
 export interface EndpointProbePlan {
-	/** `{base}/models`, the OpenAI-compatible listing. */
+	/** `{base}/models`, the WireApi-compatible listing. */
 	models: string;
 	/** Every path a `detect` rule reads, under {@link endpointRootUrl}, sorted by path. */
 	root: readonly EndpointRootProbe[];

@@ -2,7 +2,7 @@
  * In-band provider failures: upstream 429/5xx payloads that arrive inside an
  * HTTP 200 response body, or mid-stream after the SSE headers were already sent.
  *
- * Providers that front a retry/queue layer — Azure OpenAI, LiteLLM-style
+ * Providers that front a retry/queue layer — Azure WireApi, ProxyGw-style
  * aggregators, Bedrock-compatible shims — answer a throttled request with
  * `200 OK` + `text/event-stream` and put the real status in the payload:
  * `data: {"error":{"type":"rate_limit_error"}}`, `data: {"code":429}`, or a bare
@@ -174,7 +174,7 @@ interface InBandSignal {
 }
 
 /**
- * Pull the failure signal out of an OpenAI-wire frame. Accepts the nested
+ * Pull the failure signal out of an WireApi-wire frame. Accepts the nested
  * `{ error: { code, type, status, message } }` shape, the `response.error`
  * position of Responses-API terminal events, the flat `{ code, status, message }`
  * bodies compat hosts emit, and string envelopes (`{ error: "..." }`).
@@ -249,7 +249,7 @@ function readInBandSignal(frame: unknown): InBandSignal | undefined {
 
 /**
  * Compose the message for a status-bearing in-band failure. The numeric status
- * leads (matching `captureOpenAIHttpError`'s `"<status> <detail>"` phrasing)
+ * leads (matching `captureWireHttpError`'s `"<status> <detail>"` phrasing)
  * unless the detail already carries it as its leading token; the machine code is
  * appended only when it adds information the text classifier or a human reader
  * can use. A detail that leaves the whole line opaque is replaced by the
@@ -281,7 +281,7 @@ export function createInBandProviderError(frame: unknown): Error | undefined {
 	}
 	if (detail === undefined && code === undefined) return undefined;
 	// Keep the upstream code visible (`(<code>)`) — it is real provider data and
-	// the same convention the Anthropic provider already uses for its
+	// the same convention the MsgWire provider already uses for its
 	// `(<errorType>)` suffix.
 	return attach(
 		new ProviderResponseError(`${detail ?? IN_BAND_DETAIL_PLACEHOLDER}${code ? ` (${code})` : ""}`, {
@@ -294,7 +294,7 @@ export function createInBandProviderError(frame: unknown): Error | undefined {
 /**
  * Build the classified error for a non-JSON SSE frame: gateways and reverse
  * proxies that answer `data: 429 Too Many Requests` or an HTML throttle page
- * instead of an OpenAI envelope. `undefined` when the text is not recognisable
+ * instead of an WireApi envelope. `undefined` when the text is not recognisable
  * as a throttle, so genuinely malformed payloads keep failing loudly.
  */
 export function createInBandProviderErrorFromText(text: string): Error | undefined {

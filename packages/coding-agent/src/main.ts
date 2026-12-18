@@ -997,11 +997,11 @@ async function exitOnSessionResolutionError<T>(fn: () => T | Promise<T>): Promis
 function resolveForeignSessionSource(
 	parsed: Pick<
 		Args,
-		"continue" | "fork" | "fromClaude" | "fromCodex" | "fromAgy" | "noSession" | "resume" | "sessionId"
+		"continue" | "fork" | "fromAltCli" | "fromCodex" | "fromAgy" | "noSession" | "resume" | "sessionId"
 	>,
 ): ForeignSessionSource | undefined {
 	const requested: ForeignSessionSource[] = [];
-	if (parsed.fromClaude) requested.push("claude");
+	if (parsed.fromAltCli) requested.push("altcli");
 	if (parsed.fromCodex) requested.push("codex");
 	if (parsed.fromAgy) requested.push("agy");
 	if (requested.length > 1) {
@@ -1022,8 +1022,8 @@ function resolveForeignSessionSource(
 	return source;
 }
 
-function isForeignSessionImport(parsed: Pick<Args, "fromClaude" | "fromCodex" | "fromAgy">): boolean {
-	return parsed.fromClaude === true || parsed.fromCodex === true || parsed.fromAgy === true;
+function isForeignSessionImport(parsed: Pick<Args, "fromAltCli" | "fromCodex" | "fromAgy">): boolean {
+	return parsed.fromAltCli === true || parsed.fromCodex === true || parsed.fromAgy === true;
 }
 
 const SESSION_NOT_FOUND_HINT =
@@ -1549,7 +1549,7 @@ export async function buildSessionOptions(
 	};
 	const restoringSession = Boolean(parsed.continue || parsed.resume || isForeignSessionImport(parsed));
 	if (parsed.serviceTier !== undefined) {
-		options.openAIServiceTier = serviceTierSettingToTier(parsed.serviceTier) ?? null;
+		options.wireApiServiceTier = serviceTierSettingToTier(parsed.serviceTier) ?? null;
 	}
 	const cliDirs = parsed.addDir ?? [];
 	const settingsDirs = cfgWorkspaceAdditionalDirectories.get(activeSettings);
@@ -2671,7 +2671,7 @@ export async function runRootCommand(
 				process.exit(1);
 			}
 			process.stderr.write(`${chalk.yellow("\nSet an API key environment variable:")}\n`);
-			process.stderr.write("  ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, etc.\n");
+			process.stderr.write("  MSGWIRE_API_KEY, WIREAPI_API_KEY, AUXWIRE_API_KEY, etc.\n");
 			process.stderr.write(`${chalk.yellow(`\nOr create ${ModelsConfigFile.path()}`)}\n`);
 			process.exit(1);
 		}

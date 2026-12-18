@@ -7,11 +7,11 @@ import {
 	cfgComputerTakeover,
 } from "../../tools/settings";
 
-/** Slow-mode value: the flex tier, or the Anthropic low-priority window state. */
+/** Slow-mode value: the flex tier, or the MsgWire low-priority window state. */
 function describeSlowMode(session: AgentSession): string {
 	if (!session.isSlowModeEnabled()) return "off";
-	if (session.model?.provider !== "anthropic") return "flex tier";
-	return session.getAnthropicSlowModeLabel() ?? "low priority at the Claude session limit";
+	if (session.model?.provider !== "msgwire") return "flex tier";
+	return session.getMsgWireSlowModeLabel() ?? "low priority at the AltCli session limit";
 }
 
 /** Speed-tier selection and effective computer-use settings shown by `/session info`. */

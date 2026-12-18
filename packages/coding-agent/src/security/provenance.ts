@@ -2,7 +2,7 @@ import type { SecurityAuthRef, SecurityProducer, SecurityProvenance, SecuritySca
 import { canonicalSecurityJson } from "./contracts";
 
 export const CODEX_SECURITY_UPSTREAM = {
-	repository: "https://github.com/openai/codex-security",
+	repository: "https://github.com/wireapi/codex-security",
 	revision: "f22d4a36f26d16287bcdfd707b369116e02a08c3",
 	packageVersion: "0.1.1",
 	pluginVersion: "0.1.14",

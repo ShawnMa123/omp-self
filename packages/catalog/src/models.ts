@@ -151,34 +151,6 @@ export interface FactoryDroidCreditRate {
  * it, as for cost cards), else the base rate. Undefined for models without a
  * credit rate.
  */
-export function getFactoryDroidCreditRate(
-	model: Pick<Model, "factoryDroidCredits" | "factoryDroidCreditCards">,
-	at?: number,
-): FactoryDroidCreditRate | undefined {
-	const base = model.factoryDroidCredits;
-	if (base === undefined) return undefined;
-	const cards = model.factoryDroidCreditCards ?? [];
-	// The clock only matters with dated cards: rows without any skip reading it.
-	if (cards.length === 0) return { rate: base };
-	const timestamp = at ?? Date.now();
-	const rate = dueDatedCard(cards, timestamp)?.input ?? base;
-	let next: FactoryDroidCreditRate["next"];
-	for (const card of cards) {
-		const cardRate = card.input ?? base;
-		if (card.effectiveFrom > timestamp && cardRate !== rate && !(next && next.at <= card.effectiveFrom)) {
-			next = { rate: cardRate, at: card.effectiveFrom };
-		}
-	}
-	return next ? { rate, next } : { rate };
-}
-
-/**
- * The base token card in force at `timestamp` (Unix ms, default now): the
- * latest due `timeBased` effective rate, else the row's own legs. Price
- * displays read this rather than the scalar legs, which keep the card current
- * when the row was built while bundles, caches, and long sessions outlive it.
- * Applies no long-context tier or peak/off-peak multiplier.
- */
 export function getEffectiveTokenCost(cost: ModelCost, timestamp?: number): TokenCost {
 	// Only dated rate cards depend on the time: rows without any skip reading the clock.
 	return resolveTokenCost(cost, 0, cost.timeBased?.effectiveRates?.length ? (timestamp ?? Date.now()) : timestamp);
@@ -288,14 +260,14 @@ export function calculateCost<TApi extends Api>(model: Model<TApi>, usage: Usage
 /**
  * Price cache-write tokens, honoring the TTL breakdown when the provider reports one.
  *
- * `rates.cacheWrite` is the 5-minute write rate (Anthropic bills 5m writes at
+ * `rates.cacheWrite` is the 5-minute write rate (MsgWire bills 5m writes at
  * 1.25x base input). When `usage.cttl` is present the write can mix 5m and 1h
  * breakpoints, and 1h writes bill at 2x base input, so each component is
  * priced at its own rate instead of the flat 5m rate. Deriving 1h from
- * `input * 2` (Anthropic's published multiplier) is model-independent and
+ * `input * 2` (MsgWire's published multiplier) is model-independent and
  * stays correct even for legacy entries whose stored
  * `cacheWrite` scalar drifts from 1.25x input. Providers that omit `cttl`
- * (everyone but Anthropic) keep the flat-rate calculation.
+ * (everyone but MsgWire) keep the flat-rate calculation.
  *
  * The breakdown is documented to sum to `usage.cacheWrite`, but the two are written
  * from independent wire fields (`cache_creation` vs `cache_creation_input_tokens`),
@@ -303,19 +275,9 @@ export function calculateCost<TApi extends Api>(model: Model<TApi>, usage: Usage
  * a partial or stale breakdown must never make write tokens free.
  */
 function cacheWriteCost(rates: TokenCost, usage: Usage): number {
-	const rate5m = rates.cacheWrite / 1000000;
-	const cttl = usage.cttl;
-	if (!cttl) return rate5m * usage.cacheWrite;
-	const fiveMinute = cttl.ephemeral5m ?? 0;
-	const oneHour = cttl.ephemeral1h ?? 0;
-	const residual = Math.max(0, usage.cacheWrite - fiveMinute - oneHour);
-	return rate5m * (fiveMinute + residual) + ((rates.input * 2) / 1000000) * oneHour;
+	return (rates.cacheWrite / 1000000) * usage.cacheWrite;
 }
 
-/**
- * Check if two models are equal by comparing both their id and provider.
- * Returns false if either model is null or undefined.
- */
 export function modelsAreEqual<TApi extends Api>(
 	a: Model<TApi> | null | undefined,
 	b: Model<TApi> | null | undefined,
@@ -324,28 +286,7 @@ export function modelsAreEqual<TApi extends Api>(
 	return a.id === b.id && a.provider === b.provider;
 }
 
-function singleRoutingOnly(routing: unknown): string | undefined {
-	if (!routing || typeof routing !== "object" || !("only" in routing) || !Array.isArray(routing.only)) {
-		return undefined;
-	}
-	if (routing.only.length !== 1) return undefined;
-	const upstream = routing.only[0];
-	return typeof upstream === "string" && upstream ? upstream : undefined;
-}
-
-/**
- * The single upstream an aggregator model (OpenRouter, Vercel AI Gateway) is pinned to.
- * Undefined when the model is unpinned or routed across several upstreams.
- */
-export function getUpstreamPin(model: Model<Api>): string | undefined {
-	const compat = model.compat;
-	if (!compat || typeof compat !== "object") return undefined;
-	if (modelMatchesHost(model, "vercelAIGateway") && "vercelGatewayRouting" in compat) {
-		return singleRoutingOnly(compat.vercelGatewayRouting);
-	}
-	if (modelMatchesHost(model, "openrouter") && "openRouterRouting" in compat) {
-		return singleRoutingOnly(compat.openRouterRouting);
-	}
+export function getUpstreamPin(_model: Model<Api>): string | undefined {
 	return undefined;
 }
 
