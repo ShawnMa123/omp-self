@@ -33,8 +33,8 @@ export const CONFIG_DIR_NAME: string = BRAND.configDirName;
 /** Ordered main settings filenames: canonical write target first, legacy-compatible YAML fallback second. */
 export const MAIN_CONFIG_FILENAMES = ["config.yml", "config.yaml"] as const;
 
-/** Version (e.g. "0.1.0") */
-export const VERSION: string = BRAND.version;
+/** Version (e.g. "0.1.2"); overridable at compile time via KCODE_VERSION. */
+export const VERSION: string = process.env.KCODE_VERSION || BRAND.version;
 
 /** Default User-Agent header string (e.g. "kcode/0.1.0") */
 export const USER_AGENT = `${BRAND.userAgentPrefix}/${VERSION}`;

@@ -4,6 +4,10 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
+      version:
+        description: "Release version (optional; defaults to tag or BRAND.version)"
+        type: string
+        default: ""
       publish:
         description: "Publish packages to npm"
         type: boolean
@@ -31,11 +35,25 @@ jobs:
         env:
           OMP_NATIVE_CARGO_PROFILE: lite-release
         run: bun packages/natives/scripts/build-bindings.ts --no-default-features --features lite
+      - name: Resolve release version
+        id: version
+        shell: pwsh
+        run: |
+          $v = "${{ inputs.version }}"
+          if (-not $v -and "${{ github.ref_type }}" -eq "tag") {
+            $v = "${{ github.ref_name }}" -replace '^v', ''
+          }
+          if ($v) {
+            "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
       - name: Build standalone kcode.exe
         env:
           CROSS_TARGET: win32-x64
+          KCODE_VERSION: ${{ steps.version.outputs.version }}
         run: bun packages/coding-agent/scripts/build-binary.ts
       - name: Assemble npm wrapper & leaf tarballs
+        env:
+          KCODE_VERSION: ${{ steps.version.outputs.version }}
         run: bun scripts/build-npm-dist.ts
       - name: Upload npm tarballs
         uses: actions/upload-artifact@v4
@@ -46,4 +64,5 @@ jobs:
         if: inputs.publish == true
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          KCODE_VERSION: ${{ steps.version.outputs.version }}
         run: bun scripts/build-npm-dist.ts --publish --access public

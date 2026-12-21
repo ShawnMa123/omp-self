@@ -2,7 +2,7 @@ import * as path from "node:path";
 // Deep import: the pi-utils barrel loads the host native addon, which is
 // absent on cross-compiling release runners.
 import { BRAND } from "@oh-my-pi/pi-utils/brand";
-import { USER_AGENT, VERSION } from "@oh-my-pi/pi-utils/dirs";
+import { VERSION } from "@oh-my-pi/pi-utils/dirs";
 import { embeddedAddonFiles, type NativeEmbedTarget } from "../../natives/scripts/embed-native";
 import { buildDocsIndexPayload } from "./generate-docs-index";
 import { createJsonParsePlugin } from "./json-parse-plugin";
@@ -36,15 +36,17 @@ export interface CodingAgentCompileOptions {
 }
 
 /** kcode's Windows executable identity, stamped over Bun's. */
-const KCODE_WINDOWS_BRANDING: WindowsBranding = {
-	name: BRAND.appName,
-	icon: path.join(import.meta.dir, "..", "assets", "kcode.ico"),
-	title: BRAND.appName,
-	publisher: BRAND.publisher,
-	version: VERSION,
-	description: BRAND.description,
-	copyright: `Copyright (c) ${BRAND.publisher}`,
-};
+function buildWindowsBranding(version: string): WindowsBranding {
+	return {
+		name: BRAND.appName,
+		icon: path.join(import.meta.dir, "..", "assets", "kcode.ico"),
+		title: BRAND.appName,
+		publisher: BRAND.publisher,
+		version,
+		description: BRAND.description,
+		copyright: `Copyright (c) ${BRAND.publisher}`,
+	};
+}
 
 /**
  * Compile the coding-agent executable with its legacy Pi compatibility module
@@ -52,6 +54,8 @@ const KCODE_WINDOWS_BRANDING: WindowsBranding = {
  * Windows executables get omp's icon and version resources in place of Bun's.
  */
 export async function compileCodingAgent(options: CodingAgentCompileOptions): Promise<void> {
+	const buildVersion = Bun.env.KCODE_VERSION?.trim() || VERSION;
+	const buildUserAgent = `${BRAND.userAgentPrefix}/${buildVersion}`;
 	const previousCodesignSetting = Bun.env.BUN_NO_CODESIGN_MACHO_BINARY;
 	if (options.skipBuiltinCodesign) {
 		Bun.env.BUN_NO_CODESIGN_MACHO_BINARY = "1";
@@ -67,6 +71,7 @@ export async function compileCodingAgent(options: CodingAgentCompileOptions): Pr
 			define: {
 				"process.env.PI_COMPILED": JSON.stringify("true"),
 				"process.env.PI_OFFLINE_LITE": JSON.stringify("true"),
+				"process.env.KCODE_VERSION": JSON.stringify(buildVersion),
 				"process.env.PI_DOCS_EMBED": JSON.stringify((await buildDocsIndexPayload()).payload),
 			},
 			// Default bytecode=false saves ~52 MB on standalone Windows/Linux binaries.
@@ -89,7 +94,7 @@ export async function compileCodingAgent(options: CodingAgentCompileOptions): Pr
 			compile: {
 				// Bun's process-wide fetch User-Agent default. Any explicit
 				// provider fingerprint (MsgWire/Codex OAuth) still wins.
-				execArgv: [`--user-agent=${USER_AGENT}`],
+				execArgv: [`--user-agent=${buildUserAgent}`],
 				...(options.executablePath
 					? { executablePath: options.executablePath }
 					: options.target
@@ -107,7 +112,7 @@ export async function compileCodingAgent(options: CodingAgentCompileOptions): Pr
 			throw new Error(`Coding-agent binary bundle failed:\n${output.logs.map(log => log.message).join("\n")}`);
 		}
 		if (options.target ? options.target.startsWith("bun-windows") : process.platform === "win32") {
-			await brandWindowsExecutable(output.outputs[0].path, KCODE_WINDOWS_BRANDING);
+			await brandWindowsExecutable(output.outputs[0].path, buildWindowsBranding(buildVersion));
 		}
 	} finally {
 		if (previousCodesignSetting === undefined) {
