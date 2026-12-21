@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
 import * as zlib from "node:zlib";
 import { $ } from "bun";
+import { BRAND } from "../packages/utils/src/brand";
 
 const repoRoot = path.resolve(import.meta.dir, "..");
 const codingAgentDistDir = path.join(repoRoot, "packages", "coding-agent", "dist");
@@ -55,7 +56,7 @@ const LEAF_SPECS: readonly LeafSpec[] = [
 
 function parseCliArgs(argv: readonly string[]): CliOptions {
 	const opts: CliOptions = {
-		version: "0.1.0",
+		version: Bun.env.KCODE_VERSION?.trim() || BRAND.version,
 		publish: false,
 		registry: "https://registry.npmjs.org",
 		access: "public",
