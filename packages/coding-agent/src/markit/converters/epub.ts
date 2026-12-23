@@ -1,8 +1,8 @@
 // Adapted from markit-ai (MIT). See ../NOTICE.
 
-import { renderHtml } from "@oh-my-pi/pi-natives";
 import { ZipPackage } from "@oh-my-pi/pi-utils/ar";
 import { type ConversionResult, type Converter, type StreamInfo, streamMatches } from "../types";
+import { htmlToMarkdown } from "./html-to-markdown";
 import { childElements, firstChild, nodeText, readXmlPart } from "./xml";
 
 const EXTENSIONS = [".epub"];
@@ -62,7 +62,7 @@ export class EpubConverter implements Converter {
 			if (!html) continue;
 			// Strip script/style, convert to markdown
 			const cleaned = html.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "");
-			const md = (await renderHtml(cleaned, { mode: "full" })).trim();
+			const md = await htmlToMarkdown(cleaned);
 			if (md) sections.push(md);
 		}
 		return {

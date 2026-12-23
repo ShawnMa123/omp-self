@@ -1,8 +1,8 @@
 // Adapted from markit-ai (MIT). See ../NOTICE.
 import * as path from "node:path";
-import { renderHtml } from "@oh-my-pi/pi-natives";
 import mammoth from "@oh-my-pi/pi-utils/docx";
 import { type ConversionResult, type Converter, type StreamInfo, streamMatches } from "../types";
+import { htmlToMarkdown } from "./html-to-markdown";
 
 const EXTENSIONS = [".docx"];
 const MIMETYPES = ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
@@ -34,7 +34,7 @@ export class DocxConverter implements Converter {
 					return { src: `data:${image.contentType || "image/png"};base64,`, alt: `image_${imageCount}` };
 				});
 		const { value: html } = await mammoth.convertToHtml({ buffer: input }, { convertImage });
-		let markdown = (await renderHtml(html, { mode: "full" })).trim();
+		let markdown = await htmlToMarkdown(html);
 		// Replace data URI images with comment placeholders when no imageDir
 		if (!imageDir) {
 			markdown = markdown.replace(/!\[([^\]]*)\]\(data:[^)]*\)/g, "<!-- image: $1 -->");
