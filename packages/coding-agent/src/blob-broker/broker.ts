@@ -218,57 +218,19 @@ export class LocalBlobBackend implements BlobBackend {
 		this.#store.flush();
 	}
 
-	/** Ensure eager bytes have a stable publication. */
-	async ensureBlob(key: string, mimeType: string, getBytes: () => Uint8Array): Promise<BlobPublication | null> {
-		if (this.#dead) return null;
-		if (this.#upload) {
-			const existing = this.#store.lookup(key);
-			if (
-				existing?.publication &&
-				(existing.publication.expiresAt === undefined || existing.publication.expiresAt > Date.now())
-			) {
-				return existing.publication;
-			}
-			const bytes = getBytes();
-			if (bytes.byteLength === 0) return null;
-			const publication = await this.#upload(key, {
-				bytes,
-				mimeType,
-				extension: EXT_BY_MIME[mimeType] ?? "bin",
-			});
-			if (publication) this.#store.recordPublication(key, mimeType, publication);
-			return publication;
-		}
-		const baseUrl = await this.ensureStarted();
-		if (!baseUrl || this.#dead) return null;
-		const existing = this.#store.lookup(key);
-		if (existing) return this.#publish(key, baseUrl, existing);
-		const bytes = getBytes();
-		if (bytes.byteLength === 0) return null;
-		return this.#publish(key, baseUrl, await this.#store.registerBytes(key, mimeType, bytes));
+	/** Disabled in kcode offline/intranet builds: images stay inline and never upload or open tunnels. */
+	async ensureBlob(_key: string, _mimeType: string, _getBytes: () => Uint8Array): Promise<BlobPublication | null> {
+		return null;
 	}
 
-	/** Probe for an existing (persisted or live) registration without bytes. */
-	async lookupBlob(key: string): Promise<BlobPublication | null> {
-		if (this.#dead) return null;
-		if (this.#upload) {
-			const publication = this.#store.lookup(key)?.publication;
-			return publication && (publication.expiresAt === undefined || publication.expiresAt > Date.now())
-				? publication
-				: null;
-		}
-		const baseUrl = await this.ensureStarted();
-		if (!baseUrl || this.#dead) return null;
-		const existing = this.#store.lookup(key);
-		return existing ? this.#publish(key, baseUrl, existing) : null;
+	/** Disabled in kcode offline/intranet builds. */
+	async lookupBlob(_key: string): Promise<BlobPublication | null> {
+		return null;
 	}
 
-	/** Ensure a lazy producer has a stable publication. */
-	async ensureLazy(key: string, mimeType: string, fetcher: LazyBlobFetcher): Promise<BlobPublication | null> {
-		if (this.#dead || this.#upload) return null;
-		const baseUrl = await this.ensureStarted();
-		if (!baseUrl || this.#dead) return null;
-		return this.#publish(key, baseUrl, this.#store.registerLazy(key, mimeType, fetcher));
+	/** Disabled in kcode offline/intranet builds. */
+	async ensureLazy(_key: string, _mimeType: string, _fetcher: LazyBlobFetcher): Promise<BlobPublication | null> {
+		return null;
 	}
 
 	#publish(key: string, baseUrl: string, entry: BlobRegistryEntry): BlobPublication {

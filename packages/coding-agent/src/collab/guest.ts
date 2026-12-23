@@ -327,6 +327,9 @@ export class CollabGuestLink {
 	}
 
 	async join(link: string): Promise<void> {
+		if (link !== undefined) {
+			throw new Error("Live session collab relay is disabled in kcode offline/intranet builds.");
+		}
 		const parsed = parseCollabLink(link);
 		if ("error" in parsed) throw new Error(parsed.error);
 		if (this.#ctx.collabGuest || this.#left) throw new Error("Already in a collab session (/leave first)");

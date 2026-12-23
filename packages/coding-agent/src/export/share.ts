@@ -508,32 +508,9 @@ function redactShareMessage(
 	}
 }
 
-/** Share the session; uploads to the share server unless `options.store` is `"gist"`. */
-export async function shareSession(sm: SessionManager, options?: ShareSessionOptions): Promise<ShareSessionResult> {
-	const data = buildShareSnapshot(sm, options);
-	const keyBytes = new Uint8Array(SHARE_KEY_BYTES);
-	crypto.getRandomValues(keyBytes);
-	const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt"]);
-	const keyText = Buffer.from(keyBytes).toString("base64url");
-	const base = normalizeShareServerUrl(options?.serverUrl);
-
-	if (options?.store === "gist") {
-		const forGist = await sealToFit(key, data, GIST_MAX_SEALED_BYTES);
-		const gist = await tryCreateGist(forGist.sealed);
-		if (gist) {
-			return {
-				url: `${base}/${gist.id}#${keyText}`,
-				method: "gist",
-				gistUrl: gist.url,
-				truncated: forGist.truncated,
-				sealedBytes: forGist.sealed.byteLength,
-			};
-		}
-		// gh unusable or gist creation failed — fall back to the share server.
-		return shareViaServer(key, data, base, keyText, forGist);
-	}
-
-	return shareViaServer(key, data, base, keyText);
+/** Session sharing/uploading is disabled in kcode offline/intranet builds. */
+export async function shareSession(_sm: SessionManager, _options?: ShareSessionOptions): Promise<ShareSessionResult> {
+	throw new Error("Session sharing and upload are disabled in kcode offline/intranet builds.");
 }
 
 /** Strip trailing slashes so `<base>/<id>` composes cleanly. */

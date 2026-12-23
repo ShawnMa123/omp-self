@@ -3,18 +3,17 @@
  * settings-panel order; `config/all-settings.ts` registers every domain.
  */
 import { register } from "../config/registry";
-import { DEFAULT_RELAY_URL } from "./protocol";
 
 // Collab
 export const cfgCollabRelayUrl = register({
 	id: "collab.relayUrl",
 	type: "string",
-	default: DEFAULT_RELAY_URL,
+	default: "",
 	ui: {
 		tab: "interaction",
 		group: "Collab",
 		label: "Relay URL",
-		description: "Relay used by /collab (wss://host[:port])",
+		description: "Disabled in kcode offline/intranet builds.",
 	},
 });
 
@@ -53,13 +52,13 @@ export const cfgCollabAutoStart = register({
 		group: "Collab",
 		label: "Auto Start",
 		description:
-			"Host every interactive session via collab.relayUrl as it starts and publish it to the local registry (omp collab list); rooms rotate on session switch",
+			"Host every interactive session via collab.relayUrl as it starts and publish it to the local registry (kcode collab list); rooms rotate on session switch",
 		options: [
 			{ value: "off", label: "Off", description: "Share only when /collab is run" },
 			{
 				value: "view",
 				label: "View",
-				description: "Auto-host; the registry hands out view-only links (omp collab link --view)",
+				description: "Auto-host; the registry hands out view-only links (kcode collab link --view)",
 			},
 			{
 				value: "control",

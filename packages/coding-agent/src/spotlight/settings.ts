@@ -2,7 +2,6 @@
  * Settings declared by this domain (see `config/registry.ts`). Declaration order is the
  * settings-panel order; `config/all-settings.ts` registers every domain.
  */
-import { DEFAULT_SPOTLIGHT_URL } from "@oh-my-pi/pi-wire";
 import { register } from "../config/registry";
 import { ALL_TOOLS, DEFAULT_SPOTLIGHT_MODEL } from "./types";
 
@@ -81,7 +80,7 @@ export const cfgSpotlightUrl = register({
 	id: "spotlight.url",
 	env: "STENCIL_SPOTLIGHT_URL",
 	type: "string",
-	default: DEFAULT_SPOTLIGHT_URL,
+	default: "",
 });
 
 export const cfgSpotlightModel = register({

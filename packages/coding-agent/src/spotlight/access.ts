@@ -2,8 +2,6 @@
  * Who may call Spotlight, in one place: the auxiliary-model policy gate, clients built on it, and what is known of a
  * session's access without the network. Shaping, `find`, compaction, and `omp spot` all go through these.
  */
-import { DEFAULT_SPOTLIGHT_URL } from "@oh-my-pi/pi-wire";
-import { cfgNoSpotlight, cfgOffline } from "../config/auxiliary-model-policy";
 import type { Settings } from "../config/settings";
 import type { AuthStorage } from "../session/auth-storage";
 import { peekStencilAuth, type StencilCredential } from "../stencil/credential";
@@ -11,18 +9,10 @@ import { SpotlightClient, spotlightAccess } from "./client";
 import { cfgSpotlightModel, cfgSpotlightTimeoutMs, cfgSpotlightUrl } from "./settings";
 
 /**
- * Whether policy permits Spotlight requests to `url`: `models.noSpotlight` / `models.offline` forbid them, except to
- * the default endpoint for a session whose model Stencil itself serves (`sessionProvider` is `stencil`).
+ * Spotlight cloud requests are disabled in kcode offline/intranet builds.
  */
-export function spotlightAllowed(
-	settings: Settings,
-	sessionProvider?: string,
-	url = cfgSpotlightUrl.get(settings),
-): boolean {
-	return (
-		(!cfgNoSpotlight.get(settings) && !cfgOffline.get(settings)) ||
-		(url === DEFAULT_SPOTLIGHT_URL && sessionProvider === "stencil")
-	);
+export function spotlightAllowed(_settings: Settings, _sessionProvider?: string, _url?: string): boolean {
+	return false;
 }
 
 /** Options for {@link createSpotlightClient}. */

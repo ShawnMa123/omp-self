@@ -1,5 +1,4 @@
 import {
-	DEFAULT_SKILLS_URL,
 	SKILL_HEADERS,
 	SKILL_NAME_MAX,
 	SKILL_SPEC_RE,
@@ -15,10 +14,7 @@ import {
 	type SkillTokenCreated,
 	type SkillVersionManifest,
 } from "@oh-my-pi/pi-wire/skillshare";
-import { Settings } from "../config/settings";
 import { StencilCredential } from "../stencil/credential";
-
-import { cfgSkillsRegistryUrl } from "../extensibility/settings";
 
 /** A registry failure: HTTP status plus the server's `{error}` message (or a local auth failure as 401). */
 export class SkillshareError extends Error {
@@ -78,20 +74,7 @@ interface RequestOptions {
 	query?: Record<string, string>;
 }
 
-function normalizeRegistryUrl(raw: string): string {
-	let url: URL;
-	try {
-		url = new URL(raw);
-	} catch {
-		throw new Error(`invalid skill registry URL: ${raw}`);
-	}
-	if (url.protocol !== "https:" && url.protocol !== "http:") {
-		throw new Error(`skill registry URL must use http or https: ${raw}`);
-	}
-	return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
-}
-
-/** HTTP client for a Skillshare registry (`skills.omp.sh`). */
+/** HTTP client for a Skillshare registry (disabled in kcode offline/intranet builds). */
 export class SkillshareClient {
 	/** Normalized registry base URL (no trailing slash). */
 	readonly registryUrl: string;
@@ -103,13 +86,8 @@ export class SkillshareClient {
 		this.#forPublish = forPublish;
 	}
 
-	static async create(options: SkillshareClientOptions = {}): Promise<SkillshareClient> {
-		let registryUrl = options.registryUrl;
-		if (!registryUrl) {
-			const settings = await Settings.loadReadOnly({ cwd: process.cwd() });
-			registryUrl = cfgSkillsRegistryUrl.get(settings) || DEFAULT_SKILLS_URL;
-		}
-		return new SkillshareClient(normalizeRegistryUrl(registryUrl), options.forPublish === true);
+	static async create(_options: SkillshareClientOptions = {}): Promise<SkillshareClient> {
+		throw new SkillshareError(403, "Remote skillshare registry is disabled in kcode offline/intranet builds.");
 	}
 
 	/**

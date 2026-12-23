@@ -2,7 +2,7 @@
  * Subagent host worker bootstrap.
  *
  * Loaded inside a Bun worker spawned by `SubagentWorker` (`./subagent-worker`),
- * either through the CLI host selector (`__omp_worker_subagent`, which installs
+ * either through the CLI host selector (`__kcode_worker_subagent`, which installs
  * a buffering inbox before importing this module) or directly as a module URL
  * (tests, SDK embedding). The first message is the raw
  * {@link SubagentWorkerInit}; everything after it is an RPC frame.
@@ -19,6 +19,7 @@
  */
 import "./worker-log-install";
 import { MessagePort, parentPort } from "node:worker_threads";
+import { registerAllowedEgressFromEnv } from "@oh-my-pi/pi-ai/utils/egress-guard";
 import { installGlobalProxyFetch } from "@oh-my-pi/pi-ai/utils/proxy";
 import { logger } from "@oh-my-pi/pi-utils";
 import { consumeWorkerInbox } from "@oh-my-pi/pi-utils/worker-host";
@@ -29,6 +30,7 @@ import { type RpcFrame, RpcLink } from "./rpc";
 import { THREAD_SERVICES } from "./services/index";
 import { warmUpSubagentWorker } from "./worker-warm-up";
 
+registerAllowedEgressFromEnv(process.env);
 installGlobalProxyFetch();
 
 if (!parentPort) throw new Error("subagent-worker-entry: missing parentPort");

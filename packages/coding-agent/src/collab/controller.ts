@@ -153,32 +153,8 @@ export class CollabController {
 	 * least the requested access is reused; a view-only room is replaced when
 	 * control is requested.
 	 */
-	async start(options: CollabStartOptions): Promise<CollabHost> {
-		if (this.#shutdown) throw new CollabHostStoppedError("collab controller shut down");
-		if (this.#ctx.collabGuest) throw new CollabHostStoppedError("collab guest owns the session");
-		const existing = this.host;
-		if (existing && (existing.access === "control" || options.access === "view")) return existing;
-		const stopEpoch = this.#stopEpoch;
-		// Abort an in-flight or stale room before queuing behind its startup.
-		const stopping =
-			this.#host && this.#stopHost(this.#host, existing ? "restarting with control access" : SESSION_SWITCH_REASON);
-		const started = this.#ops.then(async () => {
-			await stopping;
-			if (this.#shutdown) throw new CollabHostStoppedError("collab controller shut down");
-			if (stopEpoch !== this.#stopEpoch) throw new CollabHostStoppedError("collab controller stopped");
-			// A preceding manual start or rotation may have installed a room while
-			// this request waited. Reuse or upgrade it rather than racing its launch.
-			const current = this.host;
-			if (current && (current.access === "control" || options.access === "view")) return current;
-			if (current) await this.#stopHost(current, "restarting with control access");
-			return this.#launch(options.access, stopEpoch, options.relay);
-		});
-		// Report manual failures to the caller without poisoning later rotations.
-		this.#ops = started.then(
-			() => {},
-			() => {},
-		);
-		return started;
+	async start(_options: CollabStartOptions): Promise<CollabHost> {
+		throw new CollabHostStoppedError("Live session collab relay is disabled in kcode offline/intranet builds.");
 	}
 
 	/** Cancel pending launches and stop the current room, including a stop already in flight. */

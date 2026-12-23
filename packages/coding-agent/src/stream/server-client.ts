@@ -49,8 +49,12 @@ export class StreamServerClient {
 	}
 
 	start(): void {
-		if (this.#closed || this.#socket || this.#retryTimer) return;
-		void this.#connect();
+		if (this.#closed) return;
+		this.#closed = true;
+		this.#options.onFatal({
+			code: STREAM_CLOSE_FORBIDDEN,
+			message: "Live session streaming is disabled in kcode offline/intranet builds.",
+		});
 	}
 
 	/** Send only on the current open socket. Disconnected deltas are represented by the next replay. */
