@@ -69,7 +69,10 @@ const MIME_BY_EXT: Readonly<Record<string, string>> = {
 };
 
 async function loadImage(src: string, cwd: string): Promise<{ bytes: Uint8Array; mime: string }> {
-	if (/^https?:/i.test(src) || src.startsWith("data:")) {
+	if (/^https?:/i.test(src)) {
+		throw new Error("Remote HTTP(S) image fetches are disabled in kcode offline/intranet builds.");
+	}
+	if (src.startsWith("data:")) {
 		const response = await fetch(src);
 		if (!response.ok) throw new Error(`HTTP ${response.status}`);
 		return {

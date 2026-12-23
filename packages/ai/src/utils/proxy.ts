@@ -4,7 +4,7 @@ import * as logger from "@oh-my-pi/pi-utils/logger";
 import { AbortError } from "../error/abort";
 import { StreamTimeoutError, ValidationError } from "../error/validation";
 import type { FetchImpl } from "../types";
-import { wrapFetchWithEgressGuard } from "./egress-guard";
+import { wrapFetchWithEgressGuard, wrapWebSocketWithEgressGuard } from "./egress-guard";
 
 /**
  * Host:port of a proxy URL for logging. Proxy URLs can carry basic-auth
@@ -265,7 +265,10 @@ export function installGlobalProxyFetch(): void {
 		? wrapFetchWithProxyUrl(globalThis.fetch, proxyUrl)
 		: (globalThis.fetch as FetchImpl);
 	globalThis.fetch = wrapFetchWithEgressGuard(baseFetch) as typeof globalThis.fetch;
-	logger.debug("global egress guard + proxy fetch installed", {
+	if (typeof globalThis.WebSocket === "function") {
+		globalThis.WebSocket = wrapWebSocketWithEgressGuard(globalThis.WebSocket);
+	}
+	logger.debug("global egress guard + proxy fetch/websocket installed", {
 		proxy: proxyUrl ? proxyLogTarget(proxyUrl) : "none",
 		env,
 	});

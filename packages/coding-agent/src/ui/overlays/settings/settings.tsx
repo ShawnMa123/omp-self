@@ -1375,7 +1375,7 @@ export function SettingsWindow(props: {
 
 	return (
 		<prefs
-			title="omp settings"
+			title="kcode settings"
 			pages={pages}
 			page={() => (searching() ? preSearchTab() : tab())}
 			lead={() => {

@@ -1,10 +1,12 @@
 /**
- * The single per-user omp daemon process (`__omp_worker_daemon`): one
+ * The single per-user omp daemon process (`__kcode_worker_daemon`): one
  * control listener with hello/token auth, dispatch into the {@link UnitTable},
  * raw tunnels after `attach`, board/completion fan-out, a local touch broker,
  * idle exit, and in-place re-exec into a newer client's build on `upgrade`.
  */
 import * as fs from "node:fs/promises";
+import { registerAllowedEgressFromEnv } from "@oh-my-pi/pi-ai/utils/egress-guard";
+import { installGlobalProxyFetch } from "@oh-my-pi/pi-ai/utils/proxy";
 import { execReplace, FileLock, type IpcConnection, IpcServer, TouchBroker } from "@oh-my-pi/pi-natives";
 import { errorMessage, isEnoent, isRecord, logger, postmortem, setProcessName } from "@oh-my-pi/pi-utils";
 import { daemonBuildId } from "./build";
@@ -224,7 +226,7 @@ class Daemon {
 		this.#server = tcp
 			? await IpcServer.listenTcp(tcp.host, tcp.port, LISTEN_OPTIONS, accept)
 			: await IpcServer.listen(daemonEndpoint(), LISTEN_OPTIONS, accept);
-		logger.debug("omp daemon listening", { pid: process.pid, build: daemonBuildId(), tcp });
+		logger.debug("kcode daemon listening", { pid: process.pid, build: daemonBuildId(), tcp });
 	}
 
 	/** Stop every non-detached unit, close everything, and let the process exit. */
@@ -468,7 +470,7 @@ class Daemon {
 		await this.#units.releaseLogs();
 		// From here to the exec nothing awaits: no callback of this image can run in between.
 		const keepFds = this.#units.reexecFds();
-		logger.debug("omp daemon re-exec", { from: daemonBuildId(), to: hello.client.build, keepFds });
+		logger.debug("kcode daemon re-exec", { from: daemonBuildId(), to: hello.client.build, keepFds });
 		try {
 			// Closed explicitly so no store fd crosses the exec, whatever its close-on-exec flag.
 			this.#store.close();
@@ -530,7 +532,7 @@ async function acquireDaemonLock(retryMs: number): Promise<FileLock | undefined>
 				return lock;
 			}
 			lock.release();
-			logger.debug("Another omp daemon is re-executing; stepping aside", { pid: handover.pid });
+			logger.debug("Another kcode daemon is re-executing; stepping aside", { pid: handover.pid });
 			return undefined;
 		}
 		if (Date.now() >= deadline) return undefined;
@@ -546,16 +548,18 @@ function graceMsFromEnv(name: string, fallback: number): number {
 
 /** Run the daemon until it goes idle, is shut down, or replaces itself. Returns at once when another daemon holds the lock. */
 export async function startDaemonFromEnvironment(): Promise<void> {
+	registerAllowedEgressFromEnv(process.env);
+	installGlobalProxyFetch();
 	const resumed = process.env[DAEMON_RESUME_ENV] !== undefined;
 	delete process.env[DAEMON_RESUME_ENV];
 	await fs.mkdir(daemonDir(), { recursive: true, mode: 0o700 });
 	// Native lock: the OS releases it however this process ends. A re-exec'd image waits out a daemon stepping aside.
 	const lock = await acquireDaemonLock(resumed ? LOCK_HANDOVER_TIMEOUT_MS : 0);
 	if (!lock) {
-		logger.debug("Another omp daemon holds the lock");
+		logger.debug("Another kcode daemon holds the lock");
 		return;
 	}
-	setProcessName("omp daemon");
+	setProcessName("kcode daemon");
 	let store: DaemonStore | undefined;
 	let daemon: Daemon | undefined;
 	let started = false;
@@ -570,7 +574,7 @@ export async function startDaemonFromEnvironment(): Promise<void> {
 			graceMsFromEnv(DAEMON_RESUME_LEASE_GRACE_ENV, DAEMON_RESUME_LEASE_GRACE_MS),
 			graceMsFromEnv(DAEMON_IDLE_EXIT_GRACE_ENV, DAEMON_IDLE_EXIT_GRACE_MS),
 		);
-		const cancelCleanup = postmortem.register("omp-daemon", () => daemon?.shutdown());
+		const cancelCleanup = postmortem.register("kcode-daemon", () => daemon?.shutdown());
 		try {
 			await daemon.start();
 			started = true;

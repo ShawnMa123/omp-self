@@ -33,7 +33,7 @@ export function ensureSqliteLockShim(): boolean {
 		if (!sqliteLockShimInstalled && process.platform === "linux") {
 			logger.warn("SQLite OFD lock shim unavailable; in-process reads of a live store can release its locks", {
 				bun: Bun.version,
-				issue: "https://github.com/can1357/oh-my-pi/issues/15586",
+				issue: "https://github.com/can1357/kcode/issues/15586",
 			});
 		}
 	}
@@ -431,7 +431,7 @@ export function annotateSqliteError(error: unknown, dbPath: string): Error {
 	annotated.message = `Database "${dbPath}": ${annotated.message}`;
 	if (isSqliteBusyError(annotated)) {
 		annotated.message +=
-			". Another connection kept the database locked; close other omp sessions (especially ones started before an update) and try again";
+			". Another connection kept the database locked; close other kcode sessions (especially ones started before an update) and try again";
 	}
 	return annotated;
 }
@@ -579,7 +579,7 @@ function repairHeaderPageCount(copyPath: string): boolean {
  * Dispose the result to close the handle and delete the copy.
  */
 export function openQuarantinedStoreForSalvage(backupPath: string): SalvageSource {
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "omp-salvage-"));
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kcode-salvage-"));
 	let db: Database | undefined;
 	const cleanup = (): void => {
 		try {

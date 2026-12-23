@@ -2,7 +2,7 @@
  * Mnemopi store worker thread: owns the SQLite connections of every bank the
  * process opens and serves their operations (`./store-protocol`), so recall,
  * retention and consolidation never block the TUI's event loop (#22061).
- * Spawned by `./bank` through the CLI host's `__omp_worker_mnemopi_store`
+ * Spawned by `./bank` through the CLI host's `__kcode_worker_mnemopi_store`
  * selector, or loaded directly outside a CLI host.
  *
  * Host callbacks in bank options (the memory LLM, API key resolvers, failure

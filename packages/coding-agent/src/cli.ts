@@ -220,8 +220,8 @@ async function runSmokeTest(): Promise<void> {
 	process.stdout.write("smoke-test: ok\n");
 }
 
-const JS_EVAL_WORKER_ARG = "__omp_worker_js_eval";
-const JS_EVAL_PROCESS_ARG = "__omp_worker_js_eval_process";
+const JS_EVAL_WORKER_ARG = "__kcode_worker_js_eval";
+const JS_EVAL_PROCESS_ARG = "__kcode_worker_js_eval_process";
 
 async function runWorkerEntrypoint(arg: string | undefined): Promise<boolean> {
 	if (arg === JS_EVAL_WORKER_ARG) {
@@ -270,6 +270,7 @@ async function runWorkerEntrypoint(arg: string | undefined): Promise<boolean> {
 		return true;
 	}
 	if (arg === DAEMON_WORKER_ARG) {
+		await installNetworkBootstrap();
 		const { startDaemonFromEnvironment } = await import("./daemon/server");
 		await startDaemonFromEnvironment();
 		return true;

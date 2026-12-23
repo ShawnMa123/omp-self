@@ -15,6 +15,9 @@ export class PdfConverter implements Converter {
 	}
 
 	async convert(input: Buffer, _streamInfo: StreamInfo): Promise<ConversionResult> {
+		if (typeof pdfToMarkdown !== "function") {
+			throw new Error("PDF native conversion is unavailable in lite builds (native `pdfToMarkdown` not compiled).");
+		}
 		const result = await pdfToMarkdown(input);
 		const notice =
 			result.pagesNeedingOcr.length > 0

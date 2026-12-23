@@ -543,6 +543,9 @@ export class CollabHost {
 	}
 
 	async start(relayUrl: string, webUrl = ""): Promise<void> {
+		if (relayUrl !== undefined) {
+			throw new CollabHostStoppedError("Live session collab relay is disabled in kcode offline/intranet builds.");
+		}
 		if (this.ending) throw new CollabHostStoppedError("collab host already stopped");
 		const rawKey = generateRoomKey();
 		const writeToken = generateWriteToken();
@@ -682,7 +685,7 @@ export class CollabHost {
 			publication => publication,
 			err => {
 				logger.warn("Collab host registry publication failed", { error: String(err) });
-				this.#ctx.showStatus("Collab host discovery unavailable (omp collab list will not show this session)", {
+				this.#ctx.showStatus("Collab host discovery unavailable (kcode collab list will not show this session)", {
 					dim: true,
 				});
 				return null;

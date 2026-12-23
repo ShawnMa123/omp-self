@@ -287,7 +287,7 @@ async function runJq(
 	const { signal, stopAfterLines } = options;
 	throwIfAborted(signal);
 
-	const stderrPath = path.join(os.tmpdir(), `omp-jq-${crypto.randomUUID()}.err`);
+	const stderrPath = path.join(os.tmpdir(), `kcode-jq-${crypto.randomUUID()}.err`);
 	// `--` keeps filters such as `-.price` positional, even where jq would
 	// read them as options.
 	const command = `jq ${flags.join(" ")} -- ${quotePosixArgument(query)} ${quotePosixArgument(filePath)} 2>${quotePosixArgument(stderrPath)}`;
@@ -470,7 +470,7 @@ export async function readJson(
 
 	let queryOutput: string;
 	if ("content" in resolvedJsonPath) {
-		await using scratch = await TempDir.create("omp-read-json-");
+		await using scratch = await TempDir.create("kcode-read-json-");
 		const inputPath = scratch.join("input.json");
 		await Bun.write(inputPath, resolvedJsonPath.content);
 		queryOutput = await executeJsonQuery(inputPath, resolvedJsonPath.selector, signal);

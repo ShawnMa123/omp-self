@@ -21,10 +21,10 @@ export function ompDocFilename(url: InternalUrl): string {
 export function ompDocRel(url: InternalUrl): string {
 	const filename = ompDocFilename(url);
 	if (filename.length === 0) return "";
-	if (path.isAbsolute(filename)) throw new Error("Absolute paths are not allowed in omp:// URLs");
+	if (path.isAbsolute(filename)) throw new Error("Absolute paths are not allowed in kcode:// URLs");
 	const normalized = path.posix.normalize(filename.replaceAll("\\", "/"));
 	if (normalized === ".." || normalized.startsWith("../") || normalized.includes("/../")) {
-		throw new Error("Path traversal (..) is not allowed in omp:// URLs");
+		throw new Error("Path traversal (..) is not allowed in kcode:// URLs");
 	}
 	if (normalized === "." || normalized === "docs") return "";
 	return normalized.startsWith("docs/") ? normalized.slice("docs/".length) : normalized;
@@ -48,7 +48,7 @@ export async function ompDocsScopeEntries(context?: ResolveContext): Promise<Omp
 		context?.signal?.throwIfAborted();
 		const content = await getEmbeddedDoc(rel);
 		if (content === undefined) continue;
-		entries.push({ url: `omp://${rel}`, content });
+		entries.push({ url: `kcode://${rel}`, content });
 	}
 	return entries;
 }

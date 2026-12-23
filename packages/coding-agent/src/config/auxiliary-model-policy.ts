@@ -4,7 +4,7 @@ import { register } from "./registry";
 export const cfgNoJudge = register({ id: "models.noJudge", type: "boolean", default: false });
 
 /** Restrict Spotlight calls to the active session's provider. */
-export const cfgNoSpotlight = register({ id: "models.noSpotlight", type: "boolean", default: false });
+export const cfgNoSpotlight = register({ id: "models.noSpotlight", type: "boolean", default: true });
 
 /** Apply both auxiliary-model provider restrictions. */
-export const cfgOffline = register({ id: "models.offline", type: "boolean", default: false });
+export const cfgOffline = register({ id: "models.offline", type: "boolean", default: true });

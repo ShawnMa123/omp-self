@@ -3,18 +3,16 @@
  * settings-panel order; `config/all-settings.ts` registers every domain.
  */
 import { register } from "../config/registry";
-import { DEFAULT_SHARE_URL } from "@oh-my-pi/pi-wire";
 
 export const cfgShareServerUrl = register({
 	id: "share.serverUrl",
 	type: "string",
-	default: DEFAULT_SHARE_URL,
+	default: "",
 	ui: {
 		tab: "interaction",
 		group: "Collab",
 		label: "Share Server",
-		description:
-			"Share viewer/upload base used by /share (encrypted blob upload + viewer; links are <base>/<id>#<key>)",
+		description: "Disabled in kcode offline/intranet builds.",
 	},
 });
 

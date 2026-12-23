@@ -309,7 +309,7 @@ export async function discoverCustomToolPaths(
 		cwd,
 		agentDir,
 		filter: tool => /\.(ts|js|mjs|cjs)$/.test(tool.path) && !tool.path.endsWith(".d.ts"),
-		...(ambient ? {} : { providers: ["omp-plugins"] }),
+		...(ambient ? {} : { providers: ["kcode-plugins"] }),
 		...(options.extensionRoots ? { extensionRoots: options.extensionRoots } : {}),
 	});
 	for (const tool of discoveredTools.items) {

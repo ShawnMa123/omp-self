@@ -1381,7 +1381,7 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
 	): Promise<BashInteractiveResult> {
 		const seed = await this.#sessionSeed(run.sessionId, run.hostCwd, run.signal);
 		const script = run.mounts + seed.script;
-		const source = script ? path.join(os.tmpdir(), `omp-shell-seed-${crypto.randomUUID()}.sh`) : undefined;
+		const source = script ? path.join(os.tmpdir(), `kcode-shell-seed-${crypto.randomUUID()}.sh`) : undefined;
 		// Set from the pty's start callback; a holder keeps the type from narrowing to `undefined`.
 		const board: { entry?: BoardEntry } = {};
 		try {
@@ -2166,7 +2166,7 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
 		if (cfgWorktreeClone.get(this.session.settings)) {
 			const rewritten = rewriteGitWorktreeAdd(command, resolveCliEntryCmd());
 			if (rewritten !== command) {
-				pendingNotices.push("[ran as `omp worktree add`: CoW clone without .git or untracked .env]");
+				pendingNotices.push("[ran as `kcode worktree add`: CoW clone without .git or untracked .env]");
 				command = rewritten;
 			}
 		}

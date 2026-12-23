@@ -342,7 +342,7 @@ async function resolveArchiveSearchPaths(
 		}
 
 		if (!tempDir) {
-			tempDir = await mkdtemp(path.join(tmpdir(), "omp-search-archive-"));
+			tempDir = await mkdtemp(path.join(tmpdir(), "kcode-search-archive-"));
 		}
 		// Per-entry filename keeps the scratch path unique even when two selectors
 		// resolve to members with the same basename.
@@ -851,7 +851,7 @@ export class GrepTool implements AgentTool<typeof searchSchema, GrepToolDetails>
 					result.matches.map(match => match.path).filter(matchPath => matchPath.toLowerCase().endsWith(".ipynb")),
 				);
 				if (notebookPaths.size > 0) {
-					const scratch = await mkdtemp(path.join(tmpdir(), "omp-grep-ipynb-"));
+					const scratch = await mkdtemp(path.join(tmpdir(), "kcode-grep-ipynb-"));
 					try {
 						const projectedMatches = new Map<string, GrepMatch[]>();
 						for (const notebookPath of notebookPaths) {

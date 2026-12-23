@@ -838,7 +838,7 @@ export function getTestTempDir(prefix: string): string {
  */
 export function getLogsDir(): string {
 	if (isBunTestRuntime()) {
-		return getTestTempDir("omp-test-logs");
+		return getTestTempDir("kcode-test-logs");
 	}
 	return dirs.rootSubdir("logs", "state");
 }
@@ -887,9 +887,9 @@ export function getPluginsPackageJson(home?: string): string {
 	return path.join(getPluginsDir(home), "package.json");
 }
 
-/** Plugin lock file (~/.omp/plugins/omp-plugins.lock.json). */
+/** Plugin lock file (~/.kcode/plugins/kcode-plugins.lock.json). */
 export function getPluginsLockfile(home?: string): string {
-	return path.join(getPluginsDir(home), "omp-plugins.lock.json");
+	return path.join(getPluginsDir(home), "kcode-plugins.lock.json");
 }
 
 /** Get the remote mount directory (~/.omp/remote). */
@@ -1299,7 +1299,7 @@ export function getCustomSessionFilesDir(agentDir?: string): string {
 
 /** Get the crash log path (~/.omp/agent/omp-crash.log). */
 export function getCrashLogPath(agentDir?: string): string {
-	return dirs.agentSubdir(agentDir, "omp-crash.log", "state");
+	return dirs.agentSubdir(agentDir, "kcode-crash.log", "state");
 }
 
 /** Get the debug log path (~/.omp/agent/omp-debug.log). */

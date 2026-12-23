@@ -1,7 +1,7 @@
 import type { CommandMetadata } from "@oh-my-pi/pi-utils/cli";
 
 export const acpHelp = {
-	description: "Run omp as an ACP (Agent Client Protocol) server over stdio",
+	description: "Run kcode as an ACP (Agent Client Protocol) server over stdio",
 } satisfies CommandMetadata;
 
 export const agentsHelp = { description: "Manage bundled task agents" } satisfies CommandMetadata;
@@ -17,7 +17,7 @@ export const authHelp = {
 } satisfies CommandMetadata;
 
 export const authBrokerHelp = {
-	description: "Manage the omp auth-broker (credential vault)",
+	description: "Manage the kcode auth-broker (credential vault)",
 } satisfies CommandMetadata;
 
 export const authGatewayHelp = {
@@ -33,7 +33,7 @@ export const benchHelp = {
 /** Root help description for managing omp's Chrome extension and relay. */
 export const browserRelayHelp = {
 	description:
-		"Install or sync the omp Chrome extension (its native host serves the browser relay), or restart Chrome without its debugging infobar",
+		"Install or sync the kcode Chrome extension (its native host serves the browser relay), or restart Chrome without its debugging infobar",
 } satisfies CommandMetadata;
 
 export const cleanseHelp = {
@@ -46,7 +46,7 @@ export const collabHelp = {
 } satisfies CommandMetadata;
 
 export const clipHelp = {
-	description: "Upload a /record recording to live.omp.sh as a public clip and print its URL",
+	description: "Upload a /record recording to kcode as a public clip and print its URL",
 } satisfies CommandMetadata;
 
 export const commitHelp = { description: "Generate a commit message and update changelogs" } satisfies CommandMetadata;
@@ -65,7 +65,7 @@ export const configHelp = { description: "Manage configuration settings" } satis
 
 export const debugHelp = {
 	description:
-		"Profile, dump a report bundle, or collect memory stats of a running omp from another terminal (SIGUSR2; results in ~/.omp/reports). Signals only an omp session that advertises the handler in ~/.omp/debug/<pid>.ready. The target's main event loop must come back to answer: a wedged main thread cannot",
+		"Profile, dump a report bundle, or collect memory stats of a running kcode from another terminal (SIGUSR2; results in ~/.kcode/reports). Signals only an kcode session that advertises the handler in ~/.kcode/debug/<pid>.ready. The target's main event loop must come back to answer: a wedged main thread cannot",
 } satisfies CommandMetadata;
 
 export const dryBalanceHelp = {
@@ -126,7 +126,7 @@ export const pluginHelp = { description: "Manage plugins (install, uninstall, li
 
 /** Help shared by the command registry and `omp mv --help`. */
 export const mvHelp = {
-	description: "Move a folder and its OMP sessions, prompt history, and recaps",
+	description: "Move a folder and its kcode sessions, prompt history, and recaps",
 } satisfies CommandMetadata;
 
 export const playHelp = {
@@ -198,7 +198,7 @@ export function nativeShellHelp(name: keyof typeof NATIVE_SHELL_DESCRIPTIONS) {
 }
 
 export const skillHelp = {
-	description: "Install, search, publish, and manage skills on the Skillshare registry (skills.omp.sh)",
+	description: "Install, search, publish, and manage skills on the Skillshare registry (kcode)",
 } satisfies CommandMetadata;
 export const spotHelp = {
 	description:
@@ -212,7 +212,7 @@ export const statsHelp = {
 } satisfies CommandMetadata;
 
 export const streamHelp = {
-	description: "Broadcast local omp session screens and chat to your public live channel",
+	description: "Broadcast local kcode session screens and chat to your public live channel",
 } satisfies CommandMetadata;
 
 export const tinyModelsHelp = {

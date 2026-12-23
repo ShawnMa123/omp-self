@@ -812,11 +812,11 @@ let bundledModuleLoadersPromise: Promise<BundledModuleLoaders> | null = null;
 /** Load the build-supplied registry without evaluating unrelated host modules. */
 function ensureBundledModuleLoadersLoaded(): Promise<BundledModuleLoaders> {
 	if (!USE_BUNDLED_PI_MODULES) {
-		return Promise.reject(new Error("omp:legacy-pi-shim: bundled modules are only available in bundled mode"));
+		return Promise.reject(new Error("kcode:legacy-pi-shim: bundled modules are only available in bundled mode"));
 	}
 	if (!bundledModuleLoadersPromise) {
 		// This virtual module exists only in compiled/npm builds; source mode cannot import it statically.
-		bundledModuleLoadersPromise = import("omp-legacy-pi-modules").then(module => module.BUNDLED_PI_MODULE_LOADERS);
+		bundledModuleLoadersPromise = import("kcode-legacy-pi-modules").then(module => module.BUNDLED_PI_MODULE_LOADERS);
 	}
 	return bundledModuleLoadersPromise;
 }
@@ -827,7 +827,7 @@ async function loadBundledModule(moduleKey: string): Promise<BundledModule> {
 	const loaders = await ensureBundledModuleLoadersLoaded();
 	const loader = loaders[moduleKey];
 	if (!loader) {
-		throw new Error(`omp:legacy-pi-shim: no bundled module registered for ${moduleKey}`);
+		throw new Error(`kcode:legacy-pi-shim: no bundled module registered for ${moduleKey}`);
 	}
 	const module = await loader();
 	loadedBundledModules[moduleKey] = module;
@@ -856,7 +856,7 @@ function resolveBundledVirtualSpecifier(specifier: string): BundledVirtualResolv
 		? specifier.slice(BUNDLED_VIRTUAL_SCHEME.length)
 		: specifier;
 	if (!registryKey) {
-		throw new Error("omp:legacy-pi-shim: bundled virtual specifier has no registry key");
+		throw new Error("kcode:legacy-pi-shim: bundled virtual specifier has no registry key");
 	}
 	return { path: registryKey, namespace: BUNDLED_VIRTUAL_NAMESPACE };
 }
@@ -868,13 +868,13 @@ function resolveBundledVirtualSpecifier(specifier: string): BundledVirtualResolv
 // keeps plugins running against the exact runtime state of the host (single
 // module registry, single tool registry, etc.) regardless of which historical
 // scope name they happened to declare in their peerDependencies.
-const CANONICAL_PI_SCOPE = "@oh-my-pi";
+const CANONICAL_PI_SCOPE = "@kcode";
 
 // Scopes that have historically been used to publish (or alias) internal host
 // packages. `@oh-my-pi` is intentionally included so direct
 // canonical imports still pass through the same host-bundled package resolution
 // path instead of pulling a duplicate copy from plugin node_modules.
-const PI_SCOPE_ALIASES = ["oh-my-pi", "mariozechner", "earendil-works"] as const;
+const PI_SCOPE_ALIASES = ["kcode", "mariozechner", "earendil-works"] as const;
 
 // Internal host package basenames bundled inside the omp binary.
 const PI_PACKAGE_NAMES = [
@@ -894,7 +894,7 @@ const PI_PACKAGE_NAMES = [
  * the replacement instead of aliasing the import onto a package with another API.
  */
 const PI_TUI_SPECIFIER = new RegExp(
-	`^@(?:${PI_SCOPE_ALIASES.filter(scope => scope !== "oh-my-pi").join("|")})/pi-tui(?:/.*)?$`,
+	`^@(?:${PI_SCOPE_ALIASES.filter(scope => scope !== "kcode").join("|")})/pi-tui(?:/.*)?$`,
 );
 
 /** Docs section describing the pi-tui → pi-tui migration. */
@@ -910,7 +910,7 @@ export class PiTuiImportError extends Error {
 		readonly importerPath: string,
 	) {
 		super(
-			`${importerPath} imports "${specifier}", which omp no longer provides: its component API was ` +
+			`${importerPath} imports "${specifier}", which kcode no longer provides: its component API was ` +
 				`replaced by the reactive @oh-my-pi/pi-tui. Return pi-tui nodes (JSX from "@oh-my-pi/pi-tui") or a { render(width): string[] } ` +
 				`rows object from renderers, ctx.ui.custom and ctx.ui.setWidget; replace ctx.ui.setEditorComponent ` +
 				`with the ctx.ui.composer hooks; import Theme types from "@oh-my-pi/pi-coding-agent". ` +
@@ -2717,7 +2717,7 @@ function registerGraphLoadHook(
 	const filter = new RegExp(`^(?:${alternation})(?:\\?mtime=\\d+)?$`);
 	const hookId = Bun.hash(`${entryRealPath}\0${kind}\0${paths.join("\0")}`).toString(36);
 	Bun.plugin({
-		name: `omp:legacy-pi-ext:${hookId}`,
+		name: `kcode:legacy-pi-ext:${hookId}`,
 		setup(build) {
 			build.onLoad({ filter, namespace: "file" }, onLoad);
 		},
@@ -3065,7 +3065,7 @@ export function installLegacyPiSpecifierShim(): void {
 	isLegacyPiSpecifierShimInstalled = true;
 
 	Bun.plugin({
-		name: "omp:legacy-pi-shim",
+		name: "kcode:legacy-pi-shim",
 		setup(build) {
 			build.onResolve({ filter: LEGACY_PI_SPECIFIER_FILTER, namespace: "file" }, resolveLegacyPiSpecifier);
 			build.onResolve({ filter: TYPEBOX_SPECIFIER_FILTER, namespace: "file" }, resolveTypeBoxSpecifier);

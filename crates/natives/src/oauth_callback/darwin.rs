@@ -11,7 +11,7 @@ use super::context::{Context, atomic_write};
 
 const SNAPSHOT_VERSION: u32 = 1;
 const BUNDLE_PREFIX: &str = "dev.omp.oauth-callback.";
-const APP_PREFIX: &str = "omp OAuth Callback ";
+const APP_PREFIX: &str = "kcode OAuth Callback ";
 const STAGING_APP_NAME: &str = "OMP OAuth Callback.app";
 const EXECUTABLE_NAME: &str = "darwin-helper";
 const LEGACY_RECOVERY_FILE: &str = "darwin-url-callback.json";

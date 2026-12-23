@@ -159,16 +159,19 @@ async function readLicenseText(): Promise<string> {
 }
 
 async function npmPack(pkgDir: string): Promise<string> {
-	const proc = await $`npm pack --pack-destination ${outRoot}`.cwd(pkgDir).quiet().nothrow();
+	const hasNpm = Boolean(Bun.which("npm"));
+	const proc = hasNpm
+		? await $`npm pack --pack-destination ${outRoot}`.cwd(pkgDir).quiet().nothrow()
+		: await $`bun pm pack --destination ${outRoot} --gzip-level 9 --quiet`.cwd(pkgDir).quiet().nothrow();
 	if (proc.exitCode !== 0) {
-		throw new Error(`npm pack failed in ${pkgDir}:\n${proc.stderr.toString("utf-8")}`);
+		throw new Error(`pack failed in ${pkgDir}:\n${proc.stderr.toString("utf-8")}`);
 	}
 	const lines = proc.stdout.toString("utf-8").trim().split(/\r?\n/).filter(Boolean);
-	const tarballName = lines.at(-1);
-	if (!tarballName) {
-		throw new Error(`npm pack in ${pkgDir} did not print a tarball name`);
+	const rawName = lines.at(-1);
+	if (!rawName) {
+		throw new Error(`pack in ${pkgDir} did not print a tarball name`);
 	}
-	const tgzPath = path.join(outRoot, tarballName);
+	const tgzPath = path.isAbsolute(rawName) ? rawName : path.join(outRoot, path.basename(rawName));
 	// Recompress with zlib level 9 (max deflate compression, cross-platform) for smaller npm tarballs.
 	const tmpGz = `${tgzPath}.max.gz`;
 	try {

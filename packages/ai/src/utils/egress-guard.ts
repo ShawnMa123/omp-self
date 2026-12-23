@@ -142,3 +142,24 @@ export function wrapFetchWithEgressGuard(fetchImpl: FetchImpl): FetchImpl {
 	}
 	return guarded;
 }
+
+export function wrapWebSocketWithEgressGuard(WebSocketCtor: typeof WebSocket): typeof WebSocket {
+	class GuardedWebSocket extends WebSocketCtor {
+		constructor(url: string | URL, protocols?: string | string[] | Bun.WebSocketOptions) {
+			const rawUrl = url instanceof URL ? url.href : String(url);
+			let parsed: URL;
+			try {
+				parsed = url instanceof URL ? url : new URL(rawUrl);
+			} catch {
+				logger.warn("WebSocket egress blocked: unparseable URL", { url: rawUrl });
+				throw new EgressBlockedError(rawUrl);
+			}
+			if (!isEgressAllowed(parsed)) {
+				logger.warn("WebSocket egress blocked by intranet firewall", { url: parsed.href, host: parsed.hostname });
+				throw new EgressBlockedError(parsed.href);
+			}
+			super(url, protocols as string | string[] | undefined);
+		}
+	}
+	return GuardedWebSocket;
+}

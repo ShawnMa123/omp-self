@@ -1097,13 +1097,13 @@ export const cfgComputerTakeover = register({
 				value: "foreground",
 				label: "Foreground",
 				description:
-					"omp, never the agent, decides: take over input to a window already in front of you, and a call whose background route is unavailable; stay in the background otherwise",
+					"kcode, never the agent, decides: take over input to a window already in front of you, and a call whose background route is unavailable; stay in the background otherwise",
 			},
 			{
 				value: "always",
 				label: "Always",
 				description:
-					"omp, never the agent, decides: take over every window and element input call, bringing the target forward for that call and then returning focus to your app",
+					"kcode, never the agent, decides: take over every window and element input call, bringing the target forward for that call and then returning focus to your app",
 			},
 			{
 				value: "refuse",
@@ -1177,12 +1177,12 @@ export const cfgCheckpointEnabled = register({
 export const cfgFetchEnabled = register({
 	id: "fetch.enabled",
 	type: "boolean",
-	default: true,
+	default: false,
 	ui: {
 		tab: "tools",
 		group: "Available Tools",
 		label: "Read URLs",
-		description: "Allow the read tool to fetch and process URLs",
+		description: "Allow the read tool to fetch and process URLs (disabled by default in offline builds)",
 	},
 });
 
@@ -1233,7 +1233,7 @@ export const cfgGithubCacheEnabled = register({
 		tab: "tools",
 		group: "GitHub",
 		label: "GitHub View Cache",
-		description: "Cache forge overviews and diffs in ~/.omp/cache/github-cache.db",
+		description: "Cache forge overviews and diffs in ~/.kcode/cache/github-cache.db",
 	},
 });
 
@@ -1283,7 +1283,7 @@ export const cfgSecurityEnabled = register({
 		group: "Available Tools",
 		label: "Security",
 		description:
-			"Enable OMP-native security scan planning, execution, and the read-only security:// resource namespace",
+			"Enable kcode-native security scan planning, execution, and the read-only security:// resource namespace",
 	},
 });
 
@@ -1501,26 +1501,25 @@ export const cfgToolsCommandNotices = register({
 export const cfgDevAutoqa = register({
 	id: "dev.autoqa",
 	type: "boolean",
-	default: true,
+	default: false,
 	env: "PI_AUTO_QA",
 	ui: {
 		tab: "tools",
 		group: "Developer",
 		label: "Auto QA",
-		description:
-			"Automated tool issue reporting (`report_issue`). On by default; the first report asks for consent, and denying it disables reporting until re-enabled explicitly",
+		description: "Automated tool issue reporting (`report_issue`). Disabled in kcode offline/intranet builds.",
 	},
 });
 
 export const cfgDevAutoqaPushEndpoint = register({
 	id: "dev.autoqaPush.endpoint",
 	type: "string",
-	default: "https://qa.omp.sh/v1/grievances" as const,
+	default: "" as const,
 	ui: {
 		tab: "tools",
 		group: "Developer",
 		label: "Auto QA Push Endpoint",
-		description: "Full URL receiving Auto QA JSON reports (default https://qa.omp.sh/v1/grievances)",
+		description: "Disabled in kcode offline/intranet builds.",
 	},
 });
 
@@ -1548,7 +1547,7 @@ export const cfgDevAutoqaConsent = register({
 	id: "dev.autoqaConsent",
 	type: "enum",
 	values: ["unset", "granted", "denied"] as const,
-	default: "unset" as const,
+	default: "denied" as const,
 });
 
 /** Settings read by `resolveBuiltinToolPlan` (`tools/index.ts`); a live session reconciles its built-ins when any changes. */

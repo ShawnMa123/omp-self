@@ -8,7 +8,7 @@
  */
 
 /** In-process `BroadcastChannel` joining the main thread's scheduler and every worker thread. */
-export const PERF_CHANNEL = "omp-perf-sampling";
+export const PERF_CHANNEL = "kcode-perf-sampling";
 
 /** Stack key that sums the stacks a window dropped past its cap. */
 export const OTHER_STACK = "(other)";
@@ -37,7 +37,7 @@ export interface PerfStall {
 export interface PerfWindow {
 	v: 1;
 	pid: number;
-	/** `main`, or the worker's CLI selector without `__omp_worker_` (`subagent`, `js_eval`, …). */
+	/** `main`, or the worker's CLI selector without `__kcode_worker_` (`subagent`, `js_eval`, …). */
 	thread: string;
 	/** omp version of the sampled process. */
 	build: string;

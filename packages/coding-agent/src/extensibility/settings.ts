@@ -3,7 +3,6 @@
  * settings-panel order; `config/all-settings.ts` registers every domain.
  */
 import { combine, register, type SettingValueOf } from "../config/registry";
-import { DEFAULT_SKILLS_URL } from "@oh-my-pi/pi-wire/skillshare";
 
 const EMPTY_STRING_ARRAY: string[] = [];
 
@@ -38,13 +37,12 @@ export const cfgDisabledExtensions = combine(
 export const cfgSkillsRegistryUrl = register({
 	id: "skills.registryUrl",
 	type: "string",
-	default: DEFAULT_SKILLS_URL,
+	default: "",
 	ui: {
 		tab: "interaction",
 		group: "Skills",
 		label: "Skill Registry",
-		description:
-			"Skillshare registry used by `omp skill` to install, search, and publish skills (https://host[:port])",
+		description: "Disabled in kcode offline/intranet builds.",
 	},
 });
 
@@ -158,7 +156,7 @@ export const cfgExtensionHandlersToolCallTimeoutMs = register({
 		group: "Extensions",
 		label: "Tool Call Handler Timeout (ms)",
 		description:
-			"Positive finite active-work timeout for extension tool_call handlers; invalid values use 30000ms, and time awaiting OMP-owned dialogs does not count",
+			"Positive finite active-work timeout for extension tool_call handlers; invalid values use 30000ms, and time awaiting kcode-owned dialogs does not count",
 	},
 });
 

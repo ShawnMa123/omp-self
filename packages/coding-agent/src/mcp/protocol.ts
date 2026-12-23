@@ -53,7 +53,7 @@ export function isModernErrorCode(code: unknown): boolean {
 }
 
 /** Identity omp reports in `_meta` on every request. */
-export const MCP_CLIENT_INFO: MCPImplementation = { name: "omp-coding-agent", version: "1.0.0" };
+export const MCP_CLIENT_INFO: MCPImplementation = { name: "kcode", version: "1.0.0" };
 
 /**
  * The client capability that allows each `input_required` ask. A request

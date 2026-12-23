@@ -1405,7 +1405,7 @@ async function loadAltCliPluginRoots(
 		if (ompRegistry) {
 			pushRegistryRoots(ompRegistry, roots, warnings, { dedupeInstallPaths: true });
 		} else {
-			warnings.push(`Failed to parse OMP plugin registry: ${ompRegistryPath}`);
+			warnings.push(`Failed to parse kcode plugin registry: ${ompRegistryPath}`);
 		}
 	}
 

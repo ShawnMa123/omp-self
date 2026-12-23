@@ -152,12 +152,7 @@ async function fetchSource(
 	}
 	if (!link) throw new Error("not a web address or file");
 	if ("file" in link) return { bytes: await fs.readFile(link.file, { signal }) };
-	const response = await fetch(link.url, { signal });
-	if (!response.ok) throw new Error(`HTTP ${response.status}`);
-	return {
-		bytes: new Uint8Array(await response.arrayBuffer()),
-		mime: response.headers.get("content-type") ?? undefined,
-	};
+	throw new Error("Remote HTTP(S) embed fetches are disabled in kcode offline/intranet builds.");
 }
 
 /** See the module docs. */

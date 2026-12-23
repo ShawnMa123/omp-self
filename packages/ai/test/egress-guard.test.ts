@@ -7,6 +7,7 @@ import {
 	registerAllowedEgressHosts,
 	registerAllowedEgressUrl,
 	wrapFetchWithEgressGuard,
+	wrapWebSocketWithEgressGuard,
 } from "../src/utils/egress-guard";
 
 describe("egress-guard", () => {
@@ -84,6 +85,25 @@ describe("egress-guard", () => {
 		for (const url of blocked) {
 			await expect(guarded(url)).rejects.toBeInstanceOf(EgressBlockedError);
 		}
+		expect(seen).toHaveLength(2);
+	});
+
+	it("wraps WebSocket to throw EgressBlockedError for public ws/wss URLs", () => {
+		const seen: string[] = [];
+		class StubWebSocket {
+			constructor(url: string | URL) {
+				seen.push(url instanceof URL ? url.href : String(url));
+			}
+		}
+		const GuardedWS = wrapWebSocketWithEgressGuard(StubWebSocket as unknown as typeof WebSocket);
+
+		registerAllowedEgressUrl("https://gateway.corp.internal/v1");
+		new GuardedWS("wss://gateway.corp.internal/v1/realtime");
+		new GuardedWS("ws://127.0.0.1:4000/ws");
+		expect(seen).toHaveLength(2);
+
+		expect(() => new GuardedWS("wss://my.omp.sh/room")).toThrow(EgressBlockedError);
+		expect(() => new GuardedWS("wss://live.omp.sh/stream")).toThrow(EgressBlockedError);
 		expect(seen).toHaveLength(2);
 	});
 });

@@ -13,14 +13,14 @@ export const OMP_SECURITY_WORKFLOW_VERSION = "1.0.0";
 
 export function createNativeSecurityProducer(): SecurityProducer {
 	return {
-		kind: "omp-native",
-		name: "OMP Native Security",
+		kind: "kcode-native",
+		name: "kcode Native Security",
 		version: OMP_SECURITY_WORKFLOW_VERSION,
 	};
 }
 
 export function createSecurityCredentialAffinity(account: SecurityAuthRef): string {
-	return `omp-security-credential/v1:sha256:${Bun.SHA256.hash(canonicalSecurityJson(account), "hex")}`;
+	return `kcode-security-credential/v1:sha256:${Bun.SHA256.hash(canonicalSecurityJson(account), "hex")}`;
 }
 const PRIVATE_SECURITY_KEYS = new Set([
 	"account",
@@ -83,7 +83,7 @@ export function createNativeSecurityProvenance(options: {
 		credentialAffinity: createSecurityCredentialAffinity(options.account),
 	};
 	if (options.sessionId !== undefined) {
-		metadata.sessionAffinity = `omp-security-session/v1:sha256:${Bun.SHA256.hash(options.sessionId, "hex")}`;
+		metadata.sessionAffinity = `kcode-security-session/v1:sha256:${Bun.SHA256.hash(options.sessionId, "hex")}`;
 	}
 	if (options.operationId !== undefined) metadata.operationId = options.operationId;
 	return {
@@ -95,7 +95,7 @@ export function createNativeSecurityProvenance(options: {
 }
 
 export function createSecurityWorkflowFingerprint(inputs: readonly string[]): string {
-	return `omp-security-workflow/v1:sha256:${Bun.SHA256.hash(
+	return `kcode-security-workflow/v1:sha256:${Bun.SHA256.hash(
 		canonicalSecurityJson({
 			workflowVersion: OMP_SECURITY_WORKFLOW_VERSION,
 			upstream: CODEX_SECURITY_UPSTREAM,

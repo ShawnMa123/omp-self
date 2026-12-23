@@ -45,7 +45,7 @@ export interface RedisSessionStorageOptions {
 	scanCount?: number;
 }
 
-const DEFAULT_PREFIX = "omp:sessions:";
+const DEFAULT_PREFIX = "kcode:sessions:";
 const DEFAULT_SCAN_COUNT = 500;
 
 const WRITE_FULL_SCRIPT = `-- OMP_WRITE_FULL
