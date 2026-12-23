@@ -62,9 +62,9 @@ export default class Toks extends Command {
 	};
 
 	static examples = [
-		"omp toks README.md",
-		'omp toks "The quick brown fox jumps over the lazy dog"',
-		"omp toks src/main.ts --json",
+		"kcode toks README.md",
+		'kcode toks "The quick brown fox jumps over the lazy dog"',
+		"kcode toks src/main.ts --json",
 	];
 
 	async run(): Promise<void> {

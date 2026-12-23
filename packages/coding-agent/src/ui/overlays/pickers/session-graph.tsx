@@ -106,7 +106,7 @@ function laneParts(
 }
 
 export function SessionGraph(props: SessionGraphProps): JSXNode {
-	installNativeStylesheet("omp-session-graph", css);
+	installNativeStylesheet("kcode-session-graph", css);
 	return (
 		<el key="graph-rows" tag="div" class="sg" role="omp.picker.sessions.graph">
 			{() => {

@@ -1,5 +1,5 @@
 /**
- * Worker entry (`__omp_worker_judgment_cache`): runs {@link migrateJudgmentCache} for each database
+ * Worker entry (`__kcode_worker_judgment_cache`): runs {@link migrateJudgmentCache} for each database
  * path it receives and replies `null` on success or the error text.
  */
 import { parentPort } from "node:worker_threads";

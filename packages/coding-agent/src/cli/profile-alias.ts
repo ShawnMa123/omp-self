@@ -118,10 +118,10 @@ const SHELLS: Record<ProfileAliasShell, ShellSpec> = {
 				env.XDG_CONFIG_HOME ? toPosix(env.XDG_CONFIG_HOME) : posixJoinUnc(toPosix(homeDir), ".config"),
 				"fish",
 				"conf.d",
-				"omp-profiles.fish",
+				"kcode-profiles.fish",
 			),
 		body: (aliasName, profile, command) => [
-			`function ${aliasName} --wraps omp --description 'OMP profile ${profile}'`,
+			`function ${aliasName} --wraps omp --description 'kcode profile ${profile}'`,
 			`    command ${command.fish} --profile=${profile} $argv`,
 			"end",
 		],
@@ -153,7 +153,7 @@ function validateAliasName(aliasName: string, shell: ProfileAliasShell): string 
 		throw new Error(`Invalid alias "${aliasName}". Alias names must match ${ALIAS_NAME_RE.source}.`);
 	}
 	const lower = normalized.toLowerCase();
-	if (lower === "omp") throw new Error('Invalid alias "omp". Refusing to shadow the base omp command.');
+	if (lower === "omp") throw new Error('Invalid alias "kcode". Refusing to shadow the base kcode command.');
 	if (SHELLS[shell].reserved.has(lower)) {
 		throw new Error(`Invalid alias "${aliasName}". Refusing to create a ${shell} reserved word.`);
 	}

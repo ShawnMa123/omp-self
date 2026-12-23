@@ -56,7 +56,7 @@ export interface Recording {
 
 /** Directory `/record` writes into (temporary storage for now). */
 export function recordingsDir(): string {
-	return path.join(os.tmpdir(), "omp-recordings");
+	return path.join(os.tmpdir(), "kcode-recordings");
 }
 
 /** Fresh, sortable recording path for one session: `<recordingsDir>/<utc-stamp>-<session>.ompcast`. */
@@ -98,7 +98,7 @@ export function parseRecording(text: string): Recording {
 	const { values, error } = Bun.JSONL.parseChunk(text);
 	if (error) throw new Error(`malformed recording: ${error.message}`);
 	const [header, ...lines] = values;
-	if (!isRecordingHeader(header)) throw new Error("not an omp recording (missing ompcast header)");
+	if (!isRecordingHeader(header)) throw new Error("not an kcode recording (missing ompcast header)");
 	if (header.ompcast !== RECORDING_VERSION) throw new Error(`unsupported recording version ${header.ompcast}`);
 	const events: RecordingEvent[] = [];
 	for (const [index, line] of lines.entries()) {

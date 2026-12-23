@@ -183,7 +183,7 @@ export type SnapshotStreamEvent = SnapshotStreamSnapshotEvent | SnapshotStreamEn
 export const AUTH_BROKER_API_PREFIX = "/v1";
 
 /** Request header used by clients to advertise optional auth-broker protocol features. */
-export const AUTH_BROKER_CAPABILITIES_HEADER = "OMP-Auth-Broker-Capabilities";
+export const AUTH_BROKER_CAPABILITIES_HEADER = "kcode-Auth-Broker-Capabilities";
 
 /** Client understands independent Codex `chat` and `spark` credential-block scopes. */
 export const AUTH_BROKER_CAPABILITY_CODEX_METER_BLOCK_SCOPES = "codex-meter-block-scopes";
@@ -192,10 +192,10 @@ export const AUTH_BROKER_CAPABILITY_CODEX_METER_BLOCK_SCOPES = "codex-meter-bloc
  * Request header carrying the client's omp version on every broker request
  * except a usage report relayed for another client.
  */
-export const AUTH_BROKER_CLIENT_VERSION_HEADER = "x-omp-version";
+export const AUTH_BROKER_CLIENT_VERSION_HEADER = "x-kcode-version";
 
 /** Response header carrying the broker's omp version on every response. */
-export const AUTH_BROKER_VERSION_HEADER = "OMP-Auth-Broker-Version";
+export const AUTH_BROKER_VERSION_HEADER = "kcode-Auth-Broker-Version";
 
 /** Default port when none is configured. Loopback-only, no external exposure. */
 export const DEFAULT_AUTH_BROKER_BIND = "127.0.0.1:8765";

@@ -12,7 +12,7 @@ export default class RenderSystem extends Command {
 	static flags = {
 		print: Flags.boolean({
 			char: "p",
-			description: "Render what print mode (`omp -p`) sends: no TUI rendering notes, no personality",
+			description: "Render what print mode (`kcode -p`) sends: no TUI rendering notes, no personality",
 		}),
 		model: Flags.string({
 			description: "Model the session starts on, as `--model` takes it (default: the launch default)",
@@ -34,13 +34,13 @@ export default class RenderSystem extends Command {
 	};
 
 	static examples = [
-		"omp render-system",
-		"omp render-system | omp spot",
-		"omp render-system --no-project --no-skills | omp spot --name system-prompt.md",
-		"omp render-system --system-prompt-template ./variant.md | omp spot --name system-prompt.md",
-		"omp render-system --tool-prompts",
-		"omp render-system --tool bash | omp spot --name bash.md",
-		"omp render-system -p --model sonnet",
+		"kcode render-system",
+		"kcode render-system | kcode spot",
+		"kcode render-system --no-project --no-skills | kcode spot --name system-prompt.md",
+		"kcode render-system --system-prompt-template ./variant.md | kcode spot --name system-prompt.md",
+		"kcode render-system --tool-prompts",
+		"kcode render-system --tool bash | kcode spot --name bash.md",
+		"kcode render-system -p --model sonnet",
 	];
 
 	async run(): Promise<void> {

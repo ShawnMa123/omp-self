@@ -216,7 +216,7 @@ export class RawSseViewerModel {
 			lines.push(
 				theme.fg(
 					"warning",
-					`: omp-debug-dropped records=${snapshot.droppedRecords} chars=${snapshot.droppedChars}`,
+					`: kcode-debug-dropped records=${snapshot.droppedRecords} chars=${snapshot.droppedChars}`,
 				),
 				"",
 			);
@@ -224,7 +224,7 @@ export class RawSseViewerModel {
 		for (const record of snapshot.records) {
 			for (const line of this.recordLines(record)) lines.push(truncate(line, width));
 			if (record.kind === "event" && record.truncated) {
-				lines.push(theme.fg("warning", `: omp-debug-event-truncated originalChars=${record.originalChars}`));
+				lines.push(theme.fg("warning", `: kcode-debug-event-truncated originalChars=${record.originalChars}`));
 			}
 			lines.push("");
 		}

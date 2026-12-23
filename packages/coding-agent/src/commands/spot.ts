@@ -26,10 +26,10 @@ export default class Spot extends Command {
 	};
 
 	static examples = [
-		"omp spot src/cli/find-cli.ts",
-		`omp spot src/spotlight/client.ts --query "Checking pauses: how is a refused account reported?"`,
-		"omp render-system | omp spot",
-		`omp spot --name notes.md <<< "$(pbpaste)"`,
+		"kcode spot src/cli/find-cli.ts",
+		`kcode spot src/spotlight/client.ts --query "Checking pauses: how is a refused account reported?"`,
+		"kcode render-system | kcode spot",
+		`kcode spot --name notes.md <<< "$(pbpaste)"`,
 	];
 
 	async run(): Promise<void> {

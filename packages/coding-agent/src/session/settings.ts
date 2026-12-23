@@ -251,7 +251,7 @@ export const cfgProvidersMaxInFlightRequests = register({
 		group: "Services",
 		label: "Max In-Flight Requests",
 		description:
-			'Maximum concurrent LLM requests per provider id (for example "wireapi" or "msgwire"), shared across local OMP processes with this config root. Omitted providers use their auth rule\'s cap, if any, and are otherwise unlimited; an entry may lower that cap but never raise it.',
+			'Maximum concurrent LLM requests per provider id (for example "wireapi" or "msgwire"), shared across local kcode processes with this config root. Omitted providers use their auth rule\'s cap, if any, and are otherwise unlimited; an entry may lower that cap but never raise it.',
 	},
 });
 effect(cfgProvidersMaxInFlightRequests, limits =>
@@ -1089,7 +1089,7 @@ export const cfgProvidersMsgWireDumpRefusals = register({
 		group: "Privacy",
 		label: "Save Refused Requests",
 		description:
-			"When AltCli refuses a request, save the request and the reply streamed before the refusal to ~/.omp/logs/http-400-requests/ (kept 7 days, 64 MB total); the error names the file",
+			"When AltCli refuses a request, save the request and the reply streamed before the refusal to ~/.kcode/logs/http-400-requests/ (kept 7 days, 64 MB total); the error names the file",
 	},
 });
 

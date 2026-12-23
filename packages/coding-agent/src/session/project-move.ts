@@ -254,7 +254,7 @@ async function stage(
 	priorStat?: fs.Stats,
 ): Promise<StagedEdit> {
 	const stat = priorStat ?? (await fs.promises.stat(file));
-	const dir = await fs.promises.mkdtemp(path.join(path.dirname(file), ".omp-mv-"));
+	const dir = await fs.promises.mkdtemp(path.join(path.dirname(file), ".kcode-mv-"));
 	scratch.push(dir);
 	const next = path.join(dir, "new");
 	await write(next, stat.mode & 0o777);
@@ -585,7 +585,7 @@ export async function moveProject(
 		...stores.map(([, file]) => file),
 	]) {
 		const canonical = physicalPath(internal);
-		if (rebase(canonical) !== canonical) throw new CliUsageError("Cannot move the active OMP profile directory");
+		if (rebase(canonical) !== canonical) throw new CliUsageError("Cannot move the active kcode profile directory");
 	}
 
 	await fs.promises.mkdir(sessions, { recursive: true });
@@ -602,7 +602,7 @@ export async function moveProject(
 	const marker = path.join(sessions, ".project-move-incomplete.json");
 	try {
 		if (await lstat(marker))
-			throw new CliUsageError(`A previous OMP project move was interrupted; inspect ${marker} before retrying`);
+			throw new CliUsageError(`A previous kcode project move was interrupted; inspect ${marker} before retrying`);
 		const active = broker?.owners ?? [];
 		let plan = await planSessions(roots, sessions, rebase, virtual, active);
 		const paths = new Map<string, string>();
@@ -695,13 +695,13 @@ export async function moveProject(
 		const transcriptDb = getTranscriptIndexDbPath();
 		if (await lstat(transcriptDb)) {
 			const indexLock = tryAcquireFileLock(`${transcriptDb}.sync`);
-			if (!indexLock) throw new CliUsageError("OMP transcript indexing is in progress; retry shortly");
+			if (!indexLock) throw new CliUsageError("kcode transcript indexing is in progress; retry shortly");
 			locks.push(indexLock);
 		}
 		// The copy lands beside the destination so publishing it stays an atomic rename.
 		let tree = from;
 		if (crossDevice) {
-			const dir = await fs.promises.mkdtemp(path.join(parent, ".omp-mv-"));
+			const dir = await fs.promises.mkdtemp(path.join(parent, ".kcode-mv-"));
 			scratch.push(dir);
 			tree = path.join(dir, "tree");
 			await fs.promises.cp(from, tree, {
@@ -795,7 +795,7 @@ export async function moveProject(
 		}
 		if (hasFsCode(err, "EXDEV"))
 			throw new CliUsageError(
-				"Source and destination are on different mounts; move the directory yourself, then run `omp mv --virtual`",
+				"Source and destination are on different mounts; move the directory yourself, then run `kcode mv --virtual`",
 			);
 		throw err;
 	} finally {

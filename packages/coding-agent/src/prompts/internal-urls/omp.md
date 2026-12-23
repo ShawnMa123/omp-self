@@ -1,1 +1,1 @@
-omp://: harness docs, AVOID unless asked.
+kcode://: harness docs, AVOID unless asked.

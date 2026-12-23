@@ -72,7 +72,7 @@ export function createAcpToolApprovals(
 				const options = call.sessionGrant ? SESSION_GRANT_OPTIONS : ONCE_OPTIONS;
 				const published = await isPublished(call);
 				// An unpublished call may reuse an ID from an earlier, completed card.
-				const toolCallId = published ? call.toolCallId : `omp-side:${crypto.randomUUID()}`;
+				const toolCallId = published ? call.toolCallId : `kcode-side:${crypto.randomUUID()}`;
 				const ownCard = !published || call.replacedInput;
 				const label = call.tool.label || call.tool.name;
 				const locations = call.tool.approvalTargets

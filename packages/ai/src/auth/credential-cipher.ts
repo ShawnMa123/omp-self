@@ -31,7 +31,7 @@ const KEY_BYTES = 32;
 const SALT_BYTES = 16;
 const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
-const HKDF_INFO = Buffer.from("omp credential v1");
+const HKDF_INFO = Buffer.from("kcode credential v1");
 /** Tests and the CLIs they spawn (which inherit `NODE_ENV=test`) never reach the real vault. */
 const TEST_PROCESS = isBunTestRuntime() || Bun.env.NODE_ENV === "test" || Bun.env.BUN_ENV === "test";
 /** `CS_OPS_TEAMID`: the running process's signing Team ID; fails with `ENOENT` when the signature has none. */

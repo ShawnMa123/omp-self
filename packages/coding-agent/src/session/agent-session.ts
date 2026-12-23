@@ -1117,7 +1117,7 @@ const SESSION_CWD_CHANGE_REJECTED = Symbol("sessionCwdChangeRejected");
 export function powerAssertionOptions(mode: "off" | "idle" | "display" | "system"): PowerAssertionOptions | undefined {
 	if (mode === "off") return undefined;
 	return {
-		reason: "omp agent session",
+		reason: "kcode agent session",
 		idle: true,
 		display: mode === "display" || mode === "system",
 		system: mode === "system",
@@ -4371,7 +4371,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		if (!atom && this.#secrets.enabled) {
 			this.emitNotice(
 				"warning",
-				`Unknown secret @s:${id} — add it with /secrets add ${id} or omp secrets add ${id}`,
+				`Unknown secret @s:${id} — add it with /secrets add ${id} or kcode secrets add ${id}`,
 			);
 		}
 		return atom;
@@ -19449,7 +19449,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			entries.push([`subagents/${key}.md`, `${text}\n`]);
 			subagentCount++;
 		}
-		const filePath = path.join(os.tmpdir(), `omp-dump-${Snowflake.next()}.zip`);
+		const filePath = path.join(os.tmpdir(), `kcode-dump-${Snowflake.next()}.zip`);
 		await writeArchive(filePath, "zip", entries);
 		return { path: filePath, files: entries.map(([name]) => name), subagentCount, subagentError };
 	}
@@ -19470,7 +19470,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			sessionFile: this.sessionManager.getSessionFile(),
 			malformedRecords: this.sessionManager.loadedMalformedRecords,
 		});
-		const filePath = path.join(os.tmpdir(), `omp-dump-anon-${Snowflake.next()}.zip`);
+		const filePath = path.join(os.tmpdir(), `kcode-dump-anon-${Snowflake.next()}.zip`);
 		await writeArchive(filePath, "zip", result.files);
 		return {
 			path: filePath,
@@ -19498,7 +19498,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	async dumpLlmRequestToTmpDir(): Promise<string | undefined> {
 		const messages = this.messages;
 		if (messages.length === 0) return undefined;
-		const filePath = path.join(os.tmpdir(), `omp-llm-request-${Snowflake.next()}.json`);
+		const filePath = path.join(os.tmpdir(), `kcode-llm-request-${Snowflake.next()}.json`);
 		await Bun.write(filePath, await this.#formatLlmRequestJson(messages));
 		return filePath;
 	}

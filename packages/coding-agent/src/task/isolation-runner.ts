@@ -654,7 +654,7 @@ export async function runIsolatedSubprocess(opts: IsolatedRunOptions): Promise<S
 				// recoverable merge conflict into permanent loss of committed
 				// work (#8868). Delete only when nothing is at stake. Without a
 				// baseline no branch was started.
-				const branchName = `omp/task/${opts.agentId}`;
+				const branchName = `kcode/task/${opts.agentId}`;
 				const rescueBranch = baseline
 					? await rescueTaskBranch(opts.context.repoRoot, branchName, baseline.root.headCommit)
 					: undefined;

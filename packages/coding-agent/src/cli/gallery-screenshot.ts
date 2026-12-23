@@ -63,7 +63,7 @@ export async function captureGalleryScreenshots(
 	const vhs = $which("vhs");
 	if (!vhs) {
 		throw new Error(
-			"`omp gallery --screenshot` requires VHS, which is not installed. " +
+			"`kcode gallery --screenshot` requires VHS, which is not installed. " +
 				"Install it (e.g. `brew install vhs`, or see https://github.com/charmbracelet/vhs) and retry.",
 		);
 	}
@@ -78,7 +78,7 @@ export async function captureGalleryScreenshots(
 
 	const baseDir = options.out
 		? path.dirname(path.resolve(options.out))
-		: fs.mkdtempSync(path.join(os.tmpdir(), "omp-gallery-"));
+		: fs.mkdtempSync(path.join(os.tmpdir(), "kcode-gallery-"));
 	await fs.promises.mkdir(baseDir, { recursive: true });
 
 	const outPaths: string[] = [];
@@ -196,7 +196,7 @@ function buildVhsTheme(): string {
 	const foreground = theme.dark ? "#d4d4d4" : "#1a1a1a";
 	const selection = theme.dark ? "#404862" : "#c8d6ff";
 	return JSON.stringify({
-		name: "omp-gallery",
+		name: "kcode-gallery",
 		background,
 		foreground,
 		cursor: foreground,

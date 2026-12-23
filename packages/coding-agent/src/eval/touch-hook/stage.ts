@@ -42,7 +42,7 @@ const HOOK_HASH = Bun.hash(JSON.stringify(HOOK_FILES)).toString(36);
 export async function touchHookDir(): Promise<string> {
 	const dir = path.join(getAgentCacheDir(), "touch-hook", HOOK_HASH);
 	// `BUN_OPTIONS=--preload=<path>` cannot quote a path with whitespace.
-	if (/\s/.test(dir)) return stageRunnerFiles("omp-touch-hook", HOOK_FILES);
+	if (/\s/.test(dir)) return stageRunnerFiles("kcode-touch-hook", HOOK_FILES);
 	for (const name in HOOK_FILES) {
 		const target = path.join(dir, name);
 		if (fs.existsSync(target)) continue;

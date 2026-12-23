@@ -153,7 +153,7 @@ async function runProfile(request: DebugRequest, reportsDir: string): Promise<De
 	}));
 	// File-name-safe UTC timestamp, as report bundles name theirs.
 	const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-	const dir = path.join(reportsDir, `omp-profile-${process.pid}-${stamp}`);
+	const dir = path.join(reportsDir, `kcode-profile-${process.pid}-${stamp}`);
 	await writeProfileCapture(dir, seconds, captures);
 	const failed = captures.filter(capture => capture.result.status === "rejected").length;
 	const workerText = workers.length === 1 ? "1 worker" : `${workers.length} workers`;
@@ -167,7 +167,7 @@ async function runProfile(request: DebugRequest, reportsDir: string): Promise<De
 async function writeProfileCapture(dir: string, seconds: number, captures: readonly ThreadCapture[]): Promise<void> {
 	await fs.mkdir(dir, { recursive: true });
 	const summary = [
-		"# omp debug profile",
+		"# kcode debug profile",
 		"",
 		`pid ${process.pid}, ${seconds} s window, captured ${new Date().toISOString()}`,
 	];
@@ -214,7 +214,7 @@ async function runReport(): Promise<DebugActionOutput> {
 async function runMemory(_request: DebugRequest, reportsDir: string): Promise<DebugActionOutput> {
 	const memoryStats = collectMemoryStats();
 	const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-	const file = path.join(reportsDir, `omp-memory-${process.pid}-${stamp}.json`);
+	const file = path.join(reportsDir, `kcode-memory-${process.pid}-${stamp}.json`);
 	await fs.mkdir(reportsDir, { recursive: true });
 	await Bun.write(file, `${JSON.stringify(memoryStats, null, 2)}\n`);
 	const bundle = await createReportBundle({ ...(await mainSessionBundleOptions()), memoryStats });

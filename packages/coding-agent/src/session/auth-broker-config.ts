@@ -444,9 +444,9 @@ export async function describeAuthBrokerStartupError(error: unknown): Promise<st
 	const target = error instanceof AuthBrokerStartupError ? ` at ${error.url}` : "";
 	return (
 		`Auth broker${target} is unreachable (${error.message}). ` +
-		"omp is configured to use this broker for credentials and will not fall back to local credentials automatically.\n" +
-		"Start the broker with `omp auth-broker serve`, or disable it with " +
-		"`omp config reset auth.broker.url` and `omp config reset auth.broker.token` " +
+		"kcode is configured to use this broker for credentials and will not fall back to local credentials automatically.\n" +
+		"Start the broker with `kcode auth-broker serve`, or disable it with " +
+		"`kcode config reset auth.broker.url` and `kcode config reset auth.broker.token` " +
 		"(or unset OMP_AUTH_BROKER_URL / OMP_AUTH_BROKER_TOKEN)."
 	);
 }

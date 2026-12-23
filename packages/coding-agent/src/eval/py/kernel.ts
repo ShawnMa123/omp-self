@@ -429,11 +429,11 @@ export class PythonKernel extends BaseKernel {
 		// memory release would shrink the footprint; an explicit setting in the environment wins.
 		if (process.platform === "darwin") spawnEnv.MallocLargeCache ??= "0";
 
-		const scriptPath = await stageRunnerScript("omp-python-runner", "py", RUNNER_SCRIPT);
+		const scriptPath = await stageRunnerScript("kcode-python-runner", "py", RUNNER_SCRIPT);
 		const kernel = new PythonKernel(Snowflake.next(), runtime.pythonPath);
 		const interruptEvent =
 			process.platform === "win32"
-				? WindowsInterruptEvent.create(`Local\\omp-python-interrupt-${process.pid}-${kernel.id}`)
+				? WindowsInterruptEvent.create(`Local\\kcode-python-interrupt-${process.pid}-${kernel.id}`)
 				: null;
 		if (interruptEvent) spawnEnv[PYTHON_INTERRUPT_EVENT_ENV] = interruptEvent.name;
 		kernel.#interruptEvent = interruptEvent;

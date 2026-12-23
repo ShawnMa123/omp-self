@@ -250,7 +250,7 @@ export interface TernTransport {
 class TernSocketTransport implements TernTransport {
 	readonly product = "Tern";
 	readonly waitsForEvents = false;
-	readonly greetingHint = "a Tern without omp's JSON protocol cannot read its hello (update Tern)";
+	readonly greetingHint = "a Tern without kcode's JSON protocol cannot read its hello (update Tern)";
 	readonly peer: string;
 	#socket: net.Socket | undefined;
 

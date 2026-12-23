@@ -59,7 +59,7 @@ export { isSourceCheckout };
 
 const PACKAGE = "@oh-my-pi/pi-coding-agent";
 const HOMEBREW_FORMULA = "can1357/tap/omp";
-const MISE_TOOL = "github:can1357/oh-my-pi";
+const MISE_TOOL = "github:can1357/kcode";
 const NIX_STORE_DIR = "/nix/store";
 const RELEASE_METADATA_TIMEOUT_MS = 30_000;
 const UPDATE_PROBE_TIMEOUT_MS = 10_000;
@@ -1039,10 +1039,10 @@ async function validateExistingUpdateTarget(targetPath: string): Promise<void> {
 	if (!hasShebang && (await reportedVersionAtPath(targetPath)) !== undefined) return;
 
 	const reason = hasShebang
-		? "is a shebang script, not an OMP binary"
-		: "does not report an OMP version when run directly";
+		? "is a shebang script, not an kcode binary"
+		: "does not report an kcode version when run directly";
 	throw new Error(
-		`Refusing to replace ${targetPath}: the resolved foreign symlink target ${reason}. Point PATH directly at the OMP binary you want to update, or reinstall with: ${installerHint()}`,
+		`Refusing to replace ${targetPath}: the resolved foreign symlink target ${reason}. Point PATH directly at the kcode binary you want to update, or reinstall with: ${installerHint()}`,
 	);
 }
 
@@ -2408,7 +2408,7 @@ async function runManagedUpdate(
 		if (target.method === "nix") {
 			const reason = "This installation is managed by Nix and cannot update itself.";
 			console.log(chalk.yellow(reason));
-			console.log(chalk.dim("Update the flake input or profile that provides omp, then rebuild."));
+			console.log(chalk.dim("Update the flake input or profile that provides kcode, then rebuild."));
 			return { kind: "unsupported", reason };
 		}
 		const installing = (): void => request.onProgress?.({ phase: "installing", version: release.version });

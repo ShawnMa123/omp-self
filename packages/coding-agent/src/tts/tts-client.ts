@@ -122,7 +122,7 @@ export class AudioChunkChannel {
  * Hidden subcommand on the main CLI that boots the TTS worker (spawned by the
  * daemon `speech` module). Kept in sync with the dispatch in `cli.ts`.
  */
-export const TTS_WORKER_ARG = "__omp_worker_tts";
+export const TTS_WORKER_ARG = "__kcode_worker_tts";
 
 export class TtsClient {
 	#host: ModelWorkerHost<TtsLocalModelKey, TtsWorkerInbound, TtsWorkerOutbound, TtsRequest, TtsProgressEvent>;

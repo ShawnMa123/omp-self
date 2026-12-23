@@ -24,9 +24,9 @@ export default class SizeBench extends Command {
 	};
 
 	static examples = [
-		"# Estimate total parameter size and knowledge profile\n  omp size-bench opus sonnet haiku",
-		"# Faster 96-probe stratified run (48 factual + 48 verbatim)\n  omp size-bench gpt-6.1-terra --probes 48",
-		"# JSON output for scripting or plotting\n  omp size-bench opus --json",
+		"# Estimate total parameter size and knowledge profile\n  kcode size-bench opus sonnet haiku",
+		"# Faster 96-probe stratified run (48 factual + 48 verbatim)\n  kcode size-bench gpt-6.1-terra --probes 48",
+		"# JSON output for scripting or plotting\n  kcode size-bench opus --json",
 	];
 
 	async run(): Promise<void> {

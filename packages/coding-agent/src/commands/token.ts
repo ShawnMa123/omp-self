@@ -76,11 +76,11 @@ export default class Token extends Command {
 	};
 
 	static examples = [
-		"# Get API key for MsgWire\n  omp token msgwire",
-		"# Get raw Copilot credential JSON\n  omp token github-copilot --raw",
-		"# Force refresh and get a Codex token\n  omp token wireapi-codex --force-refresh",
-		"# List MsgWire OAuth accounts\n  omp token msgwire --list",
-		"# Get the 2nd MsgWire OAuth account's token\n  omp token msgwire --account 2",
+		"# Get API key for MsgWire\n  kcode token msgwire",
+		"# Get raw Copilot credential JSON\n  kcode token github-copilot --raw",
+		"# Force refresh and get a Codex token\n  kcode token wireapi-codex --force-refresh",
+		"# List MsgWire OAuth accounts\n  kcode token msgwire --list",
+		"# Get the 2nd MsgWire OAuth account's token\n  kcode token msgwire --account 2",
 	];
 
 	async run(): Promise<void> {

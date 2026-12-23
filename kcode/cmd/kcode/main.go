@@ -33,7 +33,7 @@ func main() {
 		cwdFlag              = flag.String("cwd", "", "Workspace working directory")
 		contFlag             = flag.Bool("c", false, "Continue the most recent session in this workspace")
 		resumeFlag           = flag.String("r", "", "Resume a specific session ID")
-		noPlugins            = flag.Bool("no-plugins", false, "Disable Node.js omp/pi dynamic extensions")
+		noPlugins            = flag.Bool("no-plugins", false, "Disable Node.js kcode/pi dynamic extensions")
 		systemPromptFlag     = flag.String("system-prompt", "", "Override base system prompt text")
 		systemPromptFileFlag = flag.String("system-prompt-file", "", "Override base system prompt from file path")
 		appendPromptFlag     = flag.String("append-system-prompt", "", "Append extra instructions to system prompt")

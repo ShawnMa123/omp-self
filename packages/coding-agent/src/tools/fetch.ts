@@ -313,7 +313,7 @@ async function resolveXReader(url: string, session: ToolSession, signal: AbortSi
 }
 
 async function renderSqlitePayload(bytes: Uint8Array): Promise<string> {
-	const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "omp-url-sqlite-"));
+	const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "kcode-url-sqlite-"));
 	let db: Database | null = null;
 	try {
 		const tempPath = path.join(tempDir, "payload.sqlite");
@@ -595,7 +595,7 @@ async function renderUrlJsonQuery(url: string, ctx: RenderContext): Promise<Fetc
 	parsed.search = pairs.length > 0 ? `?${pairs.join("&")}` : "";
 	const result = await renderUrl(parsed.href, ctx);
 	if (!result.contentType.includes("json")) return null;
-	const scratch = path.join(os.tmpdir(), `omp-url-json-${crypto.randomUUID()}.json`);
+	const scratch = path.join(os.tmpdir(), `kcode-url-json-${crypto.randomUUID()}.json`);
 	await Bun.write(scratch, result.content);
 	try {
 		const content = await executeJsonQuery(scratch, { query, raw: false, compact: false }, ctx.signal);
@@ -655,7 +655,7 @@ export async function materializeReadUrlToFile(
 	const { content, details } = await fetchReadUrl(session, params, signal);
 	// Without a session file there is no artifacts dir; a per-process temp dir still gives grep a file.
 	const root = session.getArtifactsDir?.();
-	const dir = root ? path.join(root, URL_SEARCH_DIR) : path.join(os.tmpdir(), "omp-url-search", String(process.pid));
+	const dir = root ? path.join(root, URL_SEARCH_DIR) : path.join(os.tmpdir(), "kcode-url-search", String(process.pid));
 	await fs.mkdir(dir, { recursive: true });
 	const hash = Bun.hash(`${params.raw ? "raw" : "rendered"}:${details.finalUrl}`).toString(36);
 	const ext = getExtensionHint(details.finalUrl);

@@ -199,10 +199,10 @@ function headTailTrim(lines: string[], budget: number, elidedTotal: number): str
 		const tailSlice = lines[j].slice(tailStart);
 		elided -= headSlice.length + tailSlice.length;
 		if (headSlice.length > 0) out.push(`${headSlice}…`);
-		out.push(`: omp-debug-elided chars=${Math.max(0, elided)}`);
+		out.push(`: kcode-debug-elided chars=${Math.max(0, elided)}`);
 		if (tailSlice.length > 0) out.push(`…${tailSlice}`);
 	} else if (elided > 0) {
-		out.push(`: omp-debug-elided chars=${elided}`);
+		out.push(`: kcode-debug-elided chars=${elided}`);
 	}
 	out.push(...tail);
 	return out;
@@ -232,7 +232,7 @@ function trimRawLines(raw: string[]): TrimResult {
 	}
 	// Kept windows outlive the incoming frame; detach them from its backing storage.
 	lines = lines.map(materializeString);
-	lines.push(`: omp-debug-truncated originalChars=${originalChars}`);
+	lines.push(`: kcode-debug-truncated originalChars=${originalChars}`);
 	return { raw: lines, truncated: true, originalChars, chars: countChars(lines) + 1 };
 }
 
@@ -244,7 +244,7 @@ export function formatRawSseIsoTime(timestamp: number): string {
 /** Encode response metadata as an SSE comment. */
 export function formatRawSseResponseComment(record: Extract<RawSseDebugRecord, { kind: "response" }>): string {
 	const fields = [
-		"omp-response",
+		"kcode-response",
 		`ts=${formatRawSseIsoTime(record.timestamp)}`,
 		`status=${record.status}`,
 		record.provider ? `provider=${record.provider}` : undefined,
@@ -362,7 +362,7 @@ export class RawSseDebugBuffer implements RawSseSource {
 		const live = (this.#head === 0 ? this.#records : this.#records.slice(this.#head)) as RawSseDebugRecord[];
 		const body = live.map(rawRecordText).join("\n");
 		if (this.#droppedRecords === 0) return body;
-		const dropped = `: omp-debug-dropped records=${this.#droppedRecords} chars=${this.#droppedChars}\n\n`;
+		const dropped = `: kcode-debug-dropped records=${this.#droppedRecords} chars=${this.#droppedChars}\n\n`;
 		return body.length > 0 ? `${dropped}${body}` : dropped;
 	}
 

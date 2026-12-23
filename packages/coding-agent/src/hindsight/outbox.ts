@@ -345,7 +345,7 @@ export class HindsightOutbox {
 		const identity = JSON.stringify([call.sessionId, call.toolCallId, index, scope, context, content]);
 		return {
 			version: 1,
-			id: `omp-retain-${new Bun.CryptoHasher("sha256").update(identity).digest("hex").slice(0, 32)}`,
+			id: `kcode-retain-${new Bun.CryptoHasher("sha256").update(identity).digest("hex").slice(0, 32)}`,
 			scope,
 			tags: scope === "global" ? [] : (call.tags ?? []).map(tag => this.#clean(tag)),
 			timestamp: new Date().toISOString(),
@@ -566,7 +566,7 @@ function eventFile(id: string): string {
 
 function transcriptEventId(sessionId: string, documentId: string): string {
 	const identity = JSON.stringify([sessionId, "transcript", documentId]);
-	return `omp-retain-${new Bun.CryptoHasher("sha256").update(identity).digest("hex").slice(0, 32)}`;
+	return `kcode-retain-${new Bun.CryptoHasher("sha256").update(identity).digest("hex").slice(0, 32)}`;
 }
 
 async function eventFiles(dir: string): Promise<string[]> {

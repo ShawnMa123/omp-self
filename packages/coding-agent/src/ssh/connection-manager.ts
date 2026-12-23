@@ -88,7 +88,7 @@ export function sshControlFallbackDir(canonicalDir: string, uid: number, tmpBase
 		.digest("hex")
 		.slice(0, 20);
 	// Only ControlMaster (POSIX) platforms reach this, so the socket dir is a POSIX path.
-	return path.posix.join(tmpBase, `omp-${key}`);
+	return path.posix.join(tmpBase, `kcode-${key}`);
 }
 
 interface ControlDirChoice {
@@ -304,7 +304,7 @@ async function lookupControlPathOwner(target: string, port?: number): Promise<Co
 	try {
 		const { exitCode, stdout, stderr } = await runSshCaptureSync(args);
 		if (exitCode !== 0) {
-			logger.debug("ssh -G failed; using omp ControlPath", { target, error: stderr });
+			logger.debug("ssh -G failed; using kcode ControlPath", { target, error: stderr });
 			return "omp";
 		}
 		for (const line of stdout.split("\n")) {
@@ -314,7 +314,7 @@ async function lookupControlPathOwner(target: string, port?: number): Promise<Co
 		}
 		return "omp";
 	} catch (err) {
-		logger.debug("ssh -G failed; using omp ControlPath", { target, error: String(err) });
+		logger.debug("ssh -G failed; using kcode ControlPath", { target, error: String(err) });
 		return "omp";
 	}
 }

@@ -75,9 +75,9 @@ export const launchHelp = {
 			description:
 				"Resume a session as --resume does, then go on with what its last process left unfinished (the interrupted turn and the subagents it was running)",
 		}),
-		"from-altcli": Flags.boolean({ description: "Import a AltCli Code session into OMP" }),
-		"from-codex": Flags.boolean({ description: "Import a Codex session into OMP" }),
-		"from-agy": Flags.boolean({ description: "Import an Antigravity CLI (agy) session into OMP" }),
+		"from-altcli": Flags.boolean({ description: "Import a AltCli Code session into kcode" }),
+		"from-codex": Flags.boolean({ description: "Import a Codex session into kcode" }),
+		"from-agy": Flags.boolean({ description: "Import an Antigravity CLI (agy) session into kcode" }),
 		"session-dir": Flags.string({ description: "Directory for session storage and lookup" }),
 		"session-id": Flags.string({
 			description: "Open the session with this ID (a lowercase UUID), or start one under it",

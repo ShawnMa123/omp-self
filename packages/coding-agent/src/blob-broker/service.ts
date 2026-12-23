@@ -370,12 +370,12 @@ async function blobDaemon(): Promise<DaemonClient | null> {
 	try {
 		const client = await daemonClient();
 		if (client.welcome.caps[BLOB_BROKER_KIND] !== BLOB_MODULE_VERSION) {
-			logger.debug("omp daemon has no compatible blob module; using in-process image URL backends");
+			logger.debug("kcode daemon has no compatible blob module; using in-process image URL backends");
 			return null;
 		}
 		return client;
 	} catch (error) {
-		logger.debug("omp daemon unreachable; using in-process image URL backends", { error: errorMessage(error) });
+		logger.debug("kcode daemon unreachable; using in-process image URL backends", { error: errorMessage(error) });
 		return null;
 	}
 }

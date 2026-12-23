@@ -58,7 +58,7 @@ function checkoutName(agentId: string): string {
 	const suffix = Math.floor(Math.random() * 2 ** 24)
 		.toString(16)
 		.padStart(6, "0");
-	return `omp-${stem || "task"}-${suffix}`;
+	return `kcode-${stem || "task"}-${suffix}`;
 }
 
 /**
@@ -224,7 +224,7 @@ export function ovnfsWorkspace(command: string, session?: string): OpenWorkspace
 						error: message,
 					});
 					throw new Error(
-						`ovnfs isolation failed: could not release the previous checkout (${message}); its record was kept for \`omp worktree clear\` (set isolation.backend to a native backend to bypass ovnfs)`,
+						`ovnfs isolation failed: could not release the previous checkout (${message}); its record was kept for \`kcode worktree clear\` (set isolation.backend to a native backend to bypass ovnfs)`,
 					);
 				}
 				logger.warn("moved a stale ovnfs checkout record aside after removal failed", {
